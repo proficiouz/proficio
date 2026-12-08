@@ -1,0 +1,771 @@
+@import "tailwindcss";
+
+/* Dark-only — the vivid brand trio sits on warm, ink-dark neutrals. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * PROFICIO EC — dizayn tokenlari (faqat qorong'i mavzu)
+ *
+ * Primary: #89F336 (green), highlight: #FFED29 (yellow), warmth: #FF991C (orange).
+ * Dark olive surfaces keep the saturated palette cohesive and readable.
+ */
+:root {
+  --bg: #0b0d08;
+  --bg-subtle: #11140c;
+  --surface: #171a10;
+  --surface-hover: #202418;
+
+  --fg: #fffdf0;
+  --fg-muted: #b8b9aa;
+  --fg-subtle: #7f8272;
+
+  --border: #303321;
+  --border-strong: #4b5030;
+
+  --brand: #89F336;
+  --brand-hover: #9dff52;
+  --brand-fg: #101704;
+  --brand-subtle: #213416;
+  --brand-subtle-fg: #b9ff83;
+
+  --accent: #ffed29;
+  --accent-fg: #211d00;
+  --accent-subtle: #3a3510;
+
+  --orange: #ff991c;
+  --orange-fg: #251100;
+  --orange-subtle: #3c260d;
+
+  --highlight: #ffed29;
+
+  --success: #89F336;
+  --success-bg: #14532d;
+  --success-border: #166534;
+
+  --danger: #f87171;
+  --danger-bg: #601b1b;
+  --danger-border: #991b1b;
+
+  --warning: #ff991c;
+  --warning-bg: #5c2c07;
+  --warning-border: #92400e;
+
+  --info: #38bdf8;
+  --info-bg: #0c4a6e;
+  --info-border: #075985;
+  color-scheme: dark;
+}
+
+.dark {
+  --bg: #0b0d08;
+  --bg-subtle: #11140c;
+  --surface: #171a10;
+  --surface-hover: #202418;
+
+  --fg: #fffdf0;
+  --fg-muted: #b8b9aa;
+  --fg-subtle: #7f8272;
+
+  --border: #303321;
+  --border-strong: #4b5030;
+
+  --brand: #89F336;
+  --brand-hover: #9dff52;
+  --brand-fg: #101704;
+  --brand-subtle: #213416;
+  --brand-subtle-fg: #b9ff83;
+
+  --accent: #ffed29;
+  --accent-fg: #211d00;
+  --accent-subtle: #3a3510;
+
+  --orange: #ff991c;
+  --orange-fg: #251100;
+  --orange-subtle: #3c260d;
+
+  --highlight: #ffed29;
+
+  --success: #89F336;
+  --success-bg: #14532d;
+  --success-border: #166534;
+
+  --danger: #f87171;
+  --danger-bg: #601b1b;
+  --danger-border: #991b1b;
+
+  --warning: #ff991c;
+  --warning-bg: #5c2c07;
+  --warning-border: #92400e;
+
+  --info: #38bdf8;
+  --info-bg: #0c4a6e;
+  --info-border: #075985;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-fg: var(--brand-fg);
+  --color-brand-subtle: var(--brand-subtle);
+  --color-brand-subtle-fg: var(--brand-subtle-fg);
+
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-subtle: var(--accent-subtle);
+
+  --color-orange: var(--orange);
+  --color-orange-fg: var(--orange-fg);
+  --color-orange-subtle: var(--orange-subtle);
+
+  --color-highlight: var(--highlight);
+
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-success-border: var(--success-border);
+
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-border: var(--danger-border);
+
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-warning-border: var(--warning-border);
+
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+  --color-info-border: var(--info-border);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-control: 12px;
+  --radius-card: 18px;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: clip;
+    /* Scrollbar yo'qolsa ham layout siljimasin (modal scroll-lock izlari) */
+    scrollbar-gutter: stable;
+  }
+  /* View Transitions compatible smooth scroll — sets via data attribute to avoid disabling Next.js View Transitions */
+  html[data-scroll-behavior="smooth"] {
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html,
+    html[data-scroll-behavior="smooth"] {
+      scroll-behavior: auto;
+    }
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+    overflow-wrap: break-word;
+  }
+
+  /* ── Seamless marketing background: ONE fixed ambient layer ──────────────
+     Single near-black / deep forest base + restrained ambient lighting.
+     Fixed so it never bands or stripes while scrolling on mobile. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(42rem 30rem at 12% -6%, rgba(137, 243, 54, 0.07), transparent 70%),
+      radial-gradient(36rem 26rem at 88% 4%, rgba(255, 237, 41, 0.05), transparent 70%),
+      radial-gradient(60rem 44rem at 50% 55%, rgba(32, 68, 22, 0.28), transparent 72%),
+      radial-gradient(54rem 40rem at 50% 108%, rgba(20, 42, 16, 0.32), transparent 72%),
+      var(--bg);
+  }
+
+  @media (max-width: 640px) {
+    body::before {
+      background:
+        radial-gradient(26rem 20rem at 50% -4%, rgba(137, 243, 54, 0.06), transparent 70%),
+        radial-gradient(30rem 24rem at 50% 55%, rgba(32, 68, 22, 0.24), transparent 72%),
+        radial-gradient(28rem 22rem at 50% 105%, rgba(20, 42, 16, 0.26), transparent 72%),
+        var(--bg);
+    }
+  }
+
+  /* Raqamlar ustunda tik turishi uchun (jadval, summa, ball) */
+  table,
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--brand-subtle);
+    color: var(--brand-subtle-fg);
+  }
+}
+
+/* Radix qatlamlari uchun animatsiyalar — tashqi paketsiz.
+   Radix elementga data-state="open|closed" qo'yadi, biz shunga ulanamiz. */
+@keyframes pf-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pf-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes pf-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes pf-pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* Pastki sheet (mobile "More") — pastdan yuqoriga sirg'aladi */
+@keyframes pf-sheet-in {
+  from {
+    opacity: 0.5;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pf-sheet-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+/* Dialog markazda turadi — translate(-50%,-50%) animatsiya davomida saqlanishi shart */
+@keyframes pf-dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes pf-dialog-out {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.96);
+  }
+}
+
+@layer utilities {
+  .anim-fade[data-state="open"] {
+    animation: pf-fade-in 150ms ease-out;
+  }
+  .anim-fade[data-state="closed"] {
+    animation: pf-fade-out 120ms ease-in;
+  }
+
+  .anim-pop[data-state="open"] {
+    animation: pf-pop-in 140ms ease-out;
+  }
+  .anim-pop[data-state="closed"] {
+    animation: pf-pop-out 110ms ease-in;
+  }
+
+  .anim-dialog[data-state="open"] {
+    animation: pf-dialog-in 160ms ease-out;
+  }
+  .anim-dialog[data-state="closed"] {
+    animation: pf-dialog-out 120ms ease-in;
+  }
+
+  .anim-sheet[data-state="open"] {
+    animation: pf-sheet-in 180ms ease-out;
+  }
+  .anim-sheet[data-state="closed"] {
+    animation: pf-sheet-out 140ms ease-in;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .anim-fade,
+    .anim-pop,
+    .anim-dialog,
+    .anim-sheet {
+      animation: none !important;
+    }
+  }
+}
+
+/* ── Marketing sayti animatsiyalari ──────────────────────────────────────── */
+@keyframes pf-reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pf-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-14px) rotate(1.5deg);
+  }
+}
+
+@keyframes pf-float-slow {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(18px);
+  }
+}
+
+/* Hero progress badges — barely-there vertical drift (no rotation) */
+@keyframes pf-float-soft {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes pf-gradient-pan {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes pf-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@layer utilities {
+  /* Scroll-reveal: JS ko'rinishga kelganda .is-visible qo'shadi */
+  .reveal {
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .reveal.is-visible {
+    animation: pf-reveal-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .anim-float {
+    animation: pf-float 7s ease-in-out infinite;
+  }
+  .anim-float-slow {
+    animation: pf-float-slow 9s ease-in-out infinite;
+  }
+  .anim-float-soft {
+    animation: pf-float-soft 5.5s ease-in-out infinite;
+  }
+
+  .anim-gradient {
+    background-size: 200% 200%;
+    animation: pf-gradient-pan 12s ease infinite;
+  }
+
+  .marquee-track {
+    animation: pf-marquee 30s linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reveal,
+    .reveal.is-visible,
+    .anim-float,
+    .anim-float-slow,
+    .anim-float-soft,
+    .anim-gradient,
+    .marquee-track {
+      animation: none !important;
+      opacity: 1 !important;
+    }
+  }
+}
+
+@layer utilities {
+  /* Excel-simon jadvalda birinchi ustun scroll qilganda ham ko'rinib turadi */
+  .sticky-col {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+  }
+
+  /* Mobil qurilmada pastki menyu tizim "home indicator"iga tegmasin */
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+
+  .overscroll-x-contain {
+    overscroll-behavior-x: contain;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Kengaytirilgan dizayn tizimi — animatsiyalar, 3D, chuqurlik, gradientlar
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Logotip jonlanishi (hero/kirish sahifalarida) ───────────────────────── */
+@keyframes pf-sun-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.09); opacity: 0.9; }
+}
+@keyframes pf-wing-flap {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(0.86); }
+}
+
+@layer utilities {
+  .pf-mark-animated .pf-mark-sun,
+  .pf-mark-animated .pf-mark-wing {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .pf-mark-animated .pf-mark-sun {
+    animation: pf-sun-pulse 3.6s ease-in-out infinite;
+  }
+  .pf-mark-animated .pf-mark-wing {
+    animation: pf-wing-flap 4.2s ease-in-out infinite;
+  }
+}
+
+/* ── 3D egilish (tilt) — sichqoncha kuzatib boradigan kartalar ────────────── */
+@layer utilities {
+  .perspective {
+    perspective: 1000px;
+  }
+  /* JS `--tilt-x` / `--tilt-y` (deg) o'rnatadi; xclass transformni qo'llaydi */
+  .tilt-3d {
+    transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg))
+      translateZ(0);
+    transform-style: preserve-3d;
+    transition:
+      transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.18s ease;
+    will-change: transform;
+  }
+  /* 3D sirt ustidan "ko'tarilib" turadigan ichki qatlam */
+  .tilt-layer {
+    transform: translateZ(38px);
+    transform-style: preserve-3d;
+  }
+  .tilt-glare {
+    background: radial-gradient(
+      circle at var(--glare-x, 50%) var(--glare-y, 0%),
+      rgba(255, 255, 255, 0.28),
+      transparent 45%
+    );
+    opacity: var(--glare-o, 0);
+    transition: opacity 0.2s ease;
+  }
+}
+
+/* ── Chuqurlik (elevation) — qorong'i mavzuda ham ko'rinadigan soyalar ─────── */
+@layer utilities {
+  .elevated {
+    box-shadow:
+      0 1px 2px rgba(16, 24, 40, 0.06),
+      0 10px 28px -10px rgba(16, 24, 40, 0.16);
+  }
+  .elevated-lg {
+    box-shadow:
+      0 2px 4px rgba(16, 24, 40, 0.06),
+      0 24px 48px -16px rgba(16, 24, 40, 0.24);
+  }
+  .dark .elevated {
+    box-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.5),
+      0 12px 32px -12px rgba(0, 0, 0, 0.7);
+  }
+  .dark .elevated-lg {
+    box-shadow:
+      0 2px 6px rgba(0, 0, 0, 0.5),
+      0 28px 60px -18px rgba(0, 0, 0, 0.8);
+  }
+  /* Umumiy karta "ko'tarilishi" — hoverda yuqoriga suriladi + soya.
+     Soya to'g'ridan-to'g'ri shu yerda (Tailwind v4'da custom utility'ning
+     `hover:` varianti ishlamaydi, shuning uchun o'zimiz yozamiz). */
+  .lift {
+    transition:
+      transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.25s ease,
+      border-color 0.25s ease;
+  }
+  .lift:hover {
+    transform: translateY(-4px);
+    box-shadow:
+      0 1px 2px rgba(16, 24, 40, 0.06),
+      0 12px 30px -10px rgba(16, 24, 40, 0.18);
+  }
+  .dark .lift:hover {
+    box-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.5),
+      0 14px 34px -12px rgba(0, 0, 0, 0.7);
+  }
+
+  /* Ko'tarilmasdan (transformsiz) faqat hoverda soya — 3D tilt kartalar uchun */
+  .hover-elevate {
+    transition:
+      box-shadow 0.25s ease,
+      border-color 0.25s ease;
+  }
+  .hover-elevate:hover {
+    box-shadow:
+      0 1px 2px rgba(16, 24, 40, 0.06),
+      0 12px 30px -10px rgba(16, 24, 40, 0.18);
+  }
+  .dark .hover-elevate:hover {
+    box-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.5),
+      0 14px 34px -12px rgba(0, 0, 0, 0.7);
+  }
+}
+
+/* ── Nur o'tishi (shine) va yaltirash (shimmer) ──────────────────────────── */
+@keyframes pf-shine {
+  100% {
+    transform: translateX(230%) skewX(-16deg);
+  }
+}
+@keyframes pf-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+@keyframes pf-glow {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+@keyframes pf-spin-slow {
+  to { transform: rotate(360deg); }
+}
+@keyframes pf-scale-in {
+  from { opacity: 0; transform: scale(0.94); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@layer utilities {
+  /* Hoverda ustidan yorug'lik chizig'i o'tadigan konteyner */
+  .shine {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .shine::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 45%;
+    height: 100%;
+    transform: translateX(-160%) skewX(-16deg);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.35),
+      transparent
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+  .shine:hover::before {
+    animation: pf-shine 0.85s ease-out;
+  }
+
+  /* Yuklanish skeletlari uchun yaltirash */
+  .shimmer {
+    position: relative;
+    overflow: hidden;
+  }
+  .shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.12),
+      transparent
+    );
+    animation: pf-shimmer 1.6s infinite;
+  }
+
+  .anim-glow {
+    animation: pf-glow 3s ease-in-out infinite;
+  }
+  .anim-spin-slow {
+    animation: pf-spin-slow 18s linear infinite;
+  }
+  .anim-scale-in {
+    animation: pf-scale-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+/* ── Gradientlar, to'r fonlar, gradient chegara ──────────────────────────── */
+@layer utilities {
+  .text-gradient-brand {
+    background-image: linear-gradient(110deg, var(--brand), var(--accent) 52%, var(--orange));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Nozik nuqtali/chiziqli to'r foni (hero, bo'sh holatlar) */
+  .bg-grid {
+    background-image:
+      linear-gradient(to right, var(--border) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+    background-size: 44px 44px;
+    -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 40%, transparent 100%);
+    mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 40%, transparent 100%);
+  }
+  .bg-dots {
+    background-image: radial-gradient(var(--border-strong) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+
+  /* CD exam highlighter — brand yellow mark on dark passages */
+  mark.cd-mark {
+    background: rgba(255, 237, 41, 0.35);
+    color: inherit;
+    border-radius: 2px;
+    padding: 0 1px;
+  }
+
+  /* OGL particle backdrop — fills its fixed wrapper, canvas never blocks */
+  .particles-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+  .particles-container canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* Gradient chegarali karta — ichki fon + tashqi gradient halqa */
+  .ring-gradient {
+    background:
+      linear-gradient(var(--surface), var(--surface)) padding-box,
+      linear-gradient(120deg, var(--brand), var(--accent), var(--orange)) border-box;
+    border: 1.5px solid transparent;
+  }
+
+  /* ── Seamless sections: boundaries via spacing, not color blocks ─────────
+     Sections stay transparent so the fixed body::before shows through as ONE
+     continuous canvas. --tint adds an extremely subtle vertical veil only
+     where separation helps readability — no hard edges. */
+  .marketing-section {
+    position: relative;
+    background: transparent;
+  }
+  .marketing-section--tint {
+    background: linear-gradient(
+      to bottom,
+      transparent,
+      rgba(255, 255, 255, 0.014) 22%,
+      rgba(255, 255, 255, 0.014) 78%,
+      transparent
+    );
+  }
+  .marketing-footer {
+    position: relative;
+    background:
+      linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.22)),
+      transparent;
+  }
+}
+
+/* Harakatni kamaytirish so'ralganda — hammasi tinch */
+@media (prefers-reduced-motion: reduce) {
+  .pf-mark-animated .pf-mark-sun,
+  .pf-mark-animated .pf-mark-wing,
+  .anim-glow,
+  .anim-spin-slow,
+  .anim-scale-in,
+  .shimmer::after,
+  .shine:hover::before {
+    animation: none !important;
+  }
+  .lift,
+  .tilt-3d {
+    transition: none !important;
+  }
+  .lift:hover {
+    transform: none !important;
+  }
+}

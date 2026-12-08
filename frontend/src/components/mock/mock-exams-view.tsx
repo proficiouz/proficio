@@ -1,0 +1,318 @@
+"use client";
+
+import * as React from "react";
+import {
+  CheckCircle2,
+  ClipboardCheck,
+  Clock,
+  FileQuestion,
+  Headphones,
+  Lock,
+  Mic,
+  PenLine,
+  Play,
+  Plus,
+  ShoppingCart,
+  BookOpenText,
+} from "lucide-react";
+import { useTranslations } from "next-intl";
+import { toast } from "sonner";
+import { Link } from "@/i18n/navigation";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { EmptyState, ErrorState, Skeleton } from "@/components/ui/feedback";
+import { PageHeader } from "@/components/app/page-header";
+import {
+  useConfirmMockPurchase,
+  useMockAttempts,
+  useMockExams,
+  useMockPurchases,
+  usePurchaseMock,
+} from "@/hooks/use-mock";
+import { useMe } from "@/hooks/use-me";
+import type { MockExamListItem, MockSkill } from "@/lib/types";
+import { formatMoney, formatPhone } from "@/lib/utils";
+
+const SKILL_ICON: Record<MockSkill, typeof Headphones> = {
+  listening: Headphones,
+  reading: BookOpenText,
+  writing: PenLine,
+  speaking: Mic,
+};
+
+type Tab = "exams" | "grading" | "purchases";
+
+export function MockExamsView() {
+  const t = useTranslations("mock");
+  const tc = useTranslations("common");
+  const { data: me } = useMe();
+  const role = me?.user.role;
+  const isStaff = role === "teacher" || role === "admin" || role === "super_admin";
+  const isOffice = role === "admin" || role === "super_admin";
+  const isStudent = role === "student";
+
+  const [tab, setTab] = React.useState<Tab>("exams");
+  const examsQ = useMockExams();
+  const purchase = usePurchaseMock();
+
+  function onBuy(id: string) {
+    purchase.mutate(id, {
+      onSuccess: () => toast.success(t("requestSent")),
+      onError: () => toast.error(tc("unknownError")),
+    });
+  }
+
+  return (
+    <div className="mx-auto max-w-5xl">
+      <PageHeader
+        title={t("title")}
+        description={t("subtitle")}
+        actions={
+          isStaff ? (
+            <Link href="/exam-builder/new">
+              <Button size="sm">
+                <Plus />
+                {t("create")}
+              </Button>
+            </Link>
+          ) : undefined
+        }
+      />
+
+      {isStaff && (
+        <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="mb-4">
+          <TabsList>
+            <TabsTrigger value="exams">{t("title")}</TabsTrigger>
+            <TabsTrigger value="grading">{t("grading")}</TabsTrigger>
+            {isOffice && <TabsTrigger value="purchases">{t("purchases")}</TabsTrigger>}
+          </TabsList>
+        </Tabs>
+      )}
+
+      {tab === "grading" && isStaff ? (
+        <GradingPanel />
+      ) : tab === "purchases" && isOffice ? (
+        <PurchasesPanel />
+      ) : examsQ.isError ? (
+        <ErrorState
+          title={tc("error")}
+          action={
+            <Button variant="outline" size="sm" onClick={() => examsQ.refetch()}>
+              {tc("retry")}
+            </Button>
+          }
+        />
+      ) : examsQ.isLoading ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <Skeleton key={i} className="h-52" />
+          ))}
+        </div>
+      ) : (examsQ.data?.length ?? 0) === 0 ? (
+        <EmptyState icon={ClipboardCheck} title={t("noExams")} />
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {examsQ.data!.map((e) => (
+            <MockExamCard
+              key={e.id}
+              exam={e}
+              isStaff={isStaff}
+              isStudent={isStudent}
+              buying={purchase.isPending && purchase.variables === e.id}
+              onBuy={() => onBuy(e.id)}
+            />
+          ))}
+        </div>
+      )}
+
+      {/*
+        Authoring lives solely in the unified Exam Builder (/exam-builder/new,
+        /exam-builder/[id]). The legacy Mock*Dialog authoring path was removed;
+        the shared question core in components/mock/exam-builder/
+        (QuestionEditor.tsx, types.ts) is still live — imported by
+        components/exam-builder/* — and is not dead code.
+      */}
+    </div>
+  );
+}
+
+function MockExamCard({
+  exam,
+  isStaff,
+  isStudent,
+  buying,
+  onBuy,
+}: {
+  exam: MockExamListItem;
+  isStaff: boolean;
+  isStudent: boolean;
+  buying: boolean;
+  onBuy: () => void;
+}) {
+  const t = useTranslations("mock");
+  const tc = useTranslations("common");
+
+  return (
+    <Card className="flex h-full flex-col p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant="info">{t(`types.${exam.type}`)}</Badge>
+        {exam.isDemo && <Badge variant="neutral">{t("demo")}</Badge>}
+        {isStaff && (
+          <Badge variant={exam.isPublished ? "success" : "warning"}>
+            {exam.isPublished ? t("published") : t("draft")}
+          </Badge>
+        )}
+        {exam.level && <span className="text-xs text-fg-subtle">{exam.level}</span>}
+      </div>
+
+      <h3 className="mt-3 line-clamp-2 font-semibold text-fg">{exam.title}</h3>
+      {exam.description && (
+        <p className="mt-1 line-clamp-2 text-sm text-fg-muted">{exam.description}</p>
+      )}
+
+      <div className="mt-3 flex flex-1 flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-fg-muted">
+        <span className="flex items-center gap-1.5">
+          {exam.skills.map((s) => {
+            const Icon = SKILL_ICON[s];
+            return <Icon key={s} className="size-3.5" aria-label={t(`skills.${s}`)} />;
+          })}
+        </span>
+        <span className="flex items-center gap-1">
+          <FileQuestion className="size-3.5" />
+          {exam.questionCount} {t("questions")}
+        </span>
+        {exam.durationMinutes != null && (
+          <span className="flex items-center gap-1">
+            <Clock className="size-3.5" />
+            {exam.durationMinutes} {t("minutes")}
+          </span>
+        )}
+        {!exam.isDemo && exam.price > 0 && (
+          <span className="font-semibold text-fg tabular-nums">
+            {formatMoney(exam.price)} {tc("sum")}
+          </span>
+        )}
+      </div>
+
+      <div className="mt-4">
+        {isStaff ? (
+          <Link
+            href={`/mock/${exam.id}`}
+            className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-[8px] border border-border bg-surface px-3 text-sm font-medium text-fg transition-colors hover:bg-surface-hover"
+          >
+            <ClipboardCheck className="size-4" />
+            {t("manage")}
+          </Link>
+        ) : exam.access === "granted" ? (
+          <Link
+            href={`/mock/${exam.id}`}
+            className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-[8px] bg-brand px-3 text-sm font-semibold text-white transition-colors hover:bg-brand-hover"
+          >
+            <Play className="size-4 fill-current" />
+            {t("start")}
+          </Link>
+        ) : exam.access === "pending" ? (
+          <Badge variant="warning" className="w-full justify-center py-1.5">
+            <Clock /> {t("pending")}
+          </Badge>
+        ) : isStudent ? (
+          <Button variant="outline" size="sm" className="w-full" loading={buying} onClick={onBuy}>
+            <ShoppingCart />
+            {t("buy")}
+          </Button>
+        ) : (
+          <Badge variant="neutral" className="w-full justify-center py-1.5">
+            <Lock /> {t("locked")}
+          </Badge>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function GradingPanel() {
+  const t = useTranslations("mock");
+  const { data, isLoading } = useMockAttempts("grading");
+  const attempts = data ?? [];
+
+  if (isLoading) {
+    return (
+      <div className="space-y-2">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <Skeleton key={i} className="h-16" />
+        ))}
+      </div>
+    );
+  }
+  if (attempts.length === 0) {
+    return <EmptyState icon={CheckCircle2} title={t("noAttempts")} />;
+  }
+  return (
+    <div className="space-y-2">
+      {attempts.map((a) => (
+        <Link key={a.id} href={`/mock/attempt/${a.id}`}>
+          <Card className="flex items-center justify-between gap-3 p-4 transition-colors hover:bg-surface-hover">
+            <div className="min-w-0">
+              <p className="truncate font-medium text-fg">{a.studentName ?? "—"}</p>
+              <p className="truncate text-xs text-fg-muted">{a.examTitle}</p>
+            </div>
+            <Badge variant="warning">{t(`status.${a.status}`)}</Badge>
+          </Card>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+function PurchasesPanel() {
+  const t = useTranslations("mock");
+  const tc = useTranslations("common");
+  const { data, isLoading } = useMockPurchases("pending_confirmation");
+  const confirm = useConfirmMockPurchase();
+  const purchases = data ?? [];
+
+  function onConfirm(examId: string, userId: string) {
+    confirm.mutate(
+      { examId, userId },
+      {
+        onSuccess: () => toast.success(t("confirmed")),
+        onError: () => toast.error(tc("unknownError")),
+      },
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <div className="space-y-2">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <Skeleton key={i} className="h-16" />
+        ))}
+      </div>
+    );
+  }
+  if (purchases.length === 0) {
+    return <EmptyState icon={CheckCircle2} title={t("noPurchases")} />;
+  }
+  return (
+    <div className="space-y-2">
+      {purchases.map((p) => (
+        <Card key={p.id} className="flex items-center justify-between gap-3 p-4">
+          <div className="min-w-0">
+            <p className="truncate font-medium text-fg">{p.userName}</p>
+            <p className="truncate text-xs text-fg-muted">
+              {formatPhone(p.userPhone)} · {p.examTitle}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="text-sm text-fg-muted tabular-nums">{formatMoney(p.amount)}</span>
+            <Button size="sm" loading={confirm.isPending} onClick={() => onConfirm(p.examId, p.userId)}>
+              {t("confirm")}
+            </Button>
+          </div>
+        </Card>
+      ))}
+    </div>
+  );
+}
