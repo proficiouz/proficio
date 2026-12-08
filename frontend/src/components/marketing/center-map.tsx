@@ -27,7 +27,7 @@ function brandPinIcon() {
     className: "",
     iconSize: [44, 56],
     iconAnchor: [22, 54],
-    html: `<div class="pf-pin"><span class="pf-pin__pulse"></span><svg viewBox="0 0 44 56" aria-hidden="true"><path d="M22 2C11.5 2 3 10.5 3 21c0 14.2 16.6 30.4 17.3 31.1a2.3 2.3 0 0 0 3.4 0C24.4 51.4 41 35.2 41 21 41 10.5 32.5 2 22 2Z" fill="#89F336" stroke="#101704" stroke-width="2.5"/><circle cx="22" cy="20" r="7.5" fill="#101704"/></svg></div>`,
+    html: `<div class="pf-pin"><span class="pf-pin__pulse"></span><svg viewBox="0 0 44 56" aria-hidden="true"><path d="M22 2C11.5 2 3 10.5 3 21c0 14.2 16.6 30.4 17.3 31.1a2.3 2.3 0 0 0 3.4 0C24.4 51.4 41 35.2 41 21 41 10.5 32.5 2 22 2Z" fill="#4D7CFF" stroke="#06122E" stroke-width="2.5"/><circle cx="22" cy="20" r="7.5" fill="#06122E"/></svg></div>`,
   });
 }
 
@@ -183,7 +183,7 @@ export function CenterMap({
               target="_blank"
               rel="noopener noreferrer"
               aria-label={directionsLabel}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-[#101704] transition-transform duration-200 hover:scale-[1.03] active:scale-95 sm:h-9 sm:w-auto sm:gap-1.5 sm:px-3.5 sm:text-sm sm:font-semibold"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-[#06122E] transition-transform duration-200 hover:scale-[1.03] active:scale-95 sm:h-9 sm:w-auto sm:gap-1.5 sm:px-3.5 sm:text-sm sm:font-semibold"
             >
               <Navigation className="size-4" />
               <span className="hidden sm:inline">{directionsLabel}</span>

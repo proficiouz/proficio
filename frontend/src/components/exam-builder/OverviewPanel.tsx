@@ -162,7 +162,7 @@ export function OverviewPanel({
                 type="checkbox"
                 checked={isFreeForApproved}
                 onChange={(e) => setIsFreeForApproved(e.target.checked)}
-                className="accent-[var(--color-brand,#89F336)]"
+                className="accent-[var(--color-brand,#4D7CFF)]"
               />
               {tx(t, "freeApproved", "Free for enrolled students")}
             </label>
@@ -171,7 +171,7 @@ export function OverviewPanel({
                 type="checkbox"
                 checked={isDemo}
                 onChange={(e) => setIsDemo(e.target.checked)}
-                className="accent-[var(--color-brand,#89F336)]"
+                className="accent-[var(--color-brand,#4D7CFF)]"
               />
               {tx(t, "demoVisible", "Visible as a public demo")}
             </label>

@@ -62,7 +62,7 @@ export default function FoldText({
   trigger = "mount",
   fontSize = 80,
   fontWeight = 800,
-  color = "#f7f2e8",
+  color = "#f2f5ff",
   className = "",
   style = {},
 }: FoldTextProps) {

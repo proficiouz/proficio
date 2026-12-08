@@ -20,11 +20,11 @@ export function HeroCta({ label }: { label: string }) {
     <SpecularButton
       size="md"
       radius={14}
-      tint="#89F336"
+      tint="#4D7CFF"
       tintOpacity={1}
-      textColor="#101704"
-      lineColor="#FFED29"
-      baseColor="#4E9F1E"
+      textColor="#06122E"
+      lineColor="#A9BAFF"
+      baseColor="#1E3A8A"
       intensity={1.2}
       shineSize={10}
       shineFade={40}

@@ -1,108 +1,103 @@
 import Image from "next/image";
 
+import { BRAND_MARK_GLYPHS, BRAND_MARK_TILE } from "@/lib/brand-mark";
 import { cn } from "@/lib/utils";
 
 /**
- * Proficio markaz logotipi — 2 variant:
- * 1. `BrandMark` — yangi vektor SVG (yashil squircle, minimal)
- * 2. `BrandImage` — eski kub + qanotlar + quyosh logotipi (foydalanuvchi so'rovi asosida)
- *    Yangi shaffof PNG `public/logo-transparent.png` (2130×762, 3× upscale, fon olib tashlangan)
- *    har qanday fonda (yorug'/qorong'i) mukammal ko'rinadi.
+ * Proficio brand components.
+ *
+ * Artwork source: the official Proficio identity (blue / navy squircle with
+ * the white ribbon "P"). The vector mark is traced from that artwork; the
+ * lockups are transparent PNGs generated from the supplied logo files.
+ *
+ * - `BrandMark`  — inline SVG mark (crisp at any size, optional motion)
+ * - `BrandImage` — full colour lockup (icon + wordmark)
+ * - `Brand`      — convenience wrapper used by the header/footer/sidebar
  */
+
+const MARK_TILE = {
+  blue: "#103FFD",
+  navy: "#081738",
+} as const;
+
 export function BrandMark({
   className,
   animated = false,
+  tone = "blue",
 }: {
   className?: string;
-  /** Quyosh pulsatsiya qiladi, qanotlar yengil "qoqadi" (hero/kirish uchun) */
+  /** Gently floats the ribbon glyph (hero / intro surfaces). */
   animated?: boolean;
+  tone?: keyof typeof MARK_TILE;
 }) {
   return (
     <svg
-      viewBox="0 0 48 48"
+      viewBox="0 0 64 64"
       role="img"
-      aria-hidden
+      aria-label="Proficio"
+      focusable="false"
       className={cn("pf-mark shrink-0", animated && "pf-mark-animated", className)}
       xmlns="http://www.w3.org/2000/svg"
     >
-      <defs>
-        <linearGradient id="pf_logo_tile" x1="6" y1="3" x2="42" y2="46" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#89F336" />
-          <stop offset="0.58" stopColor="#FFED29" />
-          <stop offset="1" stopColor="#FF991C" />
-        </linearGradient>
-        <radialGradient id="pf_logo_sun" cx="0.5" cy="0.38" r="0.75">
-          <stop stopColor="#fffbd1" />
-          <stop offset="0.5" stopColor="#FFED29" />
-          <stop offset="1" stopColor="#FF991C" />
-        </radialGradient>
-      </defs>
-
-      <rect x="1.5" y="1.5" width="45" height="45" rx="13" fill="url(#pf_logo_tile)" />
-      <path
-        d="M14.5 1.5H33.5C40.4 1.5 46.5 7.6 46.5 14.5V17.5C46.5 10.6 40.4 5 33.5 5H14.5C7.6 5 1.5 11.6 1.5 18.5V14.5C1.5 7.6 7.6 1.5 14.5 1.5Z"
-        fill="#ffffff"
-        opacity="0.20"
-      />
-
-      <g className="pf-mark-sun">
-        <circle cx="24" cy="15" r="6.2" fill="url(#pf_logo_sun)" />
-        <g stroke="#FFED29" strokeWidth="1.7" strokeLinecap="round">
-          <line x1="24" y1="5.2" x2="24" y2="7.4" />
-          <line x1="14.9" y1="7.9" x2="16.5" y2="9.6" />
-          <line x1="33.1" y1="7.9" x2="31.5" y2="9.6" />
-        </g>
+      <path fill={MARK_TILE[tone]} d={BRAND_MARK_TILE} />
+      <g className="pf-mark-glyph">
+        {BRAND_MARK_GLYPHS.map((d) => (
+          <path key={d.slice(0, 24)} fill="#ffffff" d={d} />
+        ))}
       </g>
-
-      <path
-        className="pf-mark-wing"
-        fill="#ffffff"
-        opacity="0.96"
-        d="M4.5 23C12 28 18 31 24 31.3C30 31 36 28 43.5 23C41 25.6 38.4 27.5 35.4 29C31.4 31.1 27.6 32.4 24 33.7C20.4 32.4 16.6 31.1 12.6 29C9.6 27.5 7 25.6 4.5 23Z"
-      />
-
-      <path
-        fill="#ffffff"
-        fillRule="evenodd"
-        d="M18 12.4H26.5C30.1 12.4 32.4 14.6 32.4 17.8C32.4 19.9 31.3 21.5 29.5 22.3C31.9 23 33.4 24.9 33.4 27.7C33.4 31.2 30.7 33.6 26.7 33.6H18V12.4ZM22.3 16V20.6H25.9C27.4 20.6 28.1 19.7 28.1 18.3C28.1 17 27.4 16 25.9 16H22.3ZM22.3 24V30H26.2C27.8 30 28.7 28.8 28.7 27C28.7 25.2 27.8 24 26.2 24H22.3Z"
-      />
     </svg>
   );
 }
 
 const SIZE = {
-  sm: { mark: "size-8", text: "text-base" },
-  md: { mark: "size-9", text: "text-lg" },
-  lg: { mark: "size-12", text: "text-2xl" },
+  sm: { mark: "size-8", logo: "h-8", text: "text-base" },
+  md: { mark: "size-9", logo: "h-9", text: "text-lg" },
+  lg: { mark: "size-12", logo: "h-12", text: "text-2xl" },
+} as const;
+
+const LOCKUPS = {
+  compact: {
+    dark: { src: "/brand/proficio-logo-compact-dark.png", width: 572, height: 180 },
+    light: { src: "/brand/proficio-logo-compact-light.png", width: 572, height: 180 },
+  },
+  full: {
+    dark: { src: "/brand/proficio-logo-full-dark.png", width: 1121, height: 296 },
+    light: { src: "/brand/proficio-logo-full-light.png", width: 1121, height: 296 },
+  },
 } as const;
 
 /**
- * Eski kub + qanotlar logotipi — foydalanuvchi taqdim etgan rasm asosida.
- * Shaffof PNG `public/logo.png` (2130×762) va `public/logo-transparent.png`
- * har qanday fonda mukammal ko'rinadi (fon olib tashlangan, 3× upscale).
+ * Transparent Proficio lockup. `tone="dark"` means "made for dark surfaces"
+ * (white wordmark + blue icon); `tone="light"` keeps the navy wordmark.
  */
 export function BrandImage({
   className,
   priority = false,
+  tone = "dark",
+  full = false,
 }: {
   className?: string;
   priority?: boolean;
+  tone?: "dark" | "light";
+  full?: boolean;
 }) {
+  const art = LOCKUPS[full ? "full" : "compact"][tone];
   return (
     <Image
-      src="/logo.png"
+      src={art.src}
       alt="Proficio"
-      width={2130}
-      height={762}
+      width={art.width}
+      height={art.height}
       priority={priority}
-      className={cn("h-auto w-auto object-contain drop-shadow-sm", className)}
+      className={cn("w-auto object-contain", className)}
     />
   );
 }
 
 /**
- * Emblema + "Proficio" so'z-belgisi. `showText={false}` — faqat emblema.
- * `variant="image"` — eski kub logotipi (shaffof PNG), `variant="mark"` — yangi SVG.
+ * Proficio brand lockup. `showText={false}` renders only the icon.
+ * `variant="mark"` uses the inline vector mark (sidebar / compact chrome)
+ * while `variant="image"` uses the supplied official lockup.
  */
 export function Brand({
   className,
@@ -110,46 +105,49 @@ export function Brand({
   showText = true,
   animated = false,
   variant = "image",
+  tone = "dark",
 }: {
   className?: string;
   size?: keyof typeof SIZE;
   showText?: boolean;
   animated?: boolean;
   variant?: "image" | "mark";
+  tone?: "dark" | "light";
 }) {
   const s = SIZE[size];
-  if (variant === "image") {
+
+  if (!showText) {
+    if (variant === "mark") {
+      return <BrandMark className={cn(s.mark, className)} animated={animated} tone={tone === "light" ? "navy" : "blue"} />;
+    }
     return (
-      <span className={cn("inline-flex items-center gap-2.5", className)}>
-        <BrandImage
+      <span className={cn("inline-flex shrink-0 items-center", className)} role="img" aria-label="Proficio">
+        <Image
+          src="/brand/proficio-icon-blue.png"
+          alt=""
+          width={1024}
+          height={1024}
           priority
-          className={cn(
-            size === "sm" ? "h-8" : size === "lg" ? "h-12" : "h-10",
-            "w-auto",
-          )}
+          className={cn(s.mark, "object-contain")}
         />
-        {showText && (
-          <span className={cn("font-extrabold leading-none tracking-tight", s.text)}>
-            <span className="bg-gradient-to-br from-brand to-accent bg-clip-text text-transparent">
-              Best
-            </span>
-            <span className="text-fg">Way</span>
-          </span>
-        )}
       </span>
     );
   }
-  return (
-    <span className={cn("inline-flex items-center gap-2.5", className)}>
-      <BrandMark className={cn(s.mark, "drop-shadow-sm")} animated={animated} />
-      {showText && (
-        <span className={cn("font-extrabold leading-none tracking-tight", s.text)}>
-          <span className="bg-gradient-to-br from-brand to-accent bg-clip-text text-transparent">
-            Best
-          </span>
-          <span className="text-fg">Way</span>
+
+  if (variant === "mark") {
+    return (
+      <span className={cn("inline-flex items-center gap-2.5", className)}>
+        <BrandMark className={s.mark} animated={animated} tone={tone === "light" ? "navy" : "blue"} />
+        <span className={cn("font-extrabold leading-none tracking-tight text-fg", s.text)}>
+          Proficio
         </span>
-      )}
+      </span>
+    );
+  }
+
+  return (
+    <span className={cn("inline-flex items-center", className)}>
+      <BrandImage priority full={size === "lg"} tone={tone} className={s.logo} />
     </span>
   );
 }

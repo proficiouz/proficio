@@ -115,8 +115,8 @@ function makeGlowTexture() {
   const x = c.getContext("2d");
   if (!x) throw new Error("2d canvas context unavailable");
   const g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
-  g.addColorStop(0, "rgba(140,220,90,.45)");
-  g.addColorStop(0.35, "rgba(60,160,80,.12)");
+  g.addColorStop(0, "rgba(80,130,255,.5)");
+  g.addColorStop(0.35, "rgba(40,70,210,.14)");
   g.addColorStop(0.6, "rgba(0,0,0,0)");
   x.fillStyle = g;
   x.fillRect(0, 0, 256, 256);
@@ -168,14 +168,14 @@ export default function ProficioLogo3D({
     mount.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(35, 1, 0.5, 60);
-    camera.position.set(0, 0, 9);
+    const camera = new THREE.PerspectiveCamera(35, 1, 0.5, 200);
+    camera.position.set(0, 0, 10.5);
 
     scene.add(new THREE.AmbientLight(0xffffff, 2.05));
     const dir = new THREE.DirectionalLight(0xffffff, 1.7);
     dir.position.set(2, 3, 8);
     scene.add(dir);
-    const rim = new THREE.PointLight(0xc8ff9a, 2.2, 30, 0);
+    const rim = new THREE.PointLight(0x8fa8ff, 2.2, 30, 0);
     rim.position.set(0, 0, 4);
     scene.add(rim);
 
@@ -223,7 +223,8 @@ export default function ProficioLogo3D({
     // the particle field as fractions of it so dots never touch the canvas edge
     const viewOf = (w: number, h: number) => {
       const aspect = w / h;
-      const z = Math.max(8, 2.65 / (0.3153 * aspect * 0.99));
+      // Square artwork: fit the limiting axis so the tile is never cropped.
+      const z = 3.15 / (0.3153 * Math.min(aspect, 1) * 0.99);
       const halfH = 0.3153 * z;
       return { halfH, halfW: halfH * aspect };
     };
@@ -253,7 +254,7 @@ export default function ProficioLogo3D({
         transparent: true,
         opacity: 0.55,
         depthWrite: false,
-        color: "#b8f08a",
+        color: "#a7bcff",
         blending: THREE.AdditiveBlending,
       });
       points = new THREE.Points(geo, mat);
@@ -288,12 +289,12 @@ export default function ProficioLogo3D({
       const t = clock.getElapsedTime();
       const it = (a: number, d: number) => ease(clamp((t - a) / d, 0, 1));
 
-      // frame the LOGO: fit its measured half-width (2.65 units) at 99% of the
-      // viewport width (height never binds: 5.30 wide but only 1.80 tall)
+      // frame the square mark: fit its 3.06-unit half-size at 99% of the
+      // limiting viewport axis (width on portrait, height on landscape)
       const w = Math.max(1, mount.clientWidth);
       const h = Math.max(1, mount.clientHeight);
       const aspect = w / h;
-      camera.position.z = Math.max(8, 2.65 / (0.3153 * aspect * 0.99));
+      camera.position.z = 3.15 / (0.3153 * Math.min(aspect, 1) * 0.99);
       const viewHalfH = 0.3153 * camera.position.z;
 
       const px = optsRef.current.interactive ? pointer.x : 0;
@@ -309,31 +310,13 @@ export default function ProficioLogo3D({
       if (glowMesh) glowMesh.scale.setScalar(((viewHalfH * 0.8) / 2.52) * (1 + Math.sin(t * 1.3) * 0.06));
 
       const p = pieces;
-      if (p.cube) {
-        const s = it(0.1, 1.5);
-        p.cube.scale.setScalar(0.01 + s * 0.99);
-        p.cube.rotation.y = (1 - s) * Math.PI * 2 + Math.sin(t * 0.9) * 0.04;
-      }
-      if (p.arc) {
-        const s = it(0.7, 1.4);
-        p.arc.scale.setScalar(0.6 + 0.4 * s);
-        p.arc.rotation.z = (1 - s) * -1.2;
-        p.arc.visible = s > 0.01;
-      }
-      for (const sd of ["L", "R"]) {
-        for (let k = 1; k <= 3; k++) {
-          const wing = p[sd + k];
-          if (!wing) continue;
-          const wingDir = sd === "L" ? 1 : -1;
-          const s = it(1 + k * 0.18, 1.6);
-          const ph = t * 1.6 - k * 0.5;
-          const home = wing.userData.home as number;
-          wing.rotation.z = wingDir * (Math.sin(ph) * (0.04 + 0.015 * k) + (1 - s) * (k === 1 ? 0.3 : -0.3));
-          wing.rotation.y = wingDir * (1 - s) * 1.4;
-          wing.position.x = home - wingDir * (1 - s) * 3;
-          wing.scale.setScalar(0.4 + 0.6 * s);
-          wing.visible = s > 0.005;
-        }
+      if (p.brand) {
+        // One-shot entrance: settle from a slight turn into the resting tile.
+        const s = it(0.05, 1.4);
+        p.brand.scale.setScalar(0.72 + 0.28 * s);
+        p.brand.rotation.y = (1 - s) * -Math.PI * 0.55 + Math.sin(t * 0.55) * 0.05;
+        p.brand.rotation.x = Math.sin(t * 0.4) * 0.025;
+        p.brand.visible = s > 0.001;
       }
 
       if (points) {

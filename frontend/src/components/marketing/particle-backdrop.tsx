@@ -7,10 +7,10 @@ import { cn } from "@/lib/utils";
 /**
  * Proficio particle backdrop — OGL point-sprite field tuned to the brand.
  *
- * Palette is weighted toward the lime family (`--brand #89F336`,
- * `--brand-subtle-fg #B9FF83`) with rare warm accents (`--accent #FFED29`,
- * `--orange #FF991C`) and a whisper of white, so it reads as ambient
- * fireflies over the deep forest base — never neon confetti.
+ * Palette is weighted toward the brand blue family (`--brand #4D7CFF`,
+ * `--brand-subtle-fg #B9C9FF`) with rare periwinkle / azure accents
+ * (`--accent #A9BAFF`, `--orange #5AA7FF`) and a whisper of white, so it
+ * reads as ambient fireflies over the deep navy base — never neon confetti.
  *
  * Performance guards:
  * - client-only (mounted via `next/dynamic ssr:false`), DPR capped
@@ -19,13 +19,13 @@ import { cn } from "@/lib/utils";
  * - pauses the RAF loop when offscreen or the tab is hidden
  */
 const PROFICIO_PALETTE = [
-  "#89F336",
-  "#89F336",
-  "#89F336",
-  "#B9FF83",
-  "#B9FF83",
-  "#FFED29",
-  "#FF991C",
+  "#4D7CFF",
+  "#4D7CFF",
+  "#4D7CFF",
+  "#B9C9FF",
+  "#B9C9FF",
+  "#A9BAFF",
+  "#5AA7FF",
   "#ffffff",
 ];
 

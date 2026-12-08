@@ -181,8 +181,8 @@ export function SiteHeader() {
                 tint="#ffffff"
                 tintOpacity={0}
                 textColor="var(--fg-muted)"
-                lineColor="#FFED29"
-                baseColor="#303321"
+                lineColor="#A9BAFF"
+                baseColor="#1C2A48"
                 intensity={1}
                 shineSize={10}
                 shineFade={40}
@@ -194,11 +194,11 @@ export function SiteHeader() {
               <SpecularButton
                 size="sm"
                 radius={12}
-                tint="#89F336"
+                tint="#4D7CFF"
                 tintOpacity={1}
-                textColor="#101704"
-                lineColor="#FFED29"
-                baseColor="#4E9F1E"
+                textColor="#06122E"
+                lineColor="#A9BAFF"
+                baseColor="#1E3A8A"
                 intensity={1.2}
                 shineSize={10}
                 shineFade={40}
@@ -273,8 +273,8 @@ export function SiteHeader() {
                       tint="#ffffff"
                       tintOpacity={0}
                       textColor="var(--fg)"
-                      lineColor="#FFED29"
-                      baseColor="#303321"
+                      lineColor="#A9BAFF"
+                      baseColor="#1C2A48"
                       intensity={1}
                       shineSize={10}
                       shineFade={40}
@@ -289,11 +289,11 @@ export function SiteHeader() {
                     <SpecularButton
                       size="sm"
                       radius={12}
-                      tint="#89F336"
+                      tint="#4D7CFF"
                       tintOpacity={1}
-                      textColor="#101704"
-                      lineColor="#FFED29"
-                      baseColor="#4E9F1E"
+                      textColor="#06122E"
+                      lineColor="#A9BAFF"
+                      baseColor="#1E3A8A"
                       intensity={1.2}
                       shineSize={10}
                       shineFade={40}

@@ -2,7 +2,7 @@
   position: relative;
   height: 100%;
   width: 100%;
-  background: #0c1206;
+  background: #070d1b;
 }
 
 /* Contain Leaflet's high internal z-indexes (controls go up to 1000)
@@ -11,13 +11,13 @@
   height: 100%;
   width: 100%;
   z-index: 0;
-  background: #0c1206;
+  background: #070d1b;
   font: inherit;
   outline: none;
 }
 
 .pf-map .leaflet-container:focus-visible {
-  outline: 2px solid #89f336;
+  outline: 2px solid #4D7CFF;
   outline-offset: -2px;
 }
 
@@ -29,8 +29,8 @@
 
 /* Required attribution — restyled to sit quietly in the dark theme. */
 .pf-map .leaflet-control-attribution {
-  background: rgb(9 12 5 / 0.72);
-  color: #8a937c;
+  background: rgb(7 13 27 / 0.72);
+  color: #8a97ba;
   font-size: 10px;
   padding: 1px 6px;
   border-top-left-radius: 8px;
@@ -38,7 +38,7 @@
 }
 
 .pf-map .leaflet-control-attribution a {
-  color: #aab59a;
+  color: #aab8db;
 }
 
 /* Dark zoom control matching the site surface. */
@@ -50,19 +50,19 @@
 }
 
 .pf-map .leaflet-bar a {
-  background: rgb(16 22 8 / 0.92);
-  color: #e8f3d8;
+  background: rgb(10 18 36 / 0.92);
+  color: #e6edff;
   border-bottom: 1px solid rgb(255 255 255 / 0.1);
   backdrop-filter: blur(8px);
 }
 
 .pf-map .leaflet-bar a:hover,
 .pf-map .leaflet-bar a:focus-visible {
-  background: #1d2a0e;
-  color: #89f336;
+  background: #15223f;
+  color: #4D7CFF;
 }
 
-/* Brand pin — pulsing green marker, no default Leaflet images needed. */
+/* Brand pin — pulsing blue marker, no default Leaflet images needed. */
 .pf-pin {
   position: relative;
   width: 44px;
@@ -78,7 +78,7 @@
   height: 12px;
   transform: translateX(-50%);
   border-radius: 9999px;
-  background: rgb(137 243 54 / 0.45);
+  background: rgb(77 124 255 / 0.45);
   filter: blur(2px);
   animation: pf-pin-pulse 2.2s ease-out infinite;
 }
