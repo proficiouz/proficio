@@ -1,0 +1,66 @@
+# --- OS & editor ---
+.vscode/
+.claude/
+.DS_Store
+Thumbs.db
+.idea/
+
+# --- Logs (root + nested) ---
+*.log
+*.bak
+*.out.log
+*.err.log
+backend-dev.log
+backend-dev2.log
+frontend-dev.log
+frontend-dev2.log
+backend-run.out.log
+backend-run.err.log
+frontend-run.out.log
+frontend-run.err.log
+frontend-run.err.log.bak
+
+# --- Secrets ---
+.env
+.env.*
+!.env.example
+check-user.js
+
+# --- Private keys & keystores (never commit) ---
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+
+# --- Dependencies & build ---
+node_modules/
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+coverage/
+.vercel/
+
+# --- Runtime data ---
+storage/
+backups/
+
+# --- Large binaries / misplaced ---
+logotip-transparent.png
+ru.json
+uz.json
+frontend/public/logo-4k.png
+frontend/public/logo-grabcut.png
+frontend/public/logo-old-transparent.png
+frontend/public/logotip-grabcut.png
+
+# --- Tooling ---
+.freebuff/
+.incident-recovery/
+PROFICIO-production-deploy-EN.md
+INCIDENT_RESPONSE_REPORT_2026-09-28.md
+
+docker-compose.override.yml

@@ -1,0 +1,1243 @@
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { MockExamType, MockQuestionType, Prisma } from '@prisma/client';
+import { Request, Response } from 'express';
+import { AuditService } from '../audit/audit.service';
+import { AppException } from '../common/app.exception';
+import { AuthUser } from '../common/types';
+import { PrismaService } from '../prisma/prisma.service';
+import { StorageService } from '../videos/storage.service';
+import {
+  AddQuestionsDto,
+  SaveGroupContentDto,
+  CreateGroupDto,
+  CreateMockExamDto,
+  CreateSectionDto,
+  ImportQuestionsDto,
+  ListExamsQueryDto,
+  UpdateGroupDto,
+  UpdateMockExamDto,
+  UpdateQuestionDto,
+  UpdateSectionDto,
+} from './dto/mock.dto';
+import { MockAccessService } from './mock-access.service';
+import { assertGappedDocumentQuestions, sanitizeMockContent } from './mock-content';
+import { buildCorrectAnswers, parseQuestions } from './mock-parse';
+import { audioContentType } from './mock-storage';
+import { AUTO_SKILLS } from './mock-scoring';
+import { ExamRow, shapeExam, shapeExamMeta, totalDuration } from './mock-shape';
+import { starterSections } from './mock-starter';
+
+/** Variantlar (options) majburiy bo'lgan savol turlari */
+const OPTION_TYPES = new Set<MockQuestionType>([
+  'multiple_choice',
+  'multi_select',
+  'matching',
+  'matching_headings',
+]);
+
+const IELTS_MANUAL_POINTS = 9;
+
+const EXAM_INCLUDE = {
+  sections: {
+    orderBy: { sortOrder: 'asc' as const },
+    include: {
+      groups: {
+        orderBy: { sortOrder: 'asc' as const },
+        include: { questions: { orderBy: { sortOrder: 'asc' as const } } },
+      },
+    },
+  },
+} satisfies Prisma.MockExamInclude;
+
+function isStaff(viewer?: AuthUser): boolean {
+  return (
+    !!viewer &&
+    (viewer.role === 'admin' || viewer.role === 'super_admin' || viewer.role === 'teacher')
+  );
+}
+
+@Injectable()
+export class MockAuthoringService {
+  private readonly base: string;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly storage: StorageService,
+    private readonly accessSvc: MockAccessService,
+    config: ConfigService,
+  ) {
+    this.base = `${config.get<string>('PUBLIC_URL') ?? 'http://localhost:3001'}/v1`;
+  }
+
+  // ─────────────────────────── Exam ───────────────────────────
+
+  async createExam(actor: AuthUser, dto: CreateMockExamDto) {
+    const exam = await this.prisma.mockExam.create({
+      data: {
+        type: dto.type,
+        title: dto.title,
+        description: dto.description,
+        level: dto.level,
+        isDemo: dto.isDemo ?? false,
+        price: dto.price ?? 0,
+        isFreeForApproved: dto.isFreeForApproved ?? true,
+        createdById: actor.id,
+        profile: dto.profile ?? 'practice',
+        ...(dto.starterStructure ? { sections: { create: starterSections(dto.type, dto.skills) } } : {}),
+      },
+    });
+    await this.audit.log({
+      userId: actor.id,
+      action: 'mock.exam.create',
+      entity: 'mockExam',
+      entityId: exam.id,
+      newValue: { title: exam.title, type: exam.type },
+    });
+    return exam;
+  }
+
+  async updateExam(actor: AuthUser, id: string, dto: UpdateMockExamDto) {
+    await this.examOrThrow(id);
+    await this.assertCanAuthor(actor, id);
+    if (dto.isPublished === true) {
+      const ready = await this.readiness(actor, id);
+      if (!ready.ready) {
+        const bad = ready.items.filter((i) => !i.ok).map((i) => i.detail || i.key).join('; ');
+        throw new AppException('MOCK_NOT_READY', `Exam not ready to publish: ${bad}`, 400);
+      }
+    }
+    const updated = await this.prisma.mockExam.update({
+      where: { id },
+      data: {
+        ...(dto.title !== undefined ? { title: dto.title } : {}),
+        ...(dto.description !== undefined ? { description: dto.description } : {}),
+        ...(dto.level !== undefined ? { level: dto.level } : {}),
+        ...(dto.profile !== undefined ? { profile: dto.profile } : {}),
+        ...(dto.isPublished !== undefined ? { isPublished: dto.isPublished } : {}),
+        ...(dto.isDemo !== undefined ? { isDemo: dto.isDemo } : {}),
+        ...(dto.price !== undefined ? { price: dto.price } : {}),
+        ...(dto.isFreeForApproved !== undefined
+          ? { isFreeForApproved: dto.isFreeForApproved }
+          : {}),
+      },
+    });
+    await this.audit.log({
+      userId: actor.id,
+      action: 'mock.exam.update',
+      entity: 'mockExam',
+      entityId: id,
+      newValue: dto as unknown as Record<string, unknown>,
+    });
+    return updated;
+  }
+
+  async deleteExam(actor: AuthUser, id: string) {
+    const exam = await this.prisma.mockExam.findUnique({
+      where: { id },
+      include: { sections: { include: { groups: true } } },
+    });
+    if (!exam) throw new AppException('MOCK_EXAM_NOT_FOUND', 'Mock imtihon topilmadi', 404);
+    // Media fayllarni tozalash
+    for (const s of exam.sections) {
+      for (const g of s.groups) {
+        if (g.audioKey) this.storage.delete(g.audioKey);
+        if (g.imageKey) this.storage.delete(g.imageKey);
+      }
+    }
+    await this.prisma.mockExam.delete({ where: { id } });
+    await this.audit.log({
+      userId: actor.id,
+      action: 'mock.exam.delete',
+      entity: 'mockExam',
+      entityId: id,
+      oldValue: { title: exam.title },
+    });
+    return { deleted: true };
+  }
+
+  async listExams(viewer: AuthUser | undefined, q: ListExamsQueryDto) {
+    const staff = isStaff(viewer);
+    const where: Prisma.MockExamWhereInput = {
+      ...(q.type ? { type: q.type } : {}),
+    };
+    if (!staff) {
+      if (viewer?.role === 'student') {
+        where.OR = [{ isPublished: true }, { isDemo: true }];
+      } else {
+        where.isDemo = true; // mehmon / ota-ona
+      }
+    }
+    const exams = await this.prisma.mockExam.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        sections: {
+          orderBy: { sortOrder: 'asc' },
+          select: {
+            skill: true,
+            durationMinutes: true,
+            groups: {
+              select: { audioDurationSec: true, _count: { select: { questions: true } } },
+            },
+          },
+        },
+      },
+    });
+    const accessMap = await this.accessSvc.annotateAccess(
+      viewer,
+      exams.map((e) => ({
+        id: e.id,
+        isDemo: e.isDemo,
+        isPublished: e.isPublished,
+        price: e.price,
+        isFreeForApproved: e.isFreeForApproved,
+      })),
+    );
+    // AI import provenance (latest revision per exam) — list badge uchun.
+    const importRows = await this.prisma.mockExamImport.findMany({
+      where: { examId: { in: exams.map((e) => e.id) } },
+      select: { examId: true, packageId: true, revision: true, createdAt: true },
+      orderBy: { revision: 'desc' },
+    });
+    const importByExam = new Map<string, { packageId: string; revision: number; importedAt: Date }>();
+    for (const r of importRows) {
+      if (!importByExam.has(r.examId)) {
+        importByExam.set(r.examId, { packageId: r.packageId, revision: r.revision, importedAt: r.createdAt });
+      }
+    }
+    return exams.map((e) => {
+      const questionCount = e.sections.reduce(
+        (sum, s) => sum + s.groups.reduce((gs, g) => gs + g._count.questions, 0),
+        0,
+      );
+      const duration = totalDuration(e);
+      return {
+        id: e.id,
+        type: e.type,
+        title: e.title,
+        description: e.description,
+        level: e.level,
+        isDemo: e.isDemo,
+        isPublished: e.isPublished,
+        canEdit:
+          viewer?.role === 'admin' ||
+          viewer?.role === 'super_admin' ||
+          (viewer?.role === 'teacher' && e.createdById === viewer.id),
+        skills: e.sections.map((s) => s.skill),
+        questionCount,
+        durationMinutes: duration,
+        price: e.price,
+        access: accessMap.get(e.id) ?? 'locked',
+        imported: importByExam.get(e.id) ?? null,
+      };
+    });
+  }
+
+  async getExam(viewer: AuthUser | undefined, id: string) {
+    const exam = await this.prisma.mockExam.findUnique({ where: { id }, include: EXAM_INCLUDE });
+    if (!exam) throw new AppException('MOCK_EXAM_NOT_FOUND', 'Mock imtihon topilmadi', 404);
+    const staff = isStaff(viewer);
+    if (!staff && !exam.isPublished && !exam.isDemo) {
+      throw new AppException('MOCK_EXAM_NOT_FOUND', 'Mock imtihon topilmadi', 404);
+    }
+    const access = await this.accessSvc.accessFor(viewer, exam);
+    const row = exam as unknown as ExamRow;
+    if (!staff && access !== 'granted') {
+      return {
+        ...shapeExamMeta(row),
+        price: exam.price,
+        isFreeForApproved: exam.isFreeForApproved,
+        access,
+      };
+    }
+    return {
+      ...shapeExam(row, staff, this.base),
+      price: exam.price,
+      isFreeForApproved: exam.isFreeForApproved,
+      access,
+    };
+  }
+
+  // ─────────────────────────── Section ───────────────────────────
+
+  async createSection(actor: AuthUser, examId: string, dto: CreateSectionDto) {
+    await this.examOrThrow(examId);
+    await this.assertCanAuthor(actor, examId);
+    const exists = await this.prisma.mockSection.findUnique({
+      where: { examId_skill: { examId, skill: dto.skill } },
+    });
+    if (exists) {
+      throw new AppException('MOCK_SECTION_EXISTS', 'Bu bo\'lim allaqachon mavjud', 409);
+    }
+    const section = await this.prisma.mockSection.create({
+      data: {
+        examId,
+        skill: dto.skill,
+        title: dto.title,
+        sortOrder: dto.sortOrder ?? this.defaultSectionOrder(dto.skill),
+        durationMinutes: dto.durationMinutes,
+        instructions: dto.instructions,
+      },
+    });
+    await this.audit.log({
+      userId: actor.id,
+      action: 'mock.section.create',
+      entity: 'mockSection',
+      entityId: section.id,
+      newValue: { examId, skill: dto.skill },
+    });
+    return section;
+  }
+
+  async updateSection(actor: AuthUser, sectionId: string, dto: UpdateSectionDto) {
+    const section = await this.sectionOrThrow(sectionId);
+    await this.assertCanAuthor(actor, section.examId);
+    const updated = await this.prisma.mockSection.update({
+      where: { id: sectionId },
+      data: {
+        ...(dto.title !== undefined ? { title: dto.title } : {}),
+        ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
+        ...(dto.durationMinutes !== undefined ? { durationMinutes: dto.durationMinutes } : {}),
+        ...(dto.instructions !== undefined ? { instructions: dto.instructions } : {}),
+      },
+    });
+    await this.audit.log({
+      userId: actor.id,
+      action: 'mock.section.update',
+      entity: 'mockSection',
+      entityId: sectionId,
+    });
+    return updated;
+  }
+
+  async deleteSection(actor: AuthUser, sectionId: string) {
+    const section = await this.prisma.mockSection.findUnique({
+      where: { id: sectionId },
+      include: { groups: true },
+    });
+    if (!section) throw new AppException('MOCK_SECTION_NOT_FOUND', 'Bo\'lim topilmadi', 404);
+    await this.assertCanAuthor(actor, section.examId);
+    for (const g of section.groups) {
+      if (g.audioKey) this.storage.delete(g.audioKey);
+      if (g.imageKey) this.storage.delete(g.imageKey);
+    }
+    await this.prisma.mockSection.delete({ where: { id: sectionId } });
+    await this.audit.log({
+      userId: actor.id,
+      action: 'mock.section.delete',
+      entity: 'mockSection',
+      entityId: sectionId,
+    });
+    return { deleted: true };
+  }
+
+  // ─────────────────────────── Group ───────────────────────────
+
+  async createGroup(actor: AuthUser, sectionId: string, dto: CreateGroupDto) {
+    const section = await this.sectionOrThrow(sectionId);
+    await this.assertCanAuthor(actor, section.examId);
+    const count = await this.prisma.mockQuestionGroup.count({ where: { sectionId } });
+    const contentHtml = sanitizeMockContent(dto.contentHtml);
+    const audioScript = sanitizeMockContent(dto.audioScript);
+    assertGappedDocumentQuestions(contentHtml, []);
+    const group = await this.prisma.mockQuestionGroup.create({
+      data: {
+        sectionId,
+        sortOrder: dto.sortOrder ?? count,
+        title: dto.title,
+        instructions: dto.instructions,
+        passageText: dto.passageText,
+        contentHtml,
+        audioScript,
+        contentLayout: dto.contentLayout,
+        partNumber: dto.partNumber,
+        audioDurationSec: dto.audioDurationSec,
+        audioPlayLimit: dto.audioPlayLimit ?? 1,
+      },
+    });
+    await this.audit.log({
+      userId: actor.id,
+      action: 'mock.group.create',
+      entity: 'mockQuestionGroup',
+      entityId: group.id,
+      newValue: { sectionId },
+    });
+    return group;
+  }
+
+  async updateGroup(actor: AuthUser, groupId: string, dto: UpdateGroupDto) {
+    const group = await this.prisma.mockQuestionGroup.findUnique({
+      where: { id: groupId },
+      include: { questions: { select: { number: true } } },
+    });
+    if (!group) throw new AppException('MOCK_GROUP_NOT_FOUND', 'Blok topilmadi', 404);
+    await this.assertCanAuthorForGroup(actor, groupId);
+    const contentHtml = dto.contentHtml !== undefined
+      ? sanitizeMockContent(dto.contentHtml)
+      : group.contentHtml;
+    const audioScript = dto.audioScript !== undefined
+      ? sanitizeMockContent(dto.audioScript)
+      : group.audioScript;
+    assertGappedDocumentQuestions(contentHtml, group.questions.map((q) => q.number));
+    const updated = await this.prisma.mockQuestionGroup.update({
+      where: { id: groupId },
+      data: {
+        ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
+        ...(dto.title !== undefined ? { title: dto.title } : {}),
+        ...(dto.instructions !== undefined ? { instructions: dto.instructions } : {}),
+        ...(dto.passageText !== undefined ? { passageText: dto.passageText } : {}),
+        ...(dto.contentHtml !== undefined ? { contentHtml } : {}),
+        ...(dto.audioScript !== undefined ? { audioScript } : {}),
+        ...(dto.contentLayout !== undefined ? { contentLayout: dto.contentLayout } : {}),
+        ...(dto.partNumber !== undefined ? { partNumber: dto.partNumber } : {}),
+        ...(dto.audioDurationSec !== undefined ? { audioDurationSec: dto.audioDurationSec } : {}),
+        ...(dto.audioPlayLimit !== undefined ? { audioPlayLimit: dto.audioPlayLimit } : {}),
+      },
+    });
+    await this.audit.log({
+      userId: actor.id,
+      action: 'mock.group.update',
+      entity: 'mockQuestionGroup',
+      entityId: groupId,
+    });
+    return updated;
+  }
+
+  async deleteGroup(actor: AuthUser, groupId: string) {
+    const group = await this.groupOrThrow(groupId);
+    await this.assertCanAuthorForGroup(actor, groupId);
+    if (group.audioKey) this.storage.delete(group.audioKey);
+    if (group.imageKey) this.storage.delete(group.imageKey);
+    await this.prisma.mockQuestionGroup.delete({ where: { id: groupId } });
+    await this.audit.log({
+      userId: actor.id,
+      action: 'mock.group.delete',
+      entity: 'mockQuestionGroup',
+      entityId: groupId,
+    });
+    return { deleted: true };
+  }
+
+  /** Listening audio / labelling rasm yuklash (multipart: audio?, image?) */
+  async setGroupMedia(
+    actor: AuthUser,
+    groupId: string,
+    files: { audio?: Express.Multer.File[]; image?: Express.Multer.File[] },
+  ) {
+    const group = await this.groupOrThrow(groupId);
+    await this.assertCanAuthorForGroup(actor, groupId);
+    const data: Prisma.MockQuestionGroupUpdateInput = {};
+    const audio = files.audio?.[0];
+    const image = files.image?.[0];
+    if (!audio && !image) {
+      throw new AppException('NO_FILE', 'Fayl yuklanmadi (audio yoki image)', 400);
+    }
+    if (audio) {
+      if (group.audioKey) this.storage.delete(group.audioKey);
+      data.audioKey = `mock/${audio.filename}`;
+    }
+    if (image) {
+      if (group.imageKey) this.storage.delete(group.imageKey);
+      data.imageKey = `mock/${image.filename}`;
+    }
+    const updated = await this.prisma.mockQuestionGroup.update({ where: { id: groupId }, data });
+    await this.audit.log({
+      userId: actor.id,
+      action: 'mock.group.media',
+      entity: 'mockQuestionGroup',
+      entityId: groupId,
+    });
+    return {
+      id: updated.id,
+      hasAudio: !!updated.audioKey,
+      audioUrl: updated.audioKey ? `${this.base}/mock/groups/${groupId}/audio` : null,
+      imageUrl: updated.imageKey ? `${this.base}/mock/groups/${groupId}/image` : null,
+    };
+  }
+
+  /** Audio oqimi (Range qo'llab-quvvatlanadi). Demo bo'lmasa — auth talab qilinadi. */
+  async streamMedia(
+    viewer: AuthUser | undefined,
+    groupId: string,
+    kind: 'audio' | 'image',
+    req: Request,
+    res: Response,
+  ) {
+    const group = await this.prisma.mockQuestionGroup.findUnique({
+      where: { id: groupId },
+      include: {
+        section: {
+          include: {
+            exam: {
+              select: { id: true, isDemo: true, isPublished: true, price: true, isFreeForApproved: true },
+            },
+          },
+        },
+      },
+    });
+    if (!group) throw new AppException('MOCK_GROUP_NOT_FOUND', 'Blok topilmadi', 404);
+    const key = kind === 'audio' ? group.audioKey : group.imageKey;
+    if (!key || !this.storage.exists(key)) {
+      throw new AppException('FILE_NOT_FOUND', 'Fayl topilmadi', 404);
+    }
+    if (!viewer && !group.section.exam.isDemo) {
+      throw new AppException('UNAUTHORIZED', 'Avval tizimga kiring', 401);
+    }
+    if (viewer && !isStaff(viewer)) {
+      const access = await this.accessSvc.accessFor(viewer, group.section.exam);
+      if (access === 'pending') {
+        throw new AppException('MOCK_PURCHASE_PENDING', 'Xaridingiz tasdiqlanishini kuting', 402);
+      }
+      if (access !== 'granted') {
+        throw new AppException('MOCK_PAYMENT_REQUIRED', "Bu imtihon uchun to'lov talab qilinadi", 402);
+      }
+    }
+
+    const stat = this.storage.stat(key);
+    const contentType = kind === 'audio' ? audioContentType(key) : 'image/*';
+    const range = req.headers.range;
+    if (range) {
+      const match = /bytes=(\d*)-(\d*)/.exec(range);
+      const start = match && match[1] ? parseInt(match[1], 10) : 0;
+      const end = match && match[2] ? parseInt(match[2], 10) : stat.size - 1;
+      if (start >= stat.size || end >= stat.size) {
+        res.status(416).set({ 'Content-Range': `bytes */${stat.size}` }).end();
+        return;
+      }
+      res.status(206).set({
+        'Content-Range': `bytes ${start}-${end}/${stat.size}`,
+        'Accept-Ranges': 'bytes',
+        'Content-Length': end - start + 1,
+        'Content-Type': contentType,
+      });
+      this.storage.createReadStream(key, { start, end }).pipe(res);
+    } else {
+      res.status(200).set({
+        'Content-Length': stat.size,
+        'Content-Type': contentType,
+        'Accept-Ranges': 'bytes',
+      });
+      this.storage.createReadStream(key).pipe(res);
+    }
+  }
+
+  // ─────────────────────────── Question ───────────────────────────
+
+  // ─────────────────────────── Paste → parse → import ───────────────────────────
+
+  /** Yopishtirilgan matnni parse qiladi (preview — bazaga yozmaydi) */
+  parsePreview(text: string) {
+    const result = parseQuestions(text);
+    return {
+      instructions: result.instructions,
+      count: result.questions.length,
+      questions: result.questions,
+    };
+  }
+
+  /** Matndan savollarni parse qilib, javob kaliti (raqam bo'yicha) bilan blokka qo'shadi */
+  async importQuestions(actor: AuthUser, groupId: string, dto: ImportQuestionsDto) {
+    const group = await this.prisma.mockQuestionGroup.findUnique({
+      where: { id: groupId },
+      include: { section: { select: { skill: true, exam: { select: { type: true } } } } },
+    });
+    if (!group) throw new AppException('MOCK_GROUP_NOT_FOUND', 'Blok topilmadi', 404);
+    await this.assertCanAuthorForGroup(actor, groupId);
+
+    const parsed = parseQuestions(dto.text);
+    if (parsed.questions.length === 0) {
+      throw new AppException('NO_QUESTIONS_PARSED', 'Matndan savol topilmadi', 400);
+    }
+    // Validate numbers 1..200 and duplicates within paste
+    const nums = parsed.questions.map((q) => q.number);
+    const invalid = nums.filter((n) => !Number.isInteger(n) || n < 1 || n > 200);
+    if (invalid.length) throw new AppException('VALIDATION_ERROR', `Invalid question numbers: ${[...new Set(invalid)].join(', ')} (must be 1-200)`, 400);
+    const dupInPaste = nums.filter((n, i) => nums.indexOf(n) !== i);
+    if (dupInPaste.length) throw new AppException('VALIDATION_ERROR', `Duplicate numbers in pasted text: ${[...new Set(dupInPaste)].join(', ')}`, 400);
+    // Exam-wide duplicate check (existing DB numbers)
+    const sectionRow = await this.prisma.mockSection.findUnique({ where: { id: group.sectionId }, select: { examId: true } });
+    const existingNums = new Set<number>();
+    if (sectionRow) {
+      const allQs = await this.prisma.mockQuestion.findMany({
+        where: { group: { section: { examId: sectionRow.examId } } },
+        select: { number: true },
+      });
+      for (const q of allQs) existingNums.add(q.number);
+      const collisions = nums.filter((n) => existingNums.has(n));
+      if (collisions.length) throw new AppException('VALIDATION_ERROR', `Already used in this exam: ${[...new Set(collisions)].join(', ')}`, 400);
+    }
+    const isAuto = AUTO_SKILLS.includes(group.section.skill);
+    const answers = dto.answers ?? {};
+    const missing: number[] = [];
+    const base = await this.prisma.mockQuestion.count({ where: { groupId } });
+
+    const data = parsed.questions.map((q, i) => {
+      let correctAnswers: string[] | undefined;
+      if (isAuto) {
+        const raw = answers[String(q.number)];
+        if (raw && raw.trim()) correctAnswers = buildCorrectAnswers(q.type, q.options, raw.trim());
+        else missing.push(q.number);
+      }
+      return {
+        groupId,
+        number: q.number,
+        sortOrder: base + i,
+        type: q.type,
+        prompt: q.prompt,
+        options: q.options ? (q.options as Prisma.InputJsonValue) : undefined,
+        correctAnswers: correctAnswers ? (correctAnswers as Prisma.InputJsonValue) : undefined,
+        points: this.resolvePoints(group.section.exam.type, isAuto, dto.points),
+      };
+    });
+    if (isAuto && missing.length) {
+      throw new AppException(
+        'MISSING_ANSWERS',
+        `Quyidagi savollarga javob kiritilmagan: ${missing.join(', ')}`,
+        400,
+      );
+    }
+
+    // Muqaddima (Questions 1-5: ...) — blok ko'rsatmasi bo'sh bo'lsa to'ldiramiz
+    if (parsed.instructions && !group.instructions) {
+      await this.prisma.mockQuestionGroup.update({
+        where: { id: groupId },
+        data: { instructions: parsed.instructions },
+      });
+    }
+    await this.prisma.mockQuestion.createMany({ data });
+    await this.audit.log({
+      userId: actor.id,
+      action: 'mock.questions.import',
+      entity: 'mockQuestionGroup',
+      entityId: groupId,
+      newValue: { count: data.length },
+    });
+    const questions = await this.prisma.mockQuestion.findMany({
+      where: { groupId },
+      orderBy: { sortOrder: 'asc' },
+    });
+    return { added: data.length, questions };
+  }
+
+  async saveGroupContent(actor: AuthUser, groupId: string, dto: SaveGroupContentDto) {
+    const result = await this.prisma.$transaction(async (tx) => {
+      const group = await tx.mockQuestionGroup.findUnique({
+        where: { id: groupId },
+        include: { questions: true, section: { include: { exam: true } } },
+      });
+      if (!group) throw new AppException('MOCK_GROUP_NOT_FOUND', 'Blok topilmadi', 404);
+      const exam = group.section.exam;
+      if (!['admin', 'super_admin', 'teacher'].includes(actor.role) ||
+          (actor.role === 'teacher' && exam.createdById !== actor.id)) {
+        throw new AppException('MOCK_NOT_OWNER', 'Bu imtihonni tahrirlash huquqi yo‘q', 403);
+      }
+      // Content changes after students start would alter their questions and results.
+      if (exam.isPublished || await tx.mockAttempt.count({ where: { examId: exam.id } })) {
+        throw new AppException(
+          'MOCK_CONTENT_LOCKED',
+          'O‘quvchilar ishlatgan kontentni o‘zgartirib bo‘lmaydi. Imtihondan nusxa oling',
+          409,
+        );
+      }
+      // Optimistic concurrency: eski tabning saqlashi konflikt sifatida qaytadi.
+      const checkVersion = (dto as { expectedContentVersion?: number }).expectedContentVersion;
+      if (checkVersion !== undefined && (exam as { contentVersion?: number }).contentVersion !== checkVersion) {
+        throw new AppException(
+          'MOCK_CONTENT_CONFLICT',
+          'Imtihon boshqa joyda saqlangan. Qayta yuklab, o‘zgarishlarni qayta kiriting',
+          409,
+        );
+      }
+      const ownIds = new Set(group.questions.map((q) => q.id));
+      const keptIds = dto.questions.flatMap((q) => q.id ? [q.id] : []);
+      const removed = new Set(dto.deletedQuestionIds);
+      if (new Set(keptIds).size !== keptIds.length || keptIds.some((id) => !ownIds.has(id) || removed.has(id)) ||
+          dto.deletedQuestionIds.some((id) => !ownIds.has(id))) {
+        throw new AppException(
+          'MOCK_CONTENT_CONFLICT',
+          'Savollar boshqa joyda o‘zgargan. Blokni qayta yuklang',
+          409,
+        );
+      }
+      // Do not silently drop another editor's newly added questions.
+      if (group.questions.some((q) => !keptIds.includes(q.id) && !removed.has(q.id))) {
+        throw new AppException(
+          'MOCK_CONTENT_CONFLICT',
+          'Blokka yangi savollar qo‘shilgan. Saqlashdan oldin qayta yuklang',
+          409,
+        );
+      }
+      const numbers = dto.questions.map((q) => q.number);
+      if (new Set(numbers).size !== numbers.length) {
+        throw new AppException('VALIDATION_ERROR', 'Blok ichida savol raqamlari takrorlanmasligi kerak', 400);
+      }
+      const others = await tx.mockQuestion.findMany({
+        where: { group: { section: { examId: exam.id } }, groupId: { not: groupId }, number: { in: numbers } },
+        select: { number: true },
+      });
+      if (others.length) {
+        throw new AppException(
+          'VALIDATION_ERROR',
+          `Bu savol raqamlari imtihonda ishlatilgan: ${others.map((q) => q.number).join(', ')}`,
+          400,
+        );
+      }
+      const isAuto = AUTO_SKILLS.includes(group.section.skill);
+      const rows = dto.questions.map((q, index) => {
+        if (!q.prompt.trim()) {
+          throw new AppException('VALIDATION_ERROR', `${index + 1}-savol matni kiritilishi kerak`, 400);
+        }
+        this.validateQuestion(q, isAuto, index);
+        return {
+          number: q.number, sortOrder: index, type: q.type, prompt: q.prompt.trim(),
+          options: q.options ?? [], correctAnswers: q.correctAnswers ?? [],
+          acceptedVariants: q.acceptedVariants ?? [], wordLimit: q.wordLimit ?? null,
+          points: this.resolvePoints(exam.type, isAuto, q.points, `Question ${index + 1}: `),
+        };
+      });
+      const contentHtml = dto.contentHtml !== undefined
+        ? sanitizeMockContent(dto.contentHtml)
+        : group.contentHtml;
+      const audioScript = dto.audioScript !== undefined
+        ? sanitizeMockContent(dto.audioScript)
+        : group.audioScript;
+      assertGappedDocumentQuestions(contentHtml, rows.map((q) => q.number));
+      const { questions: _questions, deletedQuestionIds: _deleted, expectedContentVersion: _v, ...material } = dto;
+      await tx.mockQuestionGroup.update({
+        where: { id: groupId },
+        data: {
+          ...material,
+          ...(dto.contentHtml !== undefined ? { contentHtml } : {}),
+          ...(dto.audioScript !== undefined ? { audioScript } : {}),
+        },
+      });
+      await tx.mockQuestion.deleteMany({ where: { groupId, id: { in: dto.deletedQuestionIds } } });
+      const questions = [];
+      for (const [index, data] of rows.entries()) {
+        const id = dto.questions[index].id;
+        questions.push(id
+          ? await tx.mockQuestion.update({ where: { id }, data })
+          : await tx.mockQuestion.create({ data: { ...data, groupId } }));
+      }
+      const freshGroup = await tx.mockQuestionGroup.findUnique({
+        where: { id: groupId },
+        include: { questions: { orderBy: [{ sortOrder: 'asc' }, { number: 'asc' }] } },
+      });
+      if (!freshGroup) throw new AppException('MOCK_GROUP_NOT_FOUND', 'Blok topilmadi', 404);
+      // Version bump faqat tekshiruv so'ralganda — eski mijozlar o'zgarishsiz ishlaydi.
+      let version = (exam as { contentVersion?: number }).contentVersion ?? 1;
+      if (checkVersion !== undefined) {
+        const bumped = await tx.mockExam.update({
+          where: { id: exam.id },
+          data: { contentVersion: { increment: 1 } },
+          select: { contentVersion: true },
+        });
+        version = bumped.contentVersion;
+      }
+      return { saved: questions.length, questions, group: freshGroup, version };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 15000 });
+    await this.audit.log({ userId: actor.id, action: 'mock.group.content.save', entity: 'mockQuestionGroup', entityId: groupId, newValue: { count: result.saved } });
+    return result;
+  }
+
+  async addQuestions(actor: AuthUser, groupId: string, dto: AddQuestionsDto) {
+    const group = await this.prisma.mockQuestionGroup.findUnique({
+      where: { id: groupId },
+      include: { section: { select: { skill: true, exam: { select: { type: true } } } } },
+    });
+    if (!group) throw new AppException('MOCK_GROUP_NOT_FOUND', 'Blok topilmadi', 404);
+    await this.assertCanAuthorForGroup(actor, groupId);
+
+    const isAuto = AUTO_SKILLS.includes(group.section.skill);
+    const base = await this.prisma.mockQuestion.count({ where: { groupId } });
+
+    dto.questions.forEach((q, i) => this.validateQuestion(q, isAuto, i));
+    // Duplicate numbers within batch
+    const batchNums = dto.questions.map((q) => q.number);
+    const batchDups = batchNums.filter((n, i) => batchNums.indexOf(n) !== i);
+    if (batchDups.length) throw new AppException('VALIDATION_ERROR', `Duplicate numbers in batch: ${[...new Set(batchDups)].join(', ')}`, 400);
+    // Exam-wide duplicates
+    const secRow = await this.prisma.mockSection.findUnique({ where: { id: group.sectionId }, select: { examId: true } });
+    if (secRow) {
+      const existing = await this.prisma.mockQuestion.findMany({ where: { group: { section: { examId: secRow.examId } } }, select: { number: true } });
+      const used = new Set(existing.map((x) => x.number));
+      const coll = batchNums.filter((n) => used.has(n));
+      if (coll.length) throw new AppException('VALIDATION_ERROR', `Already used in this exam: ${[...new Set(coll)].join(', ')}`, 400);
+    }
+
+    await this.prisma.mockQuestion.createMany({
+      data: dto.questions.map((q, i) => ({
+        groupId,
+        number: q.number,
+        sortOrder: q.sortOrder ?? base + i,
+        type: q.type,
+        prompt: q.prompt,
+        options: q.options ? (q.options as Prisma.InputJsonValue) : undefined,
+        correctAnswers: q.correctAnswers ? (q.correctAnswers as Prisma.InputJsonValue) : undefined,
+        acceptedVariants: q.acceptedVariants ? (q.acceptedVariants as Prisma.InputJsonValue) : undefined,
+        points: this.resolvePoints(group.section.exam.type, isAuto, q.points, `#${i + 1}-savol: `),
+        wordLimit: q.wordLimit,
+      })),
+    });
+    await this.audit.log({
+      userId: actor.id,
+      action: 'mock.questions.add',
+      entity: 'mockQuestionGroup',
+      entityId: groupId,
+      newValue: { count: dto.questions.length },
+    });
+
+    const questions = await this.prisma.mockQuestion.findMany({
+      where: { groupId },
+      orderBy: { sortOrder: 'asc' },
+    });
+    return { added: dto.questions.length, questions };
+  }
+
+  async updateQuestion(actor: AuthUser, questionId: string, dto: UpdateQuestionDto) {
+    const question = await this.prisma.mockQuestion.findUnique({
+      where: { id: questionId },
+      include: {
+        group: { include: { section: { select: { skill: true, exam: { select: { type: true } } } } } },
+      },
+    });
+    if (!question) throw new AppException('MOCK_QUESTION_NOT_FOUND', 'Savol topilmadi', 404);
+    await this.assertCanAuthorForQuestion(actor, questionId);
+
+    const type = dto.type ?? question.type;
+    const isAuto = AUTO_SKILLS.includes(question.group.section.skill);
+    const merged = {
+      number: dto.number ?? question.number,
+      type,
+      prompt: dto.prompt ?? question.prompt,
+      options: dto.options ?? (question.options as string[] | null) ?? undefined,
+      correctAnswers:
+        dto.correctAnswers ?? (question.correctAnswers as string[] | null) ?? undefined,
+      points: dto.points,
+      wordLimit: dto.wordLimit,
+    };
+    this.validateQuestion(merged, isAuto, 0);
+
+    const updated = await this.prisma.mockQuestion.update({
+      where: { id: questionId },
+      data: {
+        ...(dto.number !== undefined ? { number: dto.number } : {}),
+        ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
+        ...(dto.type !== undefined ? { type: dto.type } : {}),
+        ...(dto.prompt !== undefined ? { prompt: dto.prompt } : {}),
+        ...(dto.options !== undefined
+          ? { options: dto.options as Prisma.InputJsonValue }
+          : {}),
+        ...(dto.correctAnswers !== undefined
+          ? { correctAnswers: dto.correctAnswers as Prisma.InputJsonValue }
+          : {}),
+        ...(dto.acceptedVariants !== undefined
+          ? { acceptedVariants: dto.acceptedVariants as Prisma.InputJsonValue }
+          : {}),
+        ...(dto.points !== undefined
+          ? {
+              points: this.resolvePoints(
+                question.group.section.exam.type,
+                isAuto,
+                dto.points,
+              ),
+            }
+          : {}),
+        ...(dto.wordLimit !== undefined ? { wordLimit: dto.wordLimit } : {}),
+      },
+    });
+    await this.audit.log({
+      userId: actor.id,
+      action: 'mock.question.update',
+      entity: 'mockQuestion',
+      entityId: questionId,
+    });
+    return updated;
+  }
+
+  async deleteQuestion(actor: AuthUser, questionId: string) {
+    const question = await this.prisma.mockQuestion.findUnique({ where: { id: questionId } });
+    if (!question) throw new AppException('MOCK_QUESTION_NOT_FOUND', 'Savol topilmadi', 404);
+    await this.assertCanAuthorForQuestion(actor, questionId);
+    await this.prisma.mockQuestion.delete({ where: { id: questionId } });
+    await this.audit.log({
+      userId: actor.id,
+      action: 'mock.question.delete',
+      entity: 'mockQuestion',
+      entityId: questionId,
+    });
+    return { deleted: true };
+  }
+
+  // ─────────────────────────── Clone / readiness / preview ───────────────────────────
+
+  /**
+   * Imtihonni to'liq nusxalash — har qanday staff boshqa imtihonni O'Z qoralamasiga
+   * ko'chiradi. Yangisi har doim isPublished=false, createdById=cloner.
+   * Media fayllar (audio/image) nusxalanmaydi — umumiy fayl o'chib ketmasligi uchun.
+   */
+  async cloneExam(actor: AuthUser, id: string) {
+    const source = await this.prisma.mockExam.findUnique({
+      where: { id },
+      include: {
+        sections: {
+          orderBy: { sortOrder: 'asc' },
+          include: {
+            groups: {
+              orderBy: { sortOrder: 'asc' },
+              include: { questions: { orderBy: { sortOrder: 'asc' } } },
+            },
+          },
+        },
+      },
+    });
+    if (!source) throw new AppException('MOCK_EXAM_NOT_FOUND', 'Mock imtihon topilmadi', 404);
+
+    const copy = await this.prisma.$transaction(async (tx) => {
+      const exam = await tx.mockExam.create({
+        data: {
+          type: source.type,
+          title: `${source.title} (copy)`.slice(0, 200),
+          description: source.description,
+          level: source.level,
+          isPublished: false,
+          isDemo: false,
+          price: source.price,
+          isFreeForApproved: source.isFreeForApproved,
+          createdById: actor.id,
+        },
+      });
+      for (const s of source.sections) {
+        const section = await tx.mockSection.create({
+          data: {
+            examId: exam.id,
+            skill: s.skill,
+            title: s.title,
+            sortOrder: s.sortOrder,
+            durationMinutes: s.durationMinutes,
+            instructions: s.instructions,
+          },
+        });
+        for (const g of s.groups) {
+          const group = await tx.mockQuestionGroup.create({
+            data: {
+              sectionId: section.id,
+              sortOrder: g.sortOrder,
+              title: g.title,
+              instructions: g.instructions,
+              passageText: g.passageText,
+              contentHtml: g.contentHtml,
+              audioScript: g.audioScript,
+              contentLayout: g.contentLayout,
+              partNumber: g.partNumber,
+              audioDurationSec: g.audioDurationSec,
+              audioPlayLimit: g.audioPlayLimit,
+            },
+          });
+          if (g.questions.length) {
+            await tx.mockQuestion.createMany({
+              data: g.questions.map((q) => ({
+                groupId: group.id,
+                number: q.number,
+                sortOrder: q.sortOrder,
+                type: q.type,
+                prompt: q.prompt,
+                options: q.options ?? Prisma.JsonNull,
+                correctAnswers: q.correctAnswers ?? Prisma.JsonNull,
+                acceptedVariants: q.acceptedVariants ?? Prisma.JsonNull,
+                points: q.points,
+                wordLimit: q.wordLimit,
+              })),
+            });
+          }
+        }
+      }
+      return exam;
+    });
+
+    await this.audit.log({
+      userId: actor.id,
+      action: 'mock.exam.clone',
+      entity: 'mockExam',
+      entityId: copy.id,
+      oldValue: { sourceId: id, title: source.title },
+    });
+    return copy;
+  }
+
+  /** Publish-readiness checklist — nashr oldidan kamchiliklarni ko'rsatadi (bloklamaydi). */
+  async readiness(actor: AuthUser, id: string) {
+    const exam = await this.prisma.mockExam.findUnique({
+      where: { id },
+      include: {
+        sections: {
+          include: {
+            groups: { include: { questions: true } },
+          },
+        },
+      },
+    });
+    if (!exam) throw new AppException('MOCK_EXAM_NOT_FOUND', 'Mock imtihon topilmadi', 404);
+    void actor;
+
+    // Profile-aware publish gate: practice validates only existing content,
+    // full_mock additionally enforces the strict IELTS blueprint.
+    const profile = (exam as { profile?: string }).profile ?? 'practice';
+    const isFullMock = profile === 'full_mock';
+    const bySkill = new Map(exam.sections.map((s) => [s.skill, s]));
+    const items: Array<{ key: string; ok: boolean; detail: string }> = [];
+
+    const groupCount = exam.sections.reduce((n, s) => n + s.groups.length, 0);
+    const questionTotal = exam.sections.reduce(
+      (n, s) => n + s.groups.reduce((m, g) => m + g.questions.length, 0),
+      0,
+    );
+    items.push({
+      key: 'has_content',
+      ok: exam.sections.length > 0 && groupCount > 0 && questionTotal > 0,
+      detail:
+        exam.sections.length > 0 && groupCount > 0 && questionTotal > 0
+          ? `${exam.sections.length} section(s), ${groupCount} group(s), ${questionTotal} question(s)`
+          : 'needs at least one section with a group and a question',
+    });
+
+    const requiredSkills = isFullMock ? (['listening', 'reading', 'writing'] as const) : [];
+    for (const skill of requiredSkills) {
+      const section = bySkill.get(skill);
+      items.push({
+        key: `${skill}_section`,
+        ok: !!section,
+        detail: section ? 'exists' : 'missing section',
+      });
+    }
+    for (const skill of ['listening', 'reading', 'writing', 'speaking'] as const) {
+      const section = bySkill.get(skill);
+      if (!section) continue;
+      if (skill === 'listening') {
+        const groups = section.groups as Array<{
+          partNumber: number | null;
+          audioKey: string | null;
+          questions: unknown[];
+        }>;
+        if (isFullMock) {
+          const parts = new Set(groups.map((g) => g.partNumber).filter((p) => p != null));
+          items.push({
+            key: 'listening_parts',
+            ok: groups.length >= 4 && parts.size >= 4,
+            detail: `${groups.length} groups, parts: ${[...parts].sort().join(',') || '—'}`,
+          });
+        }
+        items.push({
+          key: 'listening_audio',
+          ok: groups.length > 0 && groups.every((g) => !!g.audioKey),
+          detail: `${groups.filter((g) => g.audioKey).length}/${groups.length} groups with audio`,
+        });
+      }
+      if (skill === 'reading') {
+        const groups = section.groups as Array<{ passageText: string | null; questions: unknown[] }>;
+        const missingPassage = groups.filter((g) => g.questions.length > 0 && !g.passageText?.trim()).length;
+        items.push({
+          key: 'reading_passage',
+          ok: missingPassage === 0,
+          detail: missingPassage === 0 ? 'all passages have text' : `${missingPassage} passage(s) without text`,
+        });
+      }
+      if (skill === 'writing') {
+        const questions = (section.groups as Array<{ questions: Array<{ type: string; prompt: string }> }>).flatMap((g) => g.questions);
+        if (isFullMock) {
+          const types = new Set(questions.map((q) => q.type));
+          items.push({
+            key: 'writing_tasks',
+            ok: types.has('essay_task1') && types.has('essay_task2'),
+            detail: `tasks: ${[...types].join(',') || '—'}`,
+          });
+        } else {
+          const essays = questions.filter(
+            (q) => (q.type === 'essay_task1' || q.type === 'essay_task2') && q.prompt.trim() !== '',
+          );
+          items.push({
+            key: 'writing_content',
+            ok: essays.length > 0,
+            detail: essays.length > 0 ? `${essays.length} essay task(s)` : 'needs at least one essay task with a prompt',
+          });
+        }
+      }
+      if (skill === 'speaking' && !isFullMock) {
+        const tasks = (section.groups as Array<{ questions: Array<{ type: string }> }>).flatMap((g) => g.questions)
+          .filter((q) => q.type === 'speaking_task');
+        items.push({
+          key: 'speaking_content',
+          ok: tasks.length > 0,
+          detail: tasks.length > 0 ? `${tasks.length} speaking task(s)` : 'needs at least one speaking task',
+        });
+      }
+    }
+
+    // Auto savollarda javob kaliti bormi (trim empty)
+    let missingKeys = 0;
+    let manualBadPoints = 0;
+    const ielts = exam.type === 'ielts_academic' || exam.type === 'ielts_general';
+    const seenNumbers = new Map<number, number>();
+    let duplicateCount = 0;
+    for (const s of exam.sections) {
+      const auto = AUTO_SKILLS.includes(s.skill);
+      for (const g of s.groups) {
+        for (const q of g.questions) {
+          const keys = (q.correctAnswers as string[] | null) ?? [];
+          const nonEmpty = keys.filter((a) => a.trim() !== '');
+          if (auto && nonEmpty.length === 0) missingKeys++;
+          if (ielts && !auto && q.points !== IELTS_MANUAL_POINTS) manualBadPoints++;
+          const c = seenNumbers.get(q.number) ?? 0;
+          if (c === 1) duplicateCount++;
+          seenNumbers.set(q.number, c + 1);
+        }
+      }
+    }
+    items.push({ key: 'answer_keys', ok: missingKeys === 0, detail: `${missingKeys} auto Q without key` });
+    items.push({
+      key: 'manual_points',
+      ok: !ielts || manualBadPoints === 0,
+      detail: ielts ? `${manualBadPoints} W/S Q not 9pt` : 'n/a (multilevel)',
+    });
+    items.push({ key: 'duplicate_numbers', ok: duplicateCount === 0, detail: duplicateCount === 0 ? 'no duplicates' : `${duplicateCount} duplicate number(s)` });
+
+    const total = questionTotal;
+    items.push({ key: 'total_questions', ok: total > 0, detail: `${total} question(s)` });
+
+    // AI import review issues: teacher resolve qilgunga qadar publish bloklanadi.
+    const openImportIssues = await this.prisma.mockImportReviewIssue.count({
+      where: { import: { examId: id }, status: 'open' },
+    });
+    items.push({
+      key: 'import_issues',
+      ok: openImportIssues === 0,
+      detail: openImportIssues === 0 ? 'no open import issues' : `${openImportIssues} open import issue(s) — resolve in Exam Builder`,
+    });
+
+    return { examId: id, ready: items.every((i) => i.ok), items };
+  }
+
+  /**
+   * Student-preview: xodim imtihonni o'quvchi ko'radigan holatda ko'radi
+   * (javob kalitlarisiz, kirish eshigi bilan).
+   */
+  async preview(actor: AuthUser, id: string) {
+    const exam = await this.prisma.mockExam.findUnique({
+      where: { id },
+      include: EXAM_INCLUDE,
+    });
+    if (!exam) throw new AppException('MOCK_EXAM_NOT_FOUND', 'Mock imtihon topilmadi', 404);
+    const shaped = shapeExam(exam as unknown as ExamRow, false, this.base);
+    const access =
+      actor.role === 'student' ? await this.accessSvc.accessFor(actor, exam) : 'granted';
+    return { ...shaped, access };
+  }
+
+  // ─────────────────────────── Helpers ───────────────────────────
+
+  private validateQuestion(
+    q: { type: MockQuestionType; options?: string[]; correctAnswers?: string[]; wordLimit?: number; points?: number },
+    isAuto: boolean,
+    index: number,
+  ): void {
+    const at = `#${index + 1}-savol: `;
+    const opts = (q.options ?? []).filter((o) => o.trim() !== '');
+    const keys = (q.correctAnswers ?? []).filter((a) => a.trim() !== '');
+    if (OPTION_TYPES.has(q.type) && opts.length < 2) {
+      throw new AppException('OPTIONS_REQUIRED', `${at}variantlar kamida 2 ta bo'lsin`, 400);
+    }
+    if (isAuto && keys.length === 0) {
+      throw new AppException(
+        'CORRECT_ANSWER_REQUIRED',
+        `${at}Listening/Reading savoli uchun to'g'ri javob majburiy`,
+        400,
+      );
+    }
+    if (q.wordLimit != null && (!Number.isInteger(q.wordLimit) || q.wordLimit < 1 || q.wordLimit > 50)) {
+      throw new AppException('VALIDATION_ERROR', `${at}word limit 1-50 bo'lsin`, 400);
+    }
+    if (q.points != null && (!Number.isInteger(q.points) || q.points < 1 || q.points > 20)) {
+      throw new AppException('VALIDATION_ERROR', `${at}points 1-20 bo'lsin`, 400);
+    }
+  }
+
+  private resolvePoints(
+    examType: MockExamType,
+    isAuto: boolean,
+    points: number | undefined,
+    label = '',
+  ): number {
+    const ielts = examType === 'ielts_academic' || examType === 'ielts_general';
+    if (!isAuto && ielts) {
+      if (points !== undefined && points !== IELTS_MANUAL_POINTS) {
+        throw new AppException(
+          'VALIDATION_ERROR',
+          `${label}IELTS Writing/Speaking savoli uchun points aynan ${IELTS_MANUAL_POINTS} bo'lsin (band shkalasi 0–9, qo'lda baholash)`,
+          400,
+        );
+      }
+      return IELTS_MANUAL_POINTS;
+    }
+    return points ?? 1;
+  }
+
+  private defaultSectionOrder(skill: string): number {
+    return ['listening', 'reading', 'writing', 'speaking'].indexOf(skill);
+  }
+
+  private async examOrThrow(id: string) {
+    const exam = await this.prisma.mockExam.findUnique({ where: { id } });
+    if (!exam) throw new AppException('MOCK_EXAM_NOT_FOUND', 'Mock imtihon topilmadi', 404);
+    return exam;
+  }
+
+  /**
+   * Teacher faqat O'ZI yaratgan imtihonni tahrirlaydi (createdById).
+   * Admin/super_admin — barcha imtihonlar. Eski (createdById=null) imtihonlar teacher uchun yopiq.
+   */
+  private async assertCanAuthor(actor: AuthUser, examId: string): Promise<void> {
+    if (actor.role !== 'teacher') return;
+    const exam = await this.examOrThrow(examId);
+    if (exam.createdById !== actor.id) {
+      throw new AppException(
+        'MOCK_NOT_OWNER',
+        'Bu imtihonni faqat yaratgan o‘qituvchi (yoki admin) tahrirlay oladi',
+        403,
+      );
+    }
+  }
+
+  private async assertCanAuthorForGroup(actor: AuthUser, groupId: string): Promise<void> {
+    if (actor.role !== 'teacher') return;
+    const group = await this.prisma.mockQuestionGroup.findUnique({
+      where: { id: groupId },
+      select: { section: { select: { examId: true } } },
+    });
+    if (!group) throw new AppException('MOCK_GROUP_NOT_FOUND', 'Blok topilmadi', 404);
+    await this.assertCanAuthor(actor, group.section.examId);
+  }
+
+  private async assertCanAuthorForQuestion(actor: AuthUser, questionId: string): Promise<void> {
+    if (actor.role !== 'teacher') return;
+    const question = await this.prisma.mockQuestion.findUnique({
+      where: { id: questionId },
+      select: { group: { select: { section: { select: { examId: true } } } } },
+    });
+    if (!question) throw new AppException('MOCK_QUESTION_NOT_FOUND', 'Savol topilmadi', 404);
+    await this.assertCanAuthor(actor, question.group.section.examId);
+  }
+
+  private async sectionOrThrow(id: string) {
+    const section = await this.prisma.mockSection.findUnique({ where: { id } });
+    if (!section) throw new AppException('MOCK_SECTION_NOT_FOUND', 'Bo\'lim topilmadi', 404);
+    return section;
+  }
+
+  private async groupOrThrow(id: string) {
+    const group = await this.prisma.mockQuestionGroup.findUnique({ where: { id } });
+    if (!group) throw new AppException('MOCK_GROUP_NOT_FOUND', 'Blok topilmadi', 404);
+    return group;
+  }
+}
