@@ -62,9 +62,9 @@ const COURSE_PIXEL: Record<
   (typeof COURSES)[number]["key"],
   { variant: "default" | "blue" | "yellow" | "pink"; gap: number; speed: number; colors: string; active: string }
 > = {
-  ielts: { variant: "blue", gap: 12, speed: 32, colors: "#213416,#89F336,#B9FF83", active: "#89F336" },
-  multilevel: { variant: "yellow", gap: 10, speed: 28, colors: "#3A3510,#FFED29,#FFF580", active: "#FFED29" },
-  sat: { variant: "pink", gap: 10, speed: 55, colors: "#3C260D,#FF991C,#FFC268", active: "#FF991C" },
+  ielts: { variant: "blue", gap: 12, speed: 32, colors: "#101C3F,#4D7CFF,#B9C9FF", active: "#4D7CFF" },
+  multilevel: { variant: "yellow", gap: 10, speed: 28, colors: "#101C3F,#A9BAFF,#DCE4FF", active: "#A9BAFF" },
+  sat: { variant: "pink", gap: 10, speed: 55, colors: "#0B2445,#5AA7FF,#BFD3FF", active: "#5AA7FF" },
 };
 
 export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {

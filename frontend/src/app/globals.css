@@ -4,50 +4,51 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * PROFICIO EC — dizayn tokenlari (faqat qorong'i mavzu)
+ * PROFICIO design tokens (dark only)
  *
- * Primary: #89F336 (green), highlight: #FFED29 (yellow), warmth: #FF991C (orange).
- * Dark olive surfaces keep the saturated palette cohesive and readable.
+ * Identity: logo blue #103FFD and navy #081738. #4D7CFF is the interactive
+ * tint used for text/icons on the dark navy surfaces (the raw logo blue is
+ * reserved for fills and artwork where contrast is guaranteed).
  */
 :root {
-  --bg: #0b0d08;
-  --bg-subtle: #11140c;
-  --surface: #171a10;
-  --surface-hover: #202418;
+  --bg: #060a14;
+  --bg-subtle: #0a1122;
+  --surface: #0e1830;
+  --surface-hover: #15223f;
 
-  --fg: #fffdf0;
-  --fg-muted: #b8b9aa;
-  --fg-subtle: #7f8272;
+  --fg: #f2f5ff;
+  --fg-muted: #a7b2ce;
+  --fg-subtle: #7483a8;
 
-  --border: #303321;
-  --border-strong: #4b5030;
+  --border: #1c2a48;
+  --border-strong: #2b3c63;
 
-  --brand: #89F336;
-  --brand-hover: #9dff52;
-  --brand-fg: #101704;
-  --brand-subtle: #213416;
-  --brand-subtle-fg: #b9ff83;
+  --brand: #4d7cff;
+  --brand-hover: #6e93ff;
+  --brand-fg: #06122e;
+  --brand-subtle: #101c3f;
+  --brand-subtle-fg: #b9c9ff;
 
-  --accent: #ffed29;
-  --accent-fg: #211d00;
-  --accent-subtle: #3a3510;
+  --accent: #a9baff;
+  --accent-fg: #081738;
+  --accent-subtle: #1a2550;
 
-  --orange: #ff991c;
-  --orange-fg: #251100;
-  --orange-subtle: #3c260d;
+  --orange: #5aa7ff;
+  --orange-fg: #04122e;
+  --orange-subtle: #0b2445;
 
-  --highlight: #ffed29;
+  --highlight: #a9baff;
 
-  --success: #89F336;
-  --success-bg: #14532d;
+  --success: #34d399;
+  --success-bg: #0c3b2e;
   --success-border: #166534;
 
   --danger: #f87171;
   --danger-bg: #601b1b;
   --danger-border: #991b1b;
 
-  --warning: #ff991c;
-  --warning-bg: #5c2c07;
+  --warning: #fbbf24;
+  --warning-bg: #5c3a07;
   --warning-border: #92400e;
 
   --info: #38bdf8;
@@ -57,44 +58,44 @@
 }
 
 .dark {
-  --bg: #0b0d08;
-  --bg-subtle: #11140c;
-  --surface: #171a10;
-  --surface-hover: #202418;
+  --bg: #060a14;
+  --bg-subtle: #0a1122;
+  --surface: #0e1830;
+  --surface-hover: #15223f;
 
-  --fg: #fffdf0;
-  --fg-muted: #b8b9aa;
-  --fg-subtle: #7f8272;
+  --fg: #f2f5ff;
+  --fg-muted: #a7b2ce;
+  --fg-subtle: #7483a8;
 
-  --border: #303321;
-  --border-strong: #4b5030;
+  --border: #1c2a48;
+  --border-strong: #2b3c63;
 
-  --brand: #89F336;
-  --brand-hover: #9dff52;
-  --brand-fg: #101704;
-  --brand-subtle: #213416;
-  --brand-subtle-fg: #b9ff83;
+  --brand: #4d7cff;
+  --brand-hover: #6e93ff;
+  --brand-fg: #06122e;
+  --brand-subtle: #101c3f;
+  --brand-subtle-fg: #b9c9ff;
 
-  --accent: #ffed29;
-  --accent-fg: #211d00;
-  --accent-subtle: #3a3510;
+  --accent: #a9baff;
+  --accent-fg: #081738;
+  --accent-subtle: #1a2550;
 
-  --orange: #ff991c;
-  --orange-fg: #251100;
-  --orange-subtle: #3c260d;
+  --orange: #5aa7ff;
+  --orange-fg: #04122e;
+  --orange-subtle: #0b2445;
 
-  --highlight: #ffed29;
+  --highlight: #a9baff;
 
-  --success: #89F336;
-  --success-bg: #14532d;
+  --success: #34d399;
+  --success-bg: #0c3b2e;
   --success-border: #166534;
 
   --danger: #f87171;
   --danger-bg: #601b1b;
   --danger-border: #991b1b;
 
-  --warning: #ff991c;
-  --warning-bg: #5c2c07;
+  --warning: #fbbf24;
+  --warning-bg: #5c3a07;
   --warning-border: #92400e;
 
   --info: #38bdf8;
@@ -185,7 +186,7 @@
   }
 
   /* ── Seamless marketing background: ONE fixed ambient layer ──────────────
-     Single near-black / deep forest base + restrained ambient lighting.
+     Deep navy base + restrained blue ambient lighting.
      Fixed so it never bands or stripes while scrolling on mobile. */
   body::before {
     content: "";
@@ -194,19 +195,19 @@
     z-index: -1;
     pointer-events: none;
     background:
-      radial-gradient(42rem 30rem at 12% -6%, rgba(137, 243, 54, 0.07), transparent 70%),
-      radial-gradient(36rem 26rem at 88% 4%, rgba(255, 237, 41, 0.05), transparent 70%),
-      radial-gradient(60rem 44rem at 50% 55%, rgba(32, 68, 22, 0.28), transparent 72%),
-      radial-gradient(54rem 40rem at 50% 108%, rgba(20, 42, 16, 0.32), transparent 72%),
+      radial-gradient(42rem 30rem at 12% -6%, rgba(77, 124, 255, 0.11), transparent 70%),
+      radial-gradient(36rem 26rem at 88% 4%, rgba(169, 186, 255, 0.07), transparent 70%),
+      radial-gradient(60rem 44rem at 50% 55%, rgba(8, 23, 56, 0.55), transparent 72%),
+      radial-gradient(54rem 40rem at 50% 108%, rgba(16, 42, 92, 0.38), transparent 72%),
       var(--bg);
   }
 
   @media (max-width: 640px) {
     body::before {
       background:
-        radial-gradient(26rem 20rem at 50% -4%, rgba(137, 243, 54, 0.06), transparent 70%),
-        radial-gradient(30rem 24rem at 50% 55%, rgba(32, 68, 22, 0.24), transparent 72%),
-        radial-gradient(28rem 22rem at 50% 105%, rgba(20, 42, 16, 0.26), transparent 72%),
+        radial-gradient(26rem 20rem at 50% -4%, rgba(77, 124, 255, 0.1), transparent 70%),
+        radial-gradient(30rem 24rem at 50% 55%, rgba(8, 23, 56, 0.48), transparent 72%),
+        radial-gradient(28rem 22rem at 50% 105%, rgba(16, 42, 92, 0.3), transparent 72%),
         var(--bg);
     }
   }
@@ -475,27 +476,17 @@
    Kengaytirilgan dizayn tizimi — animatsiyalar, 3D, chuqurlik, gradientlar
    ══════════════════════════════════════════════════════════════════════════ */
 
-/* ── Logotip jonlanishi (hero/kirish sahifalarida) ───────────────────────── */
-@keyframes pf-sun-pulse {
-  0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.09); opacity: 0.9; }
-}
-@keyframes pf-wing-flap {
-  0%, 100% { transform: scaleY(1); }
-  50% { transform: scaleY(0.86); }
+/* ── Brand mark motion (hero / intro surfaces) ───────────────────────────── */
+@keyframes pf-mark-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.5%); }
 }
 
 @layer utilities {
-  .pf-mark-animated .pf-mark-sun,
-  .pf-mark-animated .pf-mark-wing {
+  .pf-mark-animated .pf-mark-glyph {
     transform-box: fill-box;
     transform-origin: center;
-  }
-  .pf-mark-animated .pf-mark-sun {
-    animation: pf-sun-pulse 3.6s ease-in-out infinite;
-  }
-  .pf-mark-animated .pf-mark-wing {
-    animation: pf-wing-flap 4.2s ease-in-out infinite;
+    animation: pf-mark-float 3.8s ease-in-out infinite;
   }
 }
 
@@ -695,9 +686,9 @@
     background-size: 22px 22px;
   }
 
-  /* CD exam highlighter — brand yellow mark on dark passages */
+  /* CD exam highlighter — brand blue mark on dark passages */
   mark.cd-mark {
-    background: rgba(255, 237, 41, 0.35);
+    background: rgba(77, 124, 255, 0.4);
     color: inherit;
     border-radius: 2px;
     padding: 0 1px;

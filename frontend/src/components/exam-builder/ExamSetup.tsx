@@ -274,7 +274,7 @@ export function ExamSetup() {
               type="checkbox"
               checked={isFreeForApproved}
               onChange={(e) => setIsFreeForApproved(e.target.checked)}
-              className="mt-0.5 accent-[var(--color-brand,#89F336)]"
+              className="mt-0.5 accent-[var(--color-brand,#4D7CFF)]"
             />
             <span>
               <span className="block text-sm font-medium text-fg">
