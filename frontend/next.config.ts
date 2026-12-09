@@ -27,7 +27,7 @@ const nextConfig: NextConfig = {
     minimumCacheTTL: 60 * 60 * 24,
     remotePatterns: [
       { protocol: "http", hostname: "localhost", port: "3001" },
-      { protocol: "https", hostname: "api.proficio.trqsh.uz" },
+      { protocol: "https", hostname: "apiproficio.trqsh.uz" },
       // picsum.photos fallback for teachers/gallery (kept intentionally)
       { protocol: "https", hostname: "picsum.photos" },
       ...(process.env.NEXT_PUBLIC_MEDIA_HOST

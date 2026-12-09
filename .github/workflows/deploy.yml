@@ -56,8 +56,8 @@ jobs:
             $DC exec -T backend wget -qO- http://localhost:3001/v1/health > /dev/null
             $DC exec -T frontend wget -qO- http://localhost:3000/ > /dev/null
             # Public gates (warn-only): fail before DNS cutover / tunnel setup.
-            curl -fsS --max-time 30 https://api.proficio.trqsh.uz/v1/health > /dev/null \
-              || echo "WARN: public api.proficio.trqsh.uz not reachable (DNS/tunnel pending?)"
+            curl -fsS --max-time 30 https://apiproficio.trqsh.uz/v1/health > /dev/null \
+              || echo "WARN: public apiproficio.trqsh.uz not reachable (DNS/tunnel pending?)"
             curl -fsS --max-time 30 https://proficio.trqsh.uz/ > /dev/null \
               || echo "WARN: public proficio.trqsh.uz not reachable (DNS/tunnel pending?)"
             docker image prune -f

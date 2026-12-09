@@ -7,11 +7,11 @@
 #   loopback-only ports. This overlay makes prod intent EXPLICIT so a stray
 #   local override file can never silently revert PUBLIC_URL/CORS to localhost.
 # - Host ports 80/443 on a shared VPS belong to the OTHER stack's reverse proxy
-#   (grandec nginx). Proficio publishes NOTHING externally: the `cloudflared`
-#   service below opens an outbound-only tunnel to Cloudflare, which routes
-#   proficio.trqsh.uz / api.proficio.trqsh.uz to the internal services. Web-service host ports
-#   from the base file are reset to [] here; postgres keeps its loopback port
-#   so host-side backups (backend/scripts/backup.sh via 127.0.0.1:5433) work.
+#   (grandec nginx). Proficio publishes NOTHING externally. The Cloudflare
+#   tunnel routes in the dashboard target `http://localhost:3000` (frontend)
+#   and `http://localhost:3001` (backend), so `cloudflared` runs with host
+#   networking and the web services are published on host LOOPBACK only.
+#   Postgres keeps its loopback port so host-side backups work.
 # - Project name is pinned so `compose ps/ls` never collides with other stacks.
 # - Local dev keeps using: docker compose up  (base file + your git-ignored override)
 #
@@ -23,14 +23,20 @@ name: proficio-prod
 
 services:
   backend:
-    ports: !reset []
+    # Loopback-only: reachable by host-networked cloudflared, never from outside.
+    ports: !override
+      - "127.0.0.1:3001:3001"
+      - "[::1]:3001:3001"
     environment:
       NODE_ENV: production
       PORT: 3001
-      CORS_ORIGIN: https://proficio.trqsh.uz
-      PUBLIC_URL: https://api.proficio.trqsh.uz
+      CORS_ORIGIN: https://proficio.trqsh.uz,https://apiproficio.trqsh.uz
+      PUBLIC_URL: https://apiproficio.trqsh.uz
   frontend:
-    ports: !reset []
+    # Loopback-only: tunnel route uses http://localhost:3000.
+    ports: !override
+      - "127.0.0.1:3000:3000"
+      - "[::1]:3000:3000"
     environment:
       NODE_ENV: production
       API_URL: http://backend:3001/v1
@@ -48,8 +54,11 @@ services:
         max-file: "5"
     # Token provisioned once in Cloudflare Zero Trust (Network -> Tunnels).
     # Public hostnames are configured in the dashboard, NOT here:
-    #   proficio.trqsh.uz      -> http://frontend:3000
-    #   api.proficio.trqsh.uz  -> http://backend:3001
+    #   proficio.trqsh.uz     -> http://localhost:3000
+    #   apiproficio.trqsh.uz  -> http://localhost:3001
+    # Host networking: `localhost` in the dashboard routes is the VPS loopback,
+    # where the web services above are published.
+    network_mode: host
     command: tunnel --no-autoupdate run
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:?TUNNEL_TOKEN must be set in root .env (Cloudflare Zero Trust tunnel token)}
@@ -58,5 +67,3 @@ services:
         condition: service_healthy
       backend:
         condition: service_healthy
-    networks:
-      - education-net

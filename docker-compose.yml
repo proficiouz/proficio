@@ -51,8 +51,8 @@ services:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in environment or .env file}@postgres:5432/education_center?schema=public
       PORT: 3001
       # Production domains (permanent: proficio.trqsh.uz).
-      CORS_ORIGIN: https://proficio.trqsh.uz
-      PUBLIC_URL: https://api.proficio.trqsh.uz
+      CORS_ORIGIN: https://proficio.trqsh.uz,https://apiproficio.trqsh.uz
+      PUBLIC_URL: https://apiproficio.trqsh.uz
       NODE_ENV: production
     env_file:
       - ./backend/.env
