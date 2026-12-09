@@ -9,7 +9,7 @@
 # - Host ports 80/443 on a shared VPS belong to the OTHER stack's reverse proxy
 #   (grandec nginx). Proficio publishes NOTHING externally: the `cloudflared`
 #   service below opens an outbound-only tunnel to Cloudflare, which routes
-#   proficio.uz / www / api to the internal services. Web-service host ports
+#   proficio.trqsh.uz / api.proficio.trqsh.uz to the internal services. Web-service host ports
 #   from the base file are reset to [] here; postgres keeps its loopback port
 #   so host-side backups (backend/scripts/backup.sh via 127.0.0.1:5433) work.
 # - Project name is pinned so `compose ps/ls` never collides with other stacks.
@@ -27,8 +27,8 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3001
-      CORS_ORIGIN: https://proficio.uz,https://www.proficio.uz
-      PUBLIC_URL: https://api.proficio.uz
+      CORS_ORIGIN: https://proficio.trqsh.uz
+      PUBLIC_URL: https://api.proficio.trqsh.uz
   frontend:
     ports: !reset []
     environment:
@@ -48,9 +48,8 @@ services:
         max-file: "5"
     # Token provisioned once in Cloudflare Zero Trust (Network -> Tunnels).
     # Public hostnames are configured in the dashboard, NOT here:
-    #   proficio.uz      -> http://frontend:3000
-    #   www.proficio.uz  -> http://frontend:3000
-    #   api.proficio.uz  -> http://backend:3001
+    #   proficio.trqsh.uz      -> http://frontend:3000
+    #   api.proficio.trqsh.uz  -> http://backend:3001
     command: tunnel --no-autoupdate run
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:?TUNNEL_TOKEN must be set in root .env (Cloudflare Zero Trust tunnel token)}
