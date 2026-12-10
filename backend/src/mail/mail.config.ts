@@ -49,7 +49,7 @@ export class MailConfig {
   constructor(config: ConfigService) {
     const isProd = config.get<string>('NODE_ENV') === 'production';
     const driver = parseDriver(config.get<string>('MAIL_DRIVER'), isProd);
-    const from = (config.get<string>('MAIL_FROM') ?? '').trim() || 'PROFICIO <no-reply@proficio.trqsh.uz>';
+    const configuredFrom = (config.get<string>('MAIL_FROM') ?? '').trim() || 'no-reply@proficio.trqsh.uz';
     // Send-only: javob qabul qilinmaydi, shuning uchun Reply-To sukut bo'yicha yo'q.
     const replyTo = (config.get<string>('MAIL_REPLY_TO') ?? '').trim() || null;
     const webUrl = (config.get<string>('WEB_URL') ?? '').trim().replace(/\/+$/, '') ||
@@ -57,10 +57,12 @@ export class MailConfig {
     const publicUrl = (config.get<string>('PUBLIC_URL') ?? '').trim().replace(/\/+$/, '') ||
       (isProd ? 'https://apiproficio.trqsh.uz' : 'http://localhost:3001');
 
-    const fromAddress = from.match(/<([^>]+)>/)?.[1] ?? from;
-    if (!EMAIL_RE.test(fromAddress)) {
-      throw new Error(`MAIL_FROM noto'g'ri: ${from}`);
+    const fromAddress = configuredFrom.match(/<([^>]+)>/)?.[1] ?? configuredFrom;
+    if (!EMAIL_RE.test(fromAddress) || /[\r\n]/.test(configuredFrom)) {
+      throw new Error('MAIL_FROM noto‘g‘ri');
     }
+    // Apply the current brand even when a deployed .env still has PROFICIO.
+    const from = `Proficio <${fromAddress}>`;
     if (replyTo && !EMAIL_RE.test(replyTo)) {
       throw new Error(`MAIL_REPLY_TO noto'g'ri: ${replyTo}`);
     }

@@ -90,6 +90,16 @@ describe('mail templates', () => {
 
     for (const template of templates) {
       const en = renderMail(template, 'en', vars);
+      for (const locale of ['uz', 'en'] as const) {
+        const rendered = renderMail(template, locale, vars);
+        expect(rendered.subject).toMatch(/^Proficio —/);
+        expect(rendered.html).toContain('Proficio<span');
+        expect(rendered.html).toContain('bgcolor="#6b8aff"');
+        expect(rendered.html).toContain('bgcolor="#ffe44d"');
+        expect(rendered.text).toMatch(/^Proficio\n/);
+        expect(rendered.subject + rendered.html + rendered.text).not.toContain('PROFICIO');
+        expect(rendered.html).toContain(template === 'news' ? vars.articleUrl : vars.link);
+      }
       expect(en.text).toContain('Please do not reply');
       expect(en.html).toContain('Please do not reply');
       expect(en.text).not.toMatch(/@trqsh\.uz/);
@@ -99,5 +109,17 @@ describe('mail templates', () => {
       expect(uz.html).toContain('javob bermang');
       expect(uz.text).not.toMatch(/@trqsh\.uz/);
     }
+  });
+
+  it('keeps sign-in details escaped and readable in both alternatives', () => {
+    const mail = renderMail('new-login', 'uz', {
+      name: 'Ali', time: '10 December, 21:00', device: '<img src=x onerror=alert(1)>',
+      ip: '203.0.113.1', link: 'https://example.com/reset',
+    });
+    expect(mail.html).toContain('&lt;img');
+    expect(mail.html).not.toContain('<img src=x');
+    expect(mail.html).toContain('203.0.113.1');
+    expect(mail.text).toContain('10 December, 21:00');
+    expect(mail.html).toContain('https://example.com/reset');
   });
 });

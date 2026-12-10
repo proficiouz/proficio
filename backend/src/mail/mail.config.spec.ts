@@ -9,6 +9,19 @@ function config(values: Record<string, string | undefined>): ConfigService {
 }
 
 describe('MailConfig', () => {
+  it.each([
+    undefined,
+    'PROFICIO <no-reply@proficio.trqsh.uz>',
+    'Proficio <notify@example.com>',
+    'notify@example.com',
+  ])('uses the Proficio sender name and preserves the configured address: %s', (from) => {
+    const mail = new MailConfig(config({ NODE_ENV: 'test', MAIL_FROM: from }));
+    expect(mail.settings.from).toBe(`Proficio <${from?.includes('example.com') ? 'notify@example.com' : 'no-reply@proficio.trqsh.uz'}>`);
+  });
+
+  it('rejects header injection in a sender display name', () => {
+    expect(() => new MailConfig(config({ MAIL_FROM: 'Proficio\r\nBcc: other@example.com <notify@example.com>' }))).toThrow(/MAIL_FROM/);
+  });
   it('is send-only by default: no Reply-To header', () => {
     const mail = new MailConfig(config({ NODE_ENV: 'test', MAIL_DRIVER: 'console' }));
     expect(mail.settings.replyTo).toBeNull();
