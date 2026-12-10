@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Ban, Pencil, Plus, Search, UserCog, Users } from "lucide-react";
+import { Ban, MailCheck, MailWarning, Pencil, Plus, Search, UserCog, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -9,9 +9,17 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Avatar } from "@/components/ui/avatar";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/app/page-header";
+import { EmailCoverageCard } from "@/components/users/email-coverage-card";
 import { UserFormDialog } from "@/components/users/user-form-dialog";
 import {
   useUsersList,
@@ -19,7 +27,7 @@ import {
   useDebouncedValue,
 } from "@/hooks/use-users";
 import { useMe } from "@/hooks/use-me";
-import type { Role, UserListItem } from "@/lib/types";
+import type { EmailStatusFilter, Role, UserListItem } from "@/lib/types";
 import { formatPhone } from "@/lib/utils";
 
 type StaffRole = "teacher" | "admin" | "parent";
@@ -32,8 +40,14 @@ export function StaffView() {
 
   const [tab, setTab] = React.useState<StaffRole>("teacher");
   const [search, setSearch] = React.useState("");
+  const [emailStatus, setEmailStatus] = React.useState<EmailStatusFilter | "all">("all");
   const debounced = useDebouncedValue(search);
-  const listQ = useUsersList(tab as Role, debounced);
+  const listQ = useUsersList(
+    tab as Role,
+    debounced,
+    undefined,
+    emailStatus === "all" ? undefined : emailStatus,
+  );
   const deactivate = useDeactivateUser();
 
   const [createOpen, setCreateOpen] = React.useState(false);
@@ -64,6 +78,8 @@ export function StaffView() {
         }
       />
 
+      <EmailCoverageCard />
+
       <Tabs value={tab} onValueChange={(v) => setTab(v as StaffRole)} className="mb-4">
         <TabsList>
           <TabsTrigger value="teacher">{t("tabs.teacher")}</TabsTrigger>
@@ -72,14 +88,30 @@ export function StaffView() {
         </TabsList>
       </Tabs>
 
-      <div className="relative mb-4">
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-subtle" />
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={tc("search")}
-          className="pl-9"
-        />
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-subtle" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={tc("search")}
+            className="pl-9"
+          />
+        </div>
+        <Select
+          value={emailStatus}
+          onValueChange={(v) => setEmailStatus(v as EmailStatusFilter | "all")}
+        >
+          <SelectTrigger className="sm:w-48">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t("coverage.allEmails")}</SelectItem>
+            <SelectItem value="verified">{t("coverage.verifiedOnly")}</SelectItem>
+            <SelectItem value="unverified">{t("coverage.unverifiedOnly")}</SelectItem>
+            <SelectItem value="missing">{t("coverage.missingOnly")}</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {listQ.isError ? (
@@ -107,6 +139,15 @@ export function StaffView() {
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium text-fg">{u.name}</p>
                 <p className="truncate text-sm text-fg-muted">{formatPhone(u.phone)}</p>
+                <p className="flex items-center gap-1 text-xs text-fg-subtle">
+                  {u.emailVerified && (
+                    <MailCheck className="size-3 shrink-0 text-success" aria-label={t("emailVerified")} />
+                  )}
+                  {u.email && !u.emailVerified && (
+                    <MailWarning className="size-3 shrink-0 text-warning" aria-label={t("emailUnverified")} />
+                  )}
+                  <span className="truncate">{u.email ?? t("emailMissing")}</span>
+                </p>
               </div>
               {!u.isActive && <Badge variant="danger">{t("inactive")}</Badge>}
               <Button

@@ -18,6 +18,22 @@ export class ApiError extends Error {
  */
 const BASE = "/api/backend";
 
+/**
+ * Email tasdiqlanmagan foydalanuvchi himoyalangan endpointga urilganda backend
+ * `403 EMAIL_VERIFICATION_REQUIRED` qaytaradi. Uni onboarding sahifasiga
+ * yo'naltiramiz — aks holda har bir sahifa "xatolik" bo'lib ko'rinadi.
+ */
+function redirectToCompleteEmail() {
+  if (typeof window === "undefined") return;
+  const first = window.location.pathname.split("/")[1];
+  const target = first === "en" ? "/en/complete-email" : "/complete-email";
+  if (window.location.pathname !== target) window.location.assign(target);
+}
+
+function isEmailGateError(status: number, code: string): boolean {
+  return status === 403 && code === "EMAIL_VERIFICATION_REQUIRED";
+}
+
 interface RequestOptions extends Omit<RequestInit, "body"> {
   body?: unknown;
   /** Query parametrlari — undefined/null qiymatlar tashlab yuboriladi */
@@ -64,8 +80,10 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
   if (!res.ok || !json.success) {
     const error = "error" in json ? json.error : undefined;
+    const code = error?.code ?? "UNKNOWN";
+    if (isEmailGateError(res.status, code)) redirectToCompleteEmail();
     throw new ApiError(
-      error?.code ?? "UNKNOWN",
+      code,
       error?.message ?? "Kutilmagan xatolik yuz berdi",
       res.status,
     );
@@ -92,8 +110,10 @@ async function requestPaged<T>(
   const json = (await res.json()) as ApiResponse<T>;
   if (!res.ok || !json.success) {
     const error = "error" in json ? json.error : undefined;
+    const code = error?.code ?? "UNKNOWN";
+    if (isEmailGateError(res.status, code)) redirectToCompleteEmail();
     throw new ApiError(
-      error?.code ?? "UNKNOWN",
+      code,
       error?.message ?? "Kutilmagan xatolik yuz berdi",
       res.status,
     );
@@ -133,7 +153,13 @@ export const authApi = {
     return json.data.user;
   },
 
-  async register(input: { name: string; phone: string; password: string; role: "student" | "parent" }) {
+  async register(input: {
+    name: string;
+    phone: string;
+    email: string;
+    password: string;
+    role: "student" | "parent";
+  }) {
     const res = await fetch("/api/auth/register", {
       method: "POST",
       headers: { "content-type": "application/json" },

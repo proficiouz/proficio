@@ -78,6 +78,34 @@ enum PurchaseStatus {
   purchased
 }
 
+// ---------- Email (AWS SES) ----------
+
+enum EmailTokenType {
+  verify_email
+  reset_password
+  change_email
+}
+
+enum EmailMessageKind {
+  transactional
+  news
+}
+
+enum EmailMessageStatus {
+  queued
+  sending
+  sent
+  failed
+  suppressed
+}
+
+enum NewsCampaignStatus {
+  queued
+  sending
+  completed
+  failed
+}
+
 // ---------- Foydalanuvchilar ----------
 
 model User {
@@ -85,6 +113,19 @@ model User {
   name           String
   phone          String   @unique
   email          String?  @unique
+  /// Email tasdiqlangan vaqt. `null` bo'lsa manzil ishonchsiz.
+  emailVerifiedAt DateTime?
+  /// Yangi manzil; token tasdiqlangandan keyingina `email` ga ko'chadi.
+  pendingEmail   String?
+  emailSecurityAlerts Boolean @default(true)
+  emailNewsOptIn Boolean  @default(false)
+  newsOptInAt    DateTime?
+  newsOptOutAt   DateTime?
+  /// Bir bosishda obunani bekor qilish uchun barqaror token.
+  newsUnsubscribeToken String? @unique
+  lastLoginAlertAt DateTime?
+  /// Email shabloni tili: "uz" | "en"
+  locale         String   @default("uz")
   passwordHash   String
   role           Role
   isActive       Boolean  @default(true)
@@ -103,8 +144,13 @@ model User {
   videoPurchases VideoPurchase[]
   mockPurchases  MockPurchase[]
   telegramTokens TelegramLinkToken[]
+  loginEvents    LoginEvent[]
+  emailTokens    EmailToken[]
+  emailMessages  EmailMessage[]
+  authoredCampaigns NewsEmailCampaign[] @relation("CampaignAuthor")
 
   @@index([role])
+  @@index([emailVerifiedAt])
 }
 
 /// Telegramni ulash uchun bir martalik, muddati cheklangan token.
@@ -156,6 +202,93 @@ model DesktopAuthCode {
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+/// Bir martalik email tokeni: tasdiqlash, parol tiklash yoki email almashtirish.
+/// Bazada faqat SHA-256 hash saqlanadi; raw token faqat xat ichida ketadi.
+model EmailToken {
+  id        String         @id @default(uuid())
+  userId    String
+  type      EmailTokenType
+  tokenHash String         @unique
+  /// verify_email / change_email uchun maqsad manzil; reset_password uchun null
+  email     String?
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime       @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@index([expiresAt])
+}
+
+/// Muvaffaqiyatli login tarixi — yangi qurilma aniqlash va xavfsizlik xatlari uchun.
+model LoginEvent {
+  id         String   @id @default(uuid())
+  userId     String
+  ipHash     String
+  /// To'liq IP faqat qo'llab-quvvatlash uchun; ommaviy API'da qaytmaydi
+  ip         String?
+  userAgent  String?
+  deviceHash String
+  country    String?
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, deviceHash])
+}
+
+/// Yuborilgan/yuborilayotgan xatlar jurnali. News xatlari navbat (outbox) orqali.
+model EmailMessage {
+  id            String             @id @default(uuid())
+  userId        String?
+  campaignId    String?
+  toEmail       String
+  kind          EmailMessageKind   @default(transactional)
+  template      String
+  subject       String
+  /// Navbatdagi news uchun o'zgarmas render ma'lumoti (articleId, title, excerpt, locale).
+  /// Tranzaksion xatlar xotirada render qilinadi va bu yerda null qoladi.
+  payload       Json?
+  status        EmailMessageStatus @default(queued)
+  priority      Int                @default(100)
+  attempts      Int                @default(0)
+  nextAttemptAt DateTime           @default(now())
+  lockedAt      DateTime?
+  sesMessageId  String?            @unique
+  lastError     String?
+  createdAt     DateTime           @default(now())
+  sentAt        DateTime?
+
+  user     User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  campaign NewsEmailCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+
+  @@index([status, nextAttemptAt])
+  @@index([userId, createdAt])
+  @@index([campaignId, status])
+}
+
+/// Admin "Emailga yuborish" bosganda yaratiladigan yangilik kampaniyasi.
+model NewsEmailCampaign {
+  id              String             @id @default(uuid())
+  articleId       String
+  createdById     String?
+  status          NewsCampaignStatus @default(queued)
+  totalRecipients Int                @default(0)
+  sentCount       Int                @default(0)
+  failedCount     Int                @default(0)
+  createdAt       DateTime           @default(now())
+  startedAt       DateTime?
+  finishedAt      DateTime?
+
+  article   Article       @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  createdBy User?         @relation("CampaignAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  messages  EmailMessage[]
+
+  @@index([articleId, createdAt])
 }
 
 // StudentProfile kaliti = User.id — API dagi studentId har doim user id degani
@@ -423,6 +556,7 @@ model Article {
   updatedAt DateTime @updatedAt
 
   author User? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  emailCampaigns NewsEmailCampaign[]
 
   @@index([category])
 }

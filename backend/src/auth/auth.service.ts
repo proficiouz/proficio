@@ -1,23 +1,42 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { Prisma, User } from '@prisma/client';
+import { EmailTokenType, Prisma, User } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'crypto';
 import { AppException } from '../common/app.exception';
+import {
+  describeDevice,
+  hashDevice,
+  hashIp,
+  maskIp,
+  RequestMeta,
+} from '../common/request-meta';
 import { AuthUser } from '../common/types';
 import { AuditService } from '../audit/audit.service';
+import {
+  EMAIL_VERIFY_TTL_MS,
+  EmailTokenService,
+  PASSWORD_RESET_TTL_MS,
+} from '../mail/email-token.service';
+import { MailService } from '../mail/mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SETTING_KEYS, SettingsService } from '../settings/settings.service';
 import {
+  ChangePasswordDto,
   DesktopAuthorizeDto,
   DesktopExchangeDto,
+  ForgotPasswordDto,
   LinkChildDto,
   LoginDto,
+  NotificationPrefsDto,
   RefreshDto,
   RegisterDto,
+  ResetPasswordDto,
+  SetEmailDto,
   UpdateMeDto,
+  VerifyEmailDto,
 } from './dto/auth.dto';
 
 const LINK_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -38,6 +57,8 @@ function allowedDesktopRedirects(config: ConfigService): string[] {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
@@ -45,6 +66,8 @@ export class AuthService {
     private readonly settings: SettingsService,
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
+    private readonly mail: MailService,
+    private readonly emailTokens: EmailTokenService,
   ) {}
 
   // Kontraktdagi user obyekti: { id, name, phone, role, createdAt }
@@ -53,6 +76,9 @@ export class AuthService {
       id: user.id,
       name: user.name,
       phone: user.phone,
+      email: user.email,
+      emailVerified: Boolean(user.emailVerifiedAt),
+      pendingEmail: user.pendingEmail,
       role: user.role,
       createdAt: user.createdAt,
     };
@@ -79,12 +105,14 @@ export class AuthService {
     if (exists) {
       throw new AppException('PHONE_TAKEN', "Bu telefon raqam allaqachon ro'yxatdan o'tgan", 409);
     }
+    const email = this.normalizeEmail(dto.email);
+    await this.assertEmailAvailable(email);
     const passwordHash = await bcrypt.hash(dto.password, 12);
     const initialPoints = await this.settings.getNumber(SETTING_KEYS.initialPoints);
 
     const user = await this.prisma.$transaction(async (tx) => {
       const created = await tx.user.create({
-        data: { name: dto.name, phone: dto.phone, passwordHash, role: dto.role },
+        data: { name: dto.name, phone: dto.phone, email, passwordHash, role: dto.role },
       });
       if (dto.role === 'student') {
         // Biznes-qoida: har bir yangi o'quvchiga avtomatik boshlang'ich ball
@@ -112,11 +140,15 @@ export class AuthService {
         .catch(() => undefined);
     }
 
+    void this.sendVerificationEmail(user).catch((error) =>
+      this.logger.warn(`Tasdiqlash xati yuborilmadi (${user.id}): ${String(error)}`),
+    );
+
     const tokens = await this.issueTokens(user);
     return { user: this.toPublicUser(user), ...tokens };
   }
 
-  async login(dto: LoginDto) {
+  async login(dto: LoginDto, meta?: RequestMeta) {
     const user = await this.prisma.user.findUnique({ where: { phone: dto.phone.trim() } });
     if (!user) {
       await bcrypt.compare(dto.password, DUMMY_PASSWORD_HASH);
@@ -129,6 +161,7 @@ export class AuthService {
     if (!(await bcrypt.compare(dto.password, user.passwordHash))) {
       throw new AppException('INVALID_CREDENTIALS', "Telefon raqam yoki parol noto'g'ri", 401);
     }
+    void this.recordLogin(user, meta);
     const tokens = await this.issueTokens(user);
     return { user: this.toPublicUser(user), ...tokens };
   }
@@ -364,10 +397,18 @@ export class AuthService {
     }
 
     return {
-      user: this.toPublicUser(user),
+      user: {
+        ...this.toPublicUser(user),
+        emailSecurityAlerts: user.emailSecurityAlerts,
+        emailNewsOptIn: user.emailNewsOptIn,
+        locale: user.locale,
+      },
       profile,
       unreadNotifications,
       telegramLinked: Boolean(user.telegramChatId),
+      emailVerificationRequired:
+        (this.config.get<string>('AUTH_REQUIRE_VERIFIED_EMAIL') ?? '').trim().toLowerCase() ===
+        'true',
     };
   }
 
@@ -392,6 +433,444 @@ export class AuthService {
       });
     }
     return this.me(auth);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Email: tasdiqlash, almashtirish, parol tiklash, xavfsizlik
+  // ---------------------------------------------------------------------------
+
+  private normalizeEmail(value: string): string {
+    return (value ?? '').trim().toLowerCase();
+  }
+
+  private mailLocale(user: Pick<User, 'locale'>): 'uz' | 'en' {
+    return (user.locale ?? '').toLowerCase().startsWith('en') ? 'en' : 'uz';
+  }
+
+  private webPath(locale: string, path: string): string {
+    return `${this.mail.settings.webUrl}${locale === 'en' ? '/en' : ''}/${path}`;
+  }
+
+  private formatTime(locale: string, date = new Date()): string {
+    try {
+      return new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'uz-UZ', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone: 'Asia/Tashkent',
+      }).format(date);
+    } catch {
+      return date.toISOString();
+    }
+  }
+
+  /** Boshqa foydalanuvchining joriy yoki kutilayotgan manzili bandligini tekshiradi. */
+  private async assertEmailAvailable(email: string, excludeUserId?: string): Promise<void> {
+    const exists = await this.prisma.user.findFirst({
+      where: {
+        ...(excludeUserId ? { id: { not: excludeUserId } } : {}),
+        OR: [
+          { email: { equals: email, mode: 'insensitive' } },
+          { pendingEmail: { equals: email, mode: 'insensitive' } },
+        ],
+      },
+      select: { id: true },
+    });
+    if (exists) {
+      throw new AppException('EMAIL_TAKEN', "Bu email manzil allaqachon ishlatilmoqda", 409);
+    }
+  }
+
+  private isUniqueError(error: unknown): boolean {
+    return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+  }
+
+  /** Joriy yoki kutilayotgan manzilga tasdiqlash havolasini yuboradi. */
+  private async sendVerificationEmail(
+    user: User,
+  ): Promise<{ sent: boolean; email?: string }> {
+    const target = this.normalizeEmail(user.pendingEmail ?? user.email ?? '');
+    if (!target) return { sent: false };
+    if (!user.pendingEmail && user.emailVerifiedAt) return { sent: false };
+
+    const type: EmailTokenType = user.pendingEmail ? 'change_email' : 'verify_email';
+    const raw = await this.emailTokens.issue(user.id, type, target, EMAIL_VERIFY_TTL_MS);
+    const locale = this.mailLocale(user);
+    await this.mail.sendTransactional({
+      userId: user.id,
+      to: target,
+      template: 'verify-email',
+      locale,
+      vars: {
+        name: user.name,
+        link: this.mail.tokenLink(locale, 'verify-email', raw),
+        expiresHours: 24,
+      },
+    });
+    return { sent: true, email: target };
+  }
+
+  private async sendPasswordChanged(user: User): Promise<void> {
+    const target = this.normalizeEmail(user.email ?? '');
+    if (!target || !user.emailVerifiedAt) return;
+    const locale = this.mailLocale(user);
+    await this.mail.sendTransactional({
+      userId: user.id,
+      to: target,
+      template: 'password-changed',
+      locale,
+      vars: {
+        name: user.name,
+        time: this.formatTime(locale),
+        link: this.webPath(locale, 'forgot-password'),
+      },
+    });
+  }
+
+  private async sendEmailChangedNotice(
+    user: User,
+    oldEmail: string,
+    newEmail: string,
+  ): Promise<void> {
+    if (!oldEmail || this.normalizeEmail(oldEmail) === this.normalizeEmail(newEmail)) return;
+    const locale = this.mailLocale(user);
+    await this.mail.sendTransactional({
+      userId: user.id,
+      to: oldEmail,
+      template: 'email-changed',
+      locale,
+      vars: {
+        name: user.name,
+        newEmail,
+        time: this.formatTime(locale),
+        link: this.webPath(locale, 'forgot-password'),
+      },
+    });
+  }
+
+  /** Profil/onboarding: email o'rnatish yoki almashtirish (joriy parol bilan). */
+  async setEmail(auth: AuthUser, dto: SetEmailDto) {
+    const email = this.normalizeEmail(dto.email);
+    const user = await this.prisma.user.findUnique({ where: { id: auth.id } });
+    if (!user) throw new AppException('USER_NOT_FOUND', 'Foydalanuvchi topilmadi', 404);
+    if (!user.isActive) {
+      throw new AppException('USER_DEACTIVATED', 'Akkaunt bloklangan', 403);
+    }
+    if (!(await bcrypt.compare(dto.password, user.passwordHash))) {
+      throw new AppException('INVALID_CREDENTIALS', "Parol noto'g'ri", 401);
+    }
+
+    const current = this.normalizeEmail(user.email ?? '');
+    if (Boolean(user.emailVerifiedAt) && current === email && !user.pendingEmail) {
+      return { sent: false, email, alreadyVerified: true, pending: false };
+    }
+    if (!user.emailVerifiedAt && current === email && !user.pendingEmail) {
+      const resent = await this.sendVerificationEmail(user);
+      return { sent: resent.sent, email, alreadyVerified: false, pending: false };
+    }
+
+    await this.assertEmailAvailable(email, user.id);
+    const wasVerified = Boolean(user.emailVerifiedAt && user.email);
+
+    try {
+      if (wasVerified) {
+        await this.prisma.user.update({
+          where: { id: user.id },
+          data: { pendingEmail: email },
+        });
+        const locale = this.mailLocale(user);
+        await this.mail.sendTransactional({
+          userId: user.id,
+          to: user.email as string,
+          template: 'email-change-requested',
+          locale,
+          vars: {
+            name: user.name,
+            newEmail: email,
+            time: this.formatTime(locale),
+            link: this.webPath(locale, 'forgot-password'),
+          },
+        });
+        await this.sendVerificationEmail({ ...user, pendingEmail: email });
+        return { sent: true, email, alreadyVerified: false, pending: true };
+      }
+
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: { email, emailVerifiedAt: null, pendingEmail: null },
+      });
+      await this.sendVerificationEmail({
+        ...user,
+        email,
+        emailVerifiedAt: null,
+        pendingEmail: null,
+      });
+      return { sent: true, email, alreadyVerified: false, pending: false };
+    } catch (error) {
+      if (this.isUniqueError(error)) {
+        throw new AppException('EMAIL_TAKEN', 'Bu email manzil band', 409);
+      }
+      throw error;
+    }
+  }
+
+  /** Onboarding: tasdiqlash havolasini qayta yuborish. */
+  async resendEmailVerification(auth: AuthUser) {
+    const user = await this.prisma.user.findUnique({ where: { id: auth.id } });
+    if (!user) throw new AppException('USER_NOT_FOUND', 'Foydalanuvchi topilmadi', 404);
+    const target = user.pendingEmail ?? user.email;
+    if (!target || user.emailVerifiedAt && !user.pendingEmail) {
+      throw new AppException(
+        'EMAIL_ALREADY_VERIFIED',
+        'Email allaqachon tasdiqlangan',
+        400,
+      );
+    }
+    const result = await this.sendVerificationEmail(user);
+    return { sent: result.sent, email: result.email };
+  }
+
+  /** Ochiq endpoint: token bilan emailni tasdiqlash. */
+  async verifyEmail(dto: VerifyEmailDto) {
+    const token = await this.emailTokens.consume(dto.token, ['verify_email', 'change_email']);
+    const target = this.normalizeEmail(token.email ?? '');
+    if (!target) {
+      throw new AppException('INVALID_EMAIL_TOKEN', "Havola noto'g'ri", 400);
+    }
+    const user = await this.prisma.user.findUnique({ where: { id: token.userId } });
+    if (!user || !user.isActive) {
+      throw new AppException('INVALID_EMAIL_TOKEN', "Havola noto'g'ri yoki eskirgan", 400);
+    }
+    await this.assertEmailAvailable(target, user.id);
+
+    const oldEmail = user.emailVerifiedAt ? user.email : null;
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.user.update({
+          where: { id: user.id },
+          data: { email: target, emailVerifiedAt: new Date(), pendingEmail: null },
+        });
+        await tx.emailToken.updateMany({
+          where: { userId: user.id, usedAt: null },
+          data: { usedAt: new Date() },
+        });
+      });
+    } catch (error) {
+      if (this.isUniqueError(error)) {
+        throw new AppException('EMAIL_TAKEN', 'Bu email manzil band', 409);
+      }
+      throw error;
+    }
+
+    if (oldEmail) {
+      await this.sendEmailChangedNotice(user, oldEmail, target).catch(() => undefined);
+    }
+    return { verified: true, email: target };
+  }
+
+  /**
+   * Parolni unutdim. Har qanday holatda bir xil javob qaytadi — akkaunt
+   * mavjudligini oshkor qilmaydi.
+   */
+  async forgotPassword(dto: ForgotPasswordDto) {
+    const identifier = (dto.identifier ?? '').trim();
+    try {
+      const user = identifier.includes('@')
+        ? await this.prisma.user.findFirst({
+            where: {
+              email: { equals: this.normalizeEmail(identifier), mode: 'insensitive' },
+              emailVerifiedAt: { not: null },
+              isActive: true,
+            },
+          })
+        : await this.prisma.user.findUnique({ where: { phone: identifier } });
+
+      if (user?.isActive && user.email && user.emailVerifiedAt) {
+        const locale = this.mailLocale(user);
+        const raw = await this.emailTokens.issue(
+          user.id,
+          'reset_password',
+          null,
+          PASSWORD_RESET_TTL_MS,
+        );
+        await this.mail.sendTransactional({
+          userId: user.id,
+          to: user.email,
+          template: 'reset-password',
+          locale,
+          vars: {
+            name: user.name,
+            link: this.mail.tokenLink(locale, 'reset-password', raw),
+            expiresMinutes: 30,
+          },
+        });
+      }
+    } catch (error) {
+      this.logger.warn(`Parol tiklash xati yuborilmadi: ${String(error)}`);
+    }
+    return { sent: true };
+  }
+
+  async resetPassword(dto: ResetPasswordDto) {
+    const token = await this.emailTokens.consume(dto.token, ['reset_password']);
+    const user = await this.prisma.user.findUnique({ where: { id: token.userId } });
+    if (!user || !user.isActive) {
+      throw new AppException('INVALID_EMAIL_TOKEN', "Havola noto'g'ri yoki eskirgan", 400);
+    }
+    const passwordHash = await bcrypt.hash(dto.password, 12);
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),
+      this.prisma.refreshToken.deleteMany({ where: { userId: user.id } }),
+    ]);
+    await this.sendPasswordChanged(user).catch(() => undefined);
+    return { reset: true };
+  }
+
+  /** Login qilgan holatda parol almashtirish — barcha sessiyalar bekor qilinadi. */
+  async changePassword(auth: AuthUser, dto: ChangePasswordDto) {
+    const user = await this.prisma.user.findUnique({ where: { id: auth.id } });
+    if (!user) throw new AppException('USER_NOT_FOUND', 'Foydalanuvchi topilmadi', 404);
+    if (!(await bcrypt.compare(dto.currentPassword, user.passwordHash))) {
+      throw new AppException('INVALID_CREDENTIALS', 'Joriy parol noto‘g‘ri', 401);
+    }
+    if (await bcrypt.compare(dto.newPassword, user.passwordHash)) {
+      throw new AppException('SAME_PASSWORD', 'Yangi parol joriy paroldan farq qilsin', 400);
+    }
+    const passwordHash = await bcrypt.hash(dto.newPassword, 12);
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),
+      this.prisma.refreshToken.deleteMany({ where: { userId: user.id } }),
+    ]);
+    await this.sendPasswordChanged(user).catch(() => undefined);
+    return { changed: true };
+  }
+
+  async notificationPrefs(auth: AuthUser, dto: NotificationPrefsDto) {
+    const user = await this.prisma.user.findUnique({ where: { id: auth.id } });
+    if (!user) throw new AppException('USER_NOT_FOUND', 'Foydalanuvchi topilmadi', 404);
+
+    const data: Prisma.UserUpdateInput = {};
+    if (dto.securityAlerts !== undefined) data.emailSecurityAlerts = dto.securityAlerts;
+    if (dto.newsOptIn !== undefined) {
+      if (dto.newsOptIn && (!user.email || !user.emailVerifiedAt)) {
+        throw new AppException(
+          'EMAIL_REQUIRED',
+          'Yangilik xatlariga obuna bo‘lish uchun emailni tasdiqlang',
+          400,
+        );
+      }
+      data.emailNewsOptIn = dto.newsOptIn;
+      if (dto.newsOptIn) {
+        data.newsOptInAt = new Date();
+        data.newsOptOutAt = null;
+        if (!user.newsUnsubscribeToken) {
+          data.newsUnsubscribeToken = await this.uniqueUnsubscribeToken();
+        }
+      } else {
+        data.newsOptOutAt = new Date();
+      }
+    }
+
+    const updated = await this.prisma.user.update({ where: { id: user.id }, data });
+    return {
+      emailSecurityAlerts: updated.emailSecurityAlerts,
+      emailNewsOptIn: updated.emailNewsOptIn,
+    };
+  }
+
+  async loginEvents(auth: AuthUser) {
+    const rows = await this.prisma.loginEvent.findMany({
+      where: { userId: auth.id },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      createdAt: row.createdAt,
+      device: describeDevice(row.userAgent),
+      ip: maskIp(row.ip),
+      country: row.country,
+    }));
+  }
+
+  /** "Bu men emasman" — barcha refresh tokenlarni bekor qilish. */
+  async revokeAllSessions(auth: AuthUser) {
+    await this.prisma.refreshToken.deleteMany({ where: { userId: auth.id } });
+    return { revoked: true };
+  }
+
+  private async uniqueUnsubscribeToken(): Promise<string> {
+    for (let i = 0; i < 5; i++) {
+      const token = randomBytes(24).toString('base64url');
+      const exists = await this.prisma.user.findUnique({
+        where: { newsUnsubscribeToken: token },
+        select: { id: true },
+      });
+      if (!exists) return token;
+    }
+    throw new AppException('TOKEN_GENERATION_FAILED', 'Token yaratib bo‘lmadi', 500);
+  }
+
+  /**
+   * Login tarixini yozadi va notanish qurilmadan birinchi kirishda ogohlantirish
+   * yuboradi. Birinchi umriy login, ma'lum qurilma va 1 soatlik debounce — jim.
+   */
+  private async recordLogin(user: User, meta?: RequestMeta): Promise<void> {
+    try {
+      if (!meta) return;
+      const pepper =
+        this.config.get<string>('AUTH_IP_PEPPER') ||
+        this.config.get<string>('JWT_SECRET') ||
+        'proficio';
+      const ipHash = hashIp(meta.ip, pepper);
+      const deviceHash = hashDevice(meta.userAgent);
+      const previous = await this.prisma.loginEvent.count({
+        where: { userId: user.id },
+      });
+      await this.prisma.loginEvent.create({
+        data: {
+          userId: user.id,
+          ipHash,
+          ip: meta.ip,
+          userAgent: meta.userAgent,
+          deviceHash,
+          country: meta.country,
+        },
+      });
+
+      if (previous === 0) return;
+      if (!user.email || !user.emailVerifiedAt || !user.emailSecurityAlerts) return;
+      const sameDevice = await this.prisma.loginEvent.count({
+        where: { userId: user.id, deviceHash },
+      });
+      if (sameDevice > 1) return;
+      if (
+        user.lastLoginAlertAt &&
+        Date.now() - user.lastLoginAlertAt.getTime() < 60 * 60 * 1000
+      ) {
+        return;
+      }
+
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: { lastLoginAlertAt: new Date() },
+      });
+      const locale = this.mailLocale(user);
+      await this.mail.sendTransactional({
+        userId: user.id,
+        to: user.email,
+        template: 'new-login',
+        locale,
+        vars: {
+          name: user.name,
+          time: this.formatTime(locale),
+          device: describeDevice(meta.userAgent),
+          ip: maskIp(meta.ip),
+          link: this.webPath(locale, 'forgot-password'),
+        },
+      });
+    } catch (error) {
+      this.logger.warn(`Login tarixi/ogohlantirish xatosi (${user.id}): ${String(error)}`);
+    }
   }
 
   private async issueTokens(user: User) {

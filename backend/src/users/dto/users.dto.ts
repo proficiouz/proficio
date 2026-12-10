@@ -1,7 +1,9 @@
 import { Role } from '@prisma/client';
 import {
   IsBoolean,
+  IsEmail,
   IsEnum,
+  IsIn,
   IsOptional,
   IsString,
   Matches,
@@ -24,10 +26,15 @@ export class QueryUsersDto extends PaginationQueryDto {
   @IsString()
   groupId?: string;
 
-  /** Ism yoki telefon bo'yicha qidiruv */
+  /** Ism, telefon yoki email bo'yicha qidiruv */
   @IsOptional()
   @IsString()
   search?: string;
+
+  /** Email holati bo'yicha filtr (qamrov hisoboti uchun) */
+  @IsOptional()
+  @IsIn(['missing', 'unverified', 'verified'])
+  emailStatus?: 'missing' | 'unverified' | 'verified';
 }
 
 export class CreateUserDto {
@@ -39,6 +46,11 @@ export class CreateUserDto {
   @IsString()
   @Matches(PHONE_RULE, { message: PHONE_MSG })
   phone: string;
+
+  /** Majburiy email — tasdiqlash havolasi yuboriladi */
+  @IsEmail({}, { message: "Email manzil formati noto'g'ri" })
+  @MaxLength(254)
+  email: string;
 
   @IsString()
   @MinLength(8)
@@ -65,6 +77,12 @@ export class UpdateUserDto {
   @IsOptional()
   @Matches(PHONE_RULE, { message: PHONE_MSG })
   phone?: string;
+
+  /** Email o'zgartirish — yangi manzil tasdiqlanmaguncha eskisi faol qoladi */
+  @IsOptional()
+  @IsEmail({}, { message: "Email manzil formati noto'g'ri" })
+  @MaxLength(254)
+  email?: string;
 
   /** Yangi parol (admin tiklab beradi) */
   @IsOptional()

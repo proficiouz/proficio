@@ -2,7 +2,12 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
-import type { Article, CreateArticleInput } from "@/lib/types";
+import type {
+  Article,
+  ArticleEmailAudience,
+  CreateArticleInput,
+  NewsCampaign,
+} from "@/lib/types";
 
 export function useArticlesAdmin() {
   return useQuery({
@@ -54,5 +59,25 @@ export function useDeleteArticle() {
   return useMutation({
     mutationFn: (id: string) => api.delete(`/articles/${id}`),
     onSuccess: () => invalidate(qc),
+  });
+}
+
+/** GET /articles/:id/email/audience — qabul qiluvchilar soni va oxirgi kampaniya */
+export function useArticleEmailAudience(id: string, enabled = true) {
+  return useQuery({
+    queryKey: ["article-email", id],
+    queryFn: () => api.get<ArticleEmailAudience>(`/articles/${id}/email/audience`),
+    enabled: enabled && !!id,
+    retry: false,
+  });
+}
+
+/** POST /articles/:id/email — yangilikni emailga navbatga qo'yish */
+export function useSendArticleEmail(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (resend: boolean) =>
+      api.post<NewsCampaign>(`/articles/${id}/email`, { resend }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["article-email", id] }),
   });
 }

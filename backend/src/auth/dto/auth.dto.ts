@@ -1,4 +1,6 @@
 import {
+  IsBoolean,
+  IsEmail,
   IsIn,
   IsNotEmpty,
   IsOptional,
@@ -22,6 +24,11 @@ export class RegisterDto {
     message: "Telefon raqam formati noto'g'ri (masalan +998901234567)",
   })
   phone: string;
+
+  /** Majburiy email — tasdiqlanmaguncha ilova bloklanadi */
+  @IsEmail({}, { message: "Email manzil formati noto'g'ri" })
+  @MaxLength(254)
+  email: string;
 
   @IsString()
   @MinLength(8, { message: "Parol kamida 8 belgidan iborat bo'lsin" })
@@ -70,6 +77,67 @@ export class UpdateMeDto {
   @MinLength(2)
   @MaxLength(100)
   name: string;
+}
+
+/** Parolni unutdim — telefon yoki email. */
+export class ForgotPasswordDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(254)
+  identifier: string;
+}
+
+export class ResetPasswordDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(512)
+  token: string;
+
+  @IsString()
+  @MinLength(8, { message: "Parol kamida 8 belgidan iborat bo'lsin" })
+  @MaxLength(72)
+  password: string;
+}
+
+/** Profildan email o'rnatish yoki almashtirish — joriy parol talab qilinadi. */
+export class SetEmailDto {
+  @IsEmail({}, { message: "Email manzil formati noto'g'ri" })
+  @MaxLength(254)
+  email: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(72)
+  password: string;
+}
+
+export class ChangePasswordDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(72)
+  currentPassword: string;
+
+  @IsString()
+  @MinLength(8, { message: "Yangi parol kamida 8 belgidan iborat bo'lsin" })
+  @MaxLength(72)
+  newPassword: string;
+}
+
+export class VerifyEmailDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(512)
+  token: string;
+}
+
+export class NotificationPrefsDto {
+  @IsOptional()
+  @IsBoolean()
+  securityAlerts?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  newsOptIn?: boolean;
 }
 
 export class DesktopAuthorizeDto {

@@ -5,9 +5,9 @@ import {
   CalendarCheck,
   FileCheck2,
   GraduationCap,
-  Mail,
   MapPin,
   Phone,
+  Send,
   Star,
   Wallet,
 } from "lucide-react";
@@ -314,10 +314,15 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
             </Reveal>
             <Reveal delay={90}>
               <ContactCard
-                icon={<Mail className="size-5" />}
+                icon={<Send className="size-5" />}
                 label={t("writeUs")}
                 tone="accent"
-                lines={[{ text: CENTER.email, href: `mailto:${CENTER.email}` }]}
+                lines={[
+                  {
+                    text: "Telegram",
+                    href: CENTER.telegram,
+                  },
+                ]}
               />
             </Reveal>
             <Reveal delay={180}>

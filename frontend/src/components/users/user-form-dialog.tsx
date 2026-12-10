@@ -20,7 +20,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useCreateUser, useUpdateUser } from "@/hooks/use-users";
+import {
+  useCreateUser,
+  useSendUserVerification,
+  useUpdateUser,
+} from "@/hooks/use-users";
 import { ApiError } from "@/lib/api-client";
 import type { CreateUserInput, GroupListItem, Role, UserListItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -84,10 +88,12 @@ function UserFormFields({
 
   const create = useCreateUser();
   const update = useUpdateUser(editUser?.id ?? "");
+  const sendVerification = useSendUserVerification();
   const pending = create.isPending || update.isPending;
 
   const [name, setName] = React.useState(editUser?.name ?? "");
   const [phone, setPhone] = React.useState(editUser?.phone ?? "");
+  const [email, setEmail] = React.useState(editUser?.email ?? "");
   const [password, setPassword] = React.useState("");
   const [role, setRole] = React.useState<CreatableRole>(
     editUser ? (editUser.role === "super_admin" ? "admin" : editUser.role) : (roleOptions[0] ?? "student"),
@@ -104,6 +110,11 @@ function UserFormFields({
     setError(null);
     if (name.trim().length < 2) return setError(tc("unknownError"));
     if (!/^\+?\d{9,15}$/.test(phone.replace(/\s/g, ""))) return setError(tc("unknownError"));
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!isEdit && !normalizedEmail) return setError(t("emailRequired"));
+    if (normalizedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return setError(t("emailInvalid"));
+    }
 
     const onSettled = {
       onSuccess: () => {
@@ -115,21 +126,26 @@ function UserFormFields({
     };
 
     if (isEdit) {
+      const emailChanged =
+        normalizedEmail !==
+        (editUser?.pendingEmail ?? editUser?.email ?? "").toLowerCase();
       update.mutate(
         {
           name: name.trim(),
           phone: phone.replace(/\s/g, ""),
           isActive,
+          ...(normalizedEmail && emailChanged ? { email: normalizedEmail } : {}),
           ...(password ? { password } : {}),
           ...(isStudent ? { isApproved, groupId: groupId === "none" ? null : groupId } : {}),
         },
         onSettled,
       );
     } else {
-      if (password.length < 6) return setError(tc("unknownError"));
+      if (password.length < 8) return setError(t("passwordShort"));
       const input: CreateUserInput = {
         name: name.trim(),
         phone: phone.replace(/\s/g, ""),
+        email: normalizedEmail,
         password,
         role,
         ...(role === "student" && groupId !== "none" ? { groupId } : {}),
@@ -183,6 +199,55 @@ function UserFormFields({
             placeholder="+998901234567"
           />
         </Field>
+
+        <Field
+          label={isEdit ? t("emailOptional") : t("email")}
+          hint={isEdit ? t("emailOptionalHint") : t("emailHint")}
+          htmlFor="uemail"
+        >
+          <Input
+            id="uemail"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder={t("emailPlaceholder")}
+          />
+        </Field>
+
+        {isEdit && editUser && (editUser.email || editUser.pendingEmail) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-border bg-bg-subtle px-3 py-2">
+            <div className="min-w-0 text-xs">
+              <p className="truncate text-fg-muted">
+                {editUser.pendingEmail ?? editUser.email}
+              </p>
+              <p className={cn("mt-0.5", editUser.emailVerified ? "text-success" : "text-warning")}>
+                {editUser.pendingEmail
+                  ? t("emailPending")
+                  : editUser.emailVerified
+                    ? t("emailVerified")
+                    : t("emailUnverified")}
+              </p>
+            </div>
+            {(!editUser.emailVerified || editUser.pendingEmail) && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                loading={sendVerification.isPending}
+                onClick={() =>
+                  sendVerification.mutate(editUser.id, {
+                    onSuccess: () => toast.success(t("verificationSent")),
+                    onError: (e) =>
+                      setError(e instanceof ApiError ? e.message : tc("unknownError")),
+                  })
+                }
+              >
+                {t("sendVerification")}
+              </Button>
+            )}
+          </div>
+        )}
 
         <Field label={isEdit ? t("passwordReset") : t("password")} htmlFor="upass">
           <Input

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import { AppSidebar } from "@/components/app/app-sidebar";
 import { AppTopbar } from "@/components/app/app-topbar";
+import { EmailGate } from "@/components/app/email-gate";
 import { MobileNav } from "@/components/app/mobile-nav";
 import { getSessionRole } from "@/lib/auth";
 
@@ -24,7 +25,9 @@ export default async function AppLayout({
       <AppSidebar role={role} />
       <div className="flex min-w-0 flex-1 flex-col">
         <AppTopbar role={role} />
-        <main className="flex-1 px-4 pt-6 pb-24 sm:px-6 lg:pb-8">{children}</main>
+        <main className="flex-1 px-4 pt-6 pb-24 sm:px-6 lg:pb-8">
+          <EmailGate>{children}</EmailGate>
+        </main>
       </div>
       <MobileNav role={role} />
     </div>

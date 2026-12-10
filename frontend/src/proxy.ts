@@ -39,6 +39,7 @@ const PROTECTED_PREFIXES = [
   "/mock",
   "/exam-builder",
   "/videos",
+  "/complete-email",
 ];
 
 /** Login qilgan foydalanuvchi bu sahifalarga qaytmasligi kerak */

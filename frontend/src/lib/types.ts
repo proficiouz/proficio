@@ -50,8 +50,19 @@ export interface PublicUser {
   id: string;
   name: string;
   phone: string;
+  email: string | null;
+  emailVerified: boolean;
+  /** Yangi manzil — tasdiqlanmaguncha `email` o'zgarmaydi */
+  pendingEmail: string | null;
   role: Role;
   createdAt: string;
+}
+
+/** GET /auth/me dagi user — email sozlamalari bilan */
+export interface MeUser extends PublicUser {
+  emailSecurityAlerts: boolean;
+  emailNewsOptIn: boolean;
+  locale: string;
 }
 
 export interface StudentSelfProfile {
@@ -87,10 +98,21 @@ export interface TeacherSelfProfile {
 
 /** GET /auth/me */
 export interface Me {
-  user: PublicUser;
+  user: MeUser;
   profile: StudentSelfProfile | ParentSelfProfile | TeacherSelfProfile | null;
   unreadNotifications: number;
   telegramLinked: boolean;
+  /** AUTH_REQUIRE_VERIFIED_EMAIL yoqilganmi (UI gate uchun) */
+  emailVerificationRequired: boolean;
+}
+
+/** GET /auth/login-events */
+export interface LoginEventItem {
+  id: string;
+  createdAt: string;
+  device: string;
+  ip: string;
+  country: string | null;
 }
 
 export interface AuthTokens {
@@ -105,6 +127,9 @@ export interface UserListItem {
   id: string;
   name: string;
   phone: string;
+  email: string | null;
+  emailVerified: boolean;
+  pendingEmail: string | null;
   role: Role;
   isActive: boolean;
   createdAt: string;
@@ -365,6 +390,25 @@ export interface CreateArticleInput {
   tags?: string[];
 }
 
+export type NewsCampaignStatus = "queued" | "sending" | "completed" | "failed";
+
+export interface NewsCampaign {
+  id: string;
+  articleId: string;
+  status: NewsCampaignStatus;
+  totalRecipients: number;
+  sentCount: number;
+  failedCount: number;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+/** GET /articles/:id/email/audience */
+export interface ArticleEmailAudience {
+  totalRecipients: number;
+  latestCampaign: NewsCampaign | null;
+}
+
 /* ── Gallery (AccordionGallery) ─────────────────────────────────────────── */
 
 export interface GalleryImage {
@@ -410,6 +454,8 @@ export interface UserDetail extends UserListItem {
 export interface CreateUserInput {
   name: string;
   phone: string;
+  /** Majburiy — tasdiqlash havolasi shu manzilga yuboriladi */
+  email: string;
   password: string;
   role: Exclude<Role, "super_admin">;
   groupId?: string;
@@ -418,12 +464,24 @@ export interface CreateUserInput {
 export interface UpdateUserInput {
   name?: string;
   phone?: string;
+  email?: string;
   password?: string;
   role?: Exclude<Role, "super_admin">;
   isActive?: boolean;
   isApproved?: boolean;
   groupId?: string | null;
 }
+
+/** GET /users/email-coverage */
+export interface EmailCoverage {
+  total: number;
+  missing: number;
+  unverified: number;
+  verified: number;
+  percent: number;
+}
+
+export type EmailStatusFilter = "missing" | "unverified" | "verified";
 
 /* ── Groups (management) ─────────────────────────────────────────────────── */
 

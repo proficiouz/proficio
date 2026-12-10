@@ -11,11 +11,18 @@ import { UsersService } from './users.service';
 export class UsersController {
   constructor(private readonly users: UsersService) {}
 
-  /** Foydalanuvchilar ro'yxati (rol/guruh/qidiruv bo'yicha filter) */
+  /** Foydalanuvchilar ro'yxati (rol/guruh/email/qidiruv bo'yicha filter) */
   @Get()
   @Roles('admin', 'super_admin')
   list(@Query() q: QueryUsersDto) {
     return this.users.list(q);
+  }
+
+  /** Email qamrovi: jami / yo'q / tasdiqlanmagan / tasdiqlangan */
+  @Get('email-coverage')
+  @Roles('admin', 'super_admin')
+  emailCoverage() {
+    return this.users.emailCoverage();
   }
 
   /** Yangi foydalanuvchi qo'shish (admin rolini faqat super admin beradi) */
@@ -31,11 +38,18 @@ export class UsersController {
     return this.users.getOne(user, id);
   }
 
-  /** Profilni tahrirlash (isApproved, guruh, rol, parol va h.k.) */
+  /** Profilni tahrirlash (isApproved, guruh, rol, parol, email va h.k.) */
   @Patch(':id')
   @Roles('admin', 'super_admin')
   update(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: UpdateUserDto) {
     return this.users.update(user, id, dto);
+  }
+
+  /** Tasdiqlash havolasini qayta yuborish. */
+  @Post(':id/send-verification')
+  @Roles('admin', 'super_admin')
+  sendVerification(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.users.sendVerificationToUser(user, id);
   }
 
   /** Foydalanuvchini deaktivatsiya qilish (yumshoq o'chirish) — faqat super admin */

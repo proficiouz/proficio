@@ -4,14 +4,21 @@ import { AuditService } from '../audit/audit.service';
 import { AppException } from '../common/app.exception';
 import { Paginated } from '../common/pagination';
 import { AuthUser } from '../common/types';
+import { MailOutboxService } from '../mail/mail-outbox.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateArticleDto, QueryArticlesDto, UpdateArticleDto } from './dto/articles.dto';
+import {
+  CreateArticleDto,
+  QueryArticlesDto,
+  SendArticleEmailDto,
+  UpdateArticleDto,
+} from './dto/articles.dto';
 
 @Injectable()
 export class ArticlesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly outbox: MailOutboxService,
   ) {}
 
   async list(q: QueryArticlesDto) {
@@ -116,5 +123,38 @@ export class ArticlesService {
       oldValue: { title: article.title },
     });
     return { deleted: true };
+  }
+
+  /** "Emailga yuborish" oynasi uchun qabul qiluvchilar soni va oxirgi kampaniya. */
+  async emailAudience(id: string) {
+    const article = await this.prisma.article.findUnique({
+      where: { id },
+      select: { id: true, title: true },
+    });
+    if (!article) throw new AppException('ARTICLE_NOT_FOUND', 'Maqola topilmadi', 404);
+    return this.outbox.audience(id);
+  }
+
+  /** Faqat tasdiqlangan emailga ega va yangiliklarga rozilik berganlarga yuboradi. */
+  async sendEmail(actor: AuthUser, id: string, dto: SendArticleEmailDto) {
+    const article = await this.prisma.article.findUnique({ where: { id } });
+    if (!article) throw new AppException('ARTICLE_NOT_FOUND', 'Maqola topilmadi', 404);
+    const campaign = await this.outbox.queueNewsCampaign(
+      { id: article.id, title: article.title, body: article.body },
+      actor.id,
+      dto.resend ?? false,
+    );
+    await this.audit.log({
+      userId: actor.id,
+      action: 'article.email',
+      entity: 'article',
+      entityId: id,
+      newValue: {
+        campaignId: campaign.id,
+        recipients: campaign.totalRecipients,
+        resend: dto.resend ?? false,
+      },
+    });
+    return campaign;
   }
 }

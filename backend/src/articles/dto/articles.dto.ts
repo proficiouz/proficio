@@ -1,5 +1,6 @@
 import {
   IsArray,
+  IsBoolean,
   IsOptional,
   IsString,
   MaxLength,
@@ -61,4 +62,11 @@ export class UpdateArticleDto {
   @IsArray()
   @IsString({ each: true })
   tags?: string[];
+}
+
+export class SendArticleEmailDto {
+  /** Avval yuborilgan bo'lsa ham qayta yuborishga ruxsat */
+  @IsOptional()
+  @IsBoolean()
+  resend?: boolean;
 }

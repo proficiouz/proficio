@@ -1,9 +1,14 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Public, Roles } from '../common/decorators';
 import { AuthUser } from '../common/types';
 import { ArticlesService } from './articles.service';
-import { CreateArticleDto, QueryArticlesDto, UpdateArticleDto } from './dto/articles.dto';
+import {
+  CreateArticleDto,
+  QueryArticlesDto,
+  SendArticleEmailDto,
+  UpdateArticleDto,
+} from './dto/articles.dto';
 
 @ApiTags('articles')
 @Controller('articles')
@@ -46,5 +51,26 @@ export class ArticlesController {
   @Delete(':id')
   remove(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.articles.remove(user, id);
+  }
+
+  /** Emailga yuborishdan oldin qabul qiluvchilar soni */
+  @ApiBearerAuth()
+  @Roles('admin', 'super_admin')
+  @Get(':id/email/audience')
+  emailAudience(@Param('id') id: string) {
+    return this.articles.emailAudience(id);
+  }
+
+  /** Yangilikni tasdiqlangan va rozilik bergan foydalanuvchilarga yuborish */
+  @ApiBearerAuth()
+  @Roles('admin', 'super_admin')
+  @Post(':id/email')
+  @HttpCode(200)
+  sendEmail(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() dto: SendArticleEmailDto,
+  ) {
+    return this.articles.sendEmail(user, id, dto);
   }
 }

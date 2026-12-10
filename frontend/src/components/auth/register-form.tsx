@@ -21,7 +21,12 @@ function makeSchema(t: (k: string) => string) {
       .string()
       .min(1, t("phoneRequired"))
       .regex(/^\+?\d[\d\s]{8,14}$/, t("phoneInvalid")),
-    password: z.string().min(6, t("passwordShort")),
+    email: z
+      .string()
+      .min(1, t("emailRequired"))
+      .email(t("emailInvalid"))
+      .max(254, t("emailInvalid")),
+    password: z.string().min(8, t("passwordShort")),
     role: z.enum(["student", "parent"]),
   });
 }
@@ -55,6 +60,7 @@ export function RegisterForm() {
       await authApi.register({
         name: values.name.trim(),
         phone: values.phone.replace(/\s/g, ""),
+        email: values.email.trim().toLowerCase(),
         password: values.password,
         role: values.role,
       });
@@ -131,6 +137,23 @@ export function RegisterForm() {
         />
       </Field>
 
+      <Field
+        label={t("email")}
+        error={errors.email?.message}
+        hint={t("emailHint")}
+        htmlFor="email"
+      >
+        <Input
+          id="email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          placeholder={t("emailPlaceholder")}
+          aria-invalid={!!errors.email}
+          {...register("email")}
+        />
+      </Field>
+
       <Field label={t("password")} error={errors.password?.message} htmlFor="password">
         <div className="relative">
           <Input
@@ -141,8 +164,7 @@ export function RegisterForm() {
             aria-invalid={!!errors.password}
             className="pr-10"
             {...register("password")}
-          />
-          <button
+          />          <button
             type="button"
             onClick={() => setShowPass((v) => !v)}
             className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-fg-subtle hover:text-fg"

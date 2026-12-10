@@ -15,6 +15,7 @@ export async function POST(req: NextRequest) {
       body: JSON.stringify({
         name: body.name,
         phone: body.phone,
+        email: body.email,
         password: body.password,
         role: body.role,
       }),

@@ -114,6 +114,15 @@ export function LoginForm() {
         </div>
       </Field>
 
+      <div className="-mt-2 flex justify-end">
+        <Link
+          href="/forgot-password"
+          className="text-xs font-medium text-brand hover:underline"
+        >
+          {t("forgotPassword")}
+        </Link>
+      </div>
+
       <SpecularButton
         type="submit"
         size="lg"

@@ -1,5 +1,5 @@
-import { Injectable } from '@nestjs/common';
-import { Prisma, StudentProfile, User } from '@prisma/client';
+import { Injectable, Logger } from '@nestjs/common';
+import { EmailTokenType, Prisma, StudentProfile, User } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { AuditService } from '../audit/audit.service';
 import { AccessService } from '../common/access.service';
@@ -7,6 +7,11 @@ import { AppException } from '../common/app.exception';
 import { Paginated } from '../common/pagination';
 import { AuthUser } from '../common/types';
 import { AuthService } from '../auth/auth.service';
+import {
+  EMAIL_VERIFY_TTL_MS,
+  EmailTokenService,
+} from '../mail/email-token.service';
+import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SETTING_KEYS, SettingsService } from '../settings/settings.service';
 import { CreateUserDto, QueryUsersDto, UpdateUserDto } from './dto/users.dto';
@@ -17,11 +22,15 @@ type UserWithProfile = User & {
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly access: AccessService,
     private readonly settings: SettingsService,
+    private readonly mail: MailService,
+    private readonly emailTokens: EmailTokenService,
   ) {}
 
   private shape(u: UserWithProfile, includeLinkCode: boolean) {
@@ -29,6 +38,9 @@ export class UsersService {
       id: u.id,
       name: u.name,
       phone: u.phone,
+      email: u.email,
+      emailVerified: Boolean(u.emailVerifiedAt),
+      pendingEmail: u.pendingEmail,
       role: u.role,
       isActive: u.isActive,
       createdAt: u.createdAt,
@@ -48,11 +60,17 @@ export class UsersService {
     const where: Prisma.UserWhereInput = {
       ...(q.role ? { role: q.role } : {}),
       ...(q.groupId ? { studentProfile: { groupId: q.groupId } } : {}),
+      ...(q.emailStatus === 'missing' ? { email: null } : {}),
+      ...(q.emailStatus === 'unverified'
+        ? { email: { not: null }, emailVerifiedAt: null }
+        : {}),
+      ...(q.emailStatus === 'verified' ? { emailVerifiedAt: { not: null } } : {}),
       ...(q.search
         ? {
             OR: [
               { name: { contains: q.search, mode: 'insensitive' } },
               { phone: { contains: q.search } },
+              { email: { contains: q.search, mode: 'insensitive' } },
             ],
           }
         : {}),
@@ -85,6 +103,8 @@ export class UsersService {
     if (exists) {
       throw new AppException('PHONE_TAKEN', "Bu telefon raqam allaqachon ro'yxatdan o'tgan", 409);
     }
+    const email = this.normalizeEmail(dto.email);
+    await this.assertEmailAvailable(email);
     if (dto.groupId) {
       const group = await this.prisma.group.findUnique({ where: { id: dto.groupId } });
       if (!group) throw new AppException('GROUP_NOT_FOUND', 'Guruh topilmadi', 404);
@@ -95,7 +115,7 @@ export class UsersService {
 
     const user = await this.prisma.$transaction(async (tx) => {
       const created = await tx.user.create({
-        data: { name: dto.name, phone: dto.phone, passwordHash, role: dto.role },
+        data: { name: dto.name, phone: dto.phone, email, passwordHash, role: dto.role },
       });
       if (dto.role === 'student') {
         let linkCode = AuthService.generateLinkCode();
@@ -122,8 +142,12 @@ export class UsersService {
       action: 'user.create',
       entity: 'user',
       entityId: user.id,
-      newValue: { name: user.name, phone: user.phone, role: user.role },
+      newValue: { name: user.name, phone: user.phone, email: user.email, role: user.role },
     });
+
+    void this.sendVerificationFor(user).catch((error) =>
+      this.logger.warn(`Tasdiqlash xati yuborilmadi (${user.id}): ${String(error)}`),
+    );
 
     return this.getOne(actor, user.id);
   }
@@ -203,9 +227,20 @@ export class UsersService {
       if (taken) throw new AppException('PHONE_TAKEN', 'Bu telefon raqam band', 409);
     }
 
+    const newEmail = dto.email ? this.normalizeEmail(dto.email) : undefined;
+    const currentEmail = this.normalizeEmail(user.email ?? '');
+    const emailChanged = Boolean(newEmail && newEmail !== currentEmail);
+    if (newEmail && emailChanged) {
+      await this.assertEmailAvailable(newEmail, id);
+    }
+    const emailPending = Boolean(emailChanged && user.emailVerifiedAt);
+    const oldVerifiedEmail = user.emailVerifiedAt ? user.email : null;
+    const passwordChanged = Boolean(dto.password);
+
     const old = {
       name: user.name,
       phone: user.phone,
+      email: user.email,
       role: user.role,
       isActive: user.isActive,
       isApproved: user.studentProfile?.isApproved,
@@ -237,9 +272,44 @@ export class UsersService {
       ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
       ...(dto.telegramChatId !== undefined ? { telegramChatId: dto.telegramChatId } : {}),
       ...(dto.password ? { passwordHash: await bcrypt.hash(dto.password, 12) } : {}),
+      ...(newEmail && emailChanged
+        ? emailPending
+          ? { pendingEmail: newEmail }
+          : { email: newEmail, emailVerifiedAt: null, pendingEmail: null }
+        : {}),
     };
-    if (Object.keys(data).length > 0) {
-      await this.prisma.user.update({ where: { id }, data });
+    try {
+      if (Object.keys(data).length > 0) {
+        await this.prisma.user.update({ where: { id }, data });
+      }
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new AppException('EMAIL_TAKEN', 'Bu email manzil band', 409);
+      }
+      throw error;
+    }
+
+    if (passwordChanged) {
+      await this.prisma.refreshToken.deleteMany({ where: { userId: id } });
+      await this.sendPasswordChangedFor(user).catch(() => undefined);
+    }
+
+    if (newEmail && emailChanged) {
+      const target = {
+        ...user,
+        email: emailPending ? user.email : newEmail,
+        emailVerifiedAt: emailPending ? user.emailVerifiedAt : null,
+        pendingEmail: emailPending ? newEmail : null,
+        locale: user.locale,
+      };
+      if (emailPending && oldVerifiedEmail) {
+        await this.sendEmailChangeRequested(target, oldVerifiedEmail, newEmail).catch(
+          () => undefined,
+        );
+      }
+      await this.sendVerificationFor(target).catch((error) =>
+        this.logger.warn(`Tasdiqlash xati yuborilmadi (${id}): ${String(error)}`),
+      );
     }
 
     await this.audit.log({
@@ -251,15 +321,155 @@ export class UsersService {
       newValue: {
         name: dto.name ?? old.name,
         phone: dto.phone ?? old.phone,
+        email: newEmail ?? old.email,
+        emailPending,
         role: dto.role ?? old.role,
         isActive: dto.isActive ?? old.isActive,
         isApproved: dto.isApproved ?? old.isApproved,
         groupId: dto.groupId === undefined ? old.groupId : dto.groupId,
-        passwordChanged: Boolean(dto.password),
+        passwordChanged,
       },
     });
 
     return this.getOne(actor, id);
+  }
+
+  /** Admin qamrov hisoboti: nechta faol foydalanuvchida tasdiqlangan email bor. */
+  async emailCoverage() {
+    const base = { isActive: true } as const;
+    const [total, missing, unverified, verified] = await Promise.all([
+      this.prisma.user.count({ where: base }),
+      this.prisma.user.count({ where: { ...base, email: null } }),
+      this.prisma.user.count({ where: { ...base, email: { not: null }, emailVerifiedAt: null } }),
+      this.prisma.user.count({ where: { ...base, emailVerifiedAt: { not: null } } }),
+    ]);
+    return {
+      total,
+      missing,
+      unverified,
+      verified,
+      percent: total > 0 ? Math.round((verified / total) * 1000) / 10 : 0,
+    };
+  }
+
+  /** Admin: tasdiqlash havolasini qayta yuborish. */
+  async sendVerificationToUser(actor: AuthUser, id: string) {
+    const user = await this.prisma.user.findUnique({ where: { id } });
+    if (!user) throw new AppException('USER_NOT_FOUND', 'Foydalanuvchi topilmadi', 404);
+    const target = user.pendingEmail ?? user.email;
+    if (!target) {
+      throw new AppException('EMAIL_REQUIRED', 'Foydalanuvchida email manzil yo‘q', 400);
+    }
+    if (user.emailVerifiedAt && !user.pendingEmail) {
+      throw new AppException('EMAIL_ALREADY_VERIFIED', 'Email allaqachon tasdiqlangan', 400);
+    }
+    await this.sendVerificationFor(user);
+    await this.audit.log({
+      userId: actor.id,
+      action: 'user.sendVerification',
+      entity: 'user',
+      entityId: id,
+      newValue: { email: target },
+    });
+    return { sent: true, email: target };
+  }
+
+  private normalizeEmail(value: string): string {
+    return (value ?? '').trim().toLowerCase();
+  }
+
+  private async assertEmailAvailable(email: string, excludeUserId?: string): Promise<void> {
+    const exists = await this.prisma.user.findFirst({
+      where: {
+        ...(excludeUserId ? { id: { not: excludeUserId } } : {}),
+        OR: [
+          { email: { equals: email, mode: 'insensitive' } },
+          { pendingEmail: { equals: email, mode: 'insensitive' } },
+        ],
+      },
+      select: { id: true },
+    });
+    if (exists) {
+      throw new AppException('EMAIL_TAKEN', 'Bu email manzil allaqachon ishlatilmoqda', 409);
+    }
+  }
+
+  private mailLocale(user: Pick<User, 'locale'>): 'uz' | 'en' {
+    return (user.locale ?? '').toLowerCase().startsWith('en') ? 'en' : 'uz';
+  }
+
+  private formatTime(locale: string, date = new Date()): string {
+    try {
+      return new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'uz-UZ', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone: 'Asia/Tashkent',
+      }).format(date);
+    } catch {
+      return date.toISOString();
+    }
+  }
+
+  private webPath(locale: string, path: string): string {
+    return `${this.mail.settings.webUrl}${locale === 'en' ? '/en' : ''}/${path}`;
+  }
+
+  private async sendVerificationFor(user: User): Promise<boolean> {
+    const target = this.normalizeEmail(user.pendingEmail ?? user.email ?? '');
+    if (!target) return false;
+    if (!user.pendingEmail && user.emailVerifiedAt) return false;
+    const type: EmailTokenType = user.pendingEmail ? 'change_email' : 'verify_email';
+    const raw = await this.emailTokens.issue(user.id, type, target, EMAIL_VERIFY_TTL_MS);
+    const locale = this.mailLocale(user);
+    await this.mail.sendTransactional({
+      userId: user.id,
+      to: target,
+      template: 'verify-email',
+      locale,
+      vars: {
+        name: user.name,
+        link: this.mail.tokenLink(locale, 'verify-email', raw),
+        expiresHours: 24,
+      },
+    });
+    return true;
+  }
+
+  private async sendPasswordChangedFor(user: User): Promise<void> {
+    const target = this.normalizeEmail(user.email ?? '');
+    if (!target || !user.emailVerifiedAt) return;
+    const locale = this.mailLocale(user);
+    await this.mail.sendTransactional({
+      userId: user.id,
+      to: target,
+      template: 'password-changed',
+      locale,
+      vars: {
+        name: user.name,
+        time: this.formatTime(locale),
+        link: this.webPath(locale, 'forgot-password'),
+      },
+    });
+  }
+
+  private async sendEmailChangeRequested(
+    user: User,
+    oldEmail: string,
+    newEmail: string,
+  ): Promise<void> {
+    const locale = this.mailLocale(user);
+    await this.mail.sendTransactional({
+      userId: user.id,
+      to: oldEmail,
+      template: 'email-change-requested',
+      locale,
+      vars: {
+        name: user.name,
+        newEmail,
+        time: this.formatTime(locale),
+        link: this.webPath(locale, 'forgot-password'),
+      },
+    });
   }
 
   /** Yumshoq o'chirish: akkaunt bloklanadi, tarix saqlanib qoladi */

@@ -3,7 +3,15 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
-import type { CreateUserInput, Role, UpdateUserInput, UserDetail, UserListItem } from "@/lib/types";
+import type {
+  CreateUserInput,
+  EmailCoverage,
+  EmailStatusFilter,
+  Role,
+  UpdateUserInput,
+  UserDetail,
+  UserListItem,
+} from "@/lib/types";
 
 /** Qiymatni kechiktirib qaytaradi — qidiruvda har bosishda so'rov ketmasin */
 export function useDebouncedValue<T>(value: T, delay = 300): T {
@@ -15,23 +23,29 @@ export function useDebouncedValue<T>(value: T, delay = 300): T {
   return debounced;
 }
 
-/** GET /users?role=&search= */
-export function useUsersList(role: Role | undefined, search = "", groupId?: string) {
+/** GET /users?role=&search=&emailStatus= */
+export function useUsersList(
+  role: Role | undefined,
+  search = "",
+  groupId?: string,
+  emailStatus?: EmailStatusFilter,
+) {
   return useQuery({
-    queryKey: ["users", role ?? "all", search, groupId ?? null],
+    queryKey: ["users", role ?? "all", search, groupId ?? null, emailStatus ?? null],
     queryFn: () =>
       api.get<UserListItem[]>("/users", {
         role,
         search: search || undefined,
         groupId,
+        emailStatus,
         limit: 100,
       }),
     placeholderData: (prev) => prev,
   });
 }
 
-export function useStudents(search: string) {
-  return useUsersList("student", search);
+export function useStudents(search: string, emailStatus?: EmailStatusFilter) {
+  return useUsersList("student", search, undefined, emailStatus);
 }
 
 /** O'qituvchilar ro'yxati (guruhga biriktirish uchun) */
@@ -85,5 +99,27 @@ export function useApproveStudent() {
   return useMutation({
     mutationFn: (id: string) => api.patch(`/users/${id}`, { isApproved: true }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["users"] }),
+  });
+}
+
+/** GET /users/email-coverage — faol foydalanuvchilarda email qamrovi */
+export function useEmailCoverage() {
+  return useQuery({
+    queryKey: ["users", "email-coverage"],
+    queryFn: () => api.get<EmailCoverage>("/users/email-coverage"),
+    staleTime: 60_000,
+  });
+}
+
+/** POST /users/:id/send-verification — admin tasdiqlash havolasini qayta yuboradi */
+export function useSendUserVerification() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api.post<{ sent: boolean; email: string }>(`/users/${id}/send-verification`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["users"] });
+      qc.invalidateQueries({ queryKey: ["user"] });
+    },
   });
 }

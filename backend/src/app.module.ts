@@ -15,6 +15,7 @@ import { RolesGuard } from './common/roles.guard';
 import { TransformInterceptor } from './common/transform.interceptor';
 import { GameModule } from './game/game.module';
 import { GroupsModule } from './groups/groups.module';
+import { MailModule } from './mail/mail.module';
 import { MockModule } from './mock/mock.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PaymentsModule } from './payments/payments.module';
@@ -43,6 +44,7 @@ import { VideosModule } from './videos/videos.module';
     TelegramModule,
     NotificationsModule,
     AuthModule,
+    MailModule,
     UsersModule,
     GroupsModule,
     AttendanceModule,

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Newspaper, Pencil, Plus, Trash2 } from "lucide-react";
+import { Mail, Newspaper, Pencil, Plus, Trash2 } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/app/page-header";
 import { ArticleFormDialog } from "@/components/articles/article-form-dialog";
+import { ArticleEmailDialog } from "@/components/articles/article-email-dialog";
 import { useArticlesAdmin, useDeleteArticle } from "@/hooks/use-articles";
 import type { Article } from "@/lib/types";
 
@@ -22,6 +23,7 @@ export function ArticlesView() {
 
   const [createOpen, setCreateOpen] = React.useState(false);
   const [editArticle, setEditArticle] = React.useState<Article | null>(null);
+  const [emailArticle, setEmailArticle] = React.useState<Article | null>(null);
 
   const articles = data ?? [];
 
@@ -84,6 +86,15 @@ export function ArticlesView() {
                 <Button
                   variant="ghost"
                   size="icon-sm"
+                  aria-label={t("sendEmail")}
+                  title={t("sendEmail")}
+                  onClick={() => setEmailArticle(a)}
+                >
+                  <Mail />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
                   aria-label={t("edit")}
                   onClick={() => setEditArticle(a)}
                 >
@@ -108,6 +119,11 @@ export function ArticlesView() {
         open={!!editArticle}
         onClose={() => setEditArticle(null)}
         article={editArticle}
+      />
+      <ArticleEmailDialog
+        open={!!emailArticle}
+        onClose={() => setEmailArticle(null)}
+        article={emailArticle}
       />
     </div>
   );

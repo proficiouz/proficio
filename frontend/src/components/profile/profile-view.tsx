@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/app/page-header";
+import { SecuritySettings } from "@/components/profile/security-settings";
 import { useMe, useUpdateMe } from "@/hooks/use-me";
 import {
   useTelegramLinkToken,
@@ -180,6 +181,8 @@ export function ProfileView() {
           </div>
         </CardContent>
       </Card>
+
+      <SecuritySettings />
 
       <Card>
         <CardHeader>

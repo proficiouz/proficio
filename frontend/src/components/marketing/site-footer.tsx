@@ -1,4 +1,4 @@
-import { Mail, MapPin, Phone } from "lucide-react";
+import { MapPin, Phone, Send } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { Brand } from "@/components/brand";
@@ -57,9 +57,14 @@ export function SiteFooter() {
                 </a>
               </li>
               <li className="flex items-center gap-2.5">
-                <Mail className="size-4 shrink-0 text-brand" />
-                <a href={`mailto:${CENTER.email}`} className="hover:text-fg">
-                  {CENTER.email}
+                <Send className="size-4 shrink-0 text-brand" />
+                <a
+                  href={CENTER.telegram}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-fg"
+                >
+                  Telegram
                 </a>
               </li>
               <li className="flex items-start gap-2.5">

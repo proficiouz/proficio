@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Ban, BookOpen, Check, ChevronRight, Plus, Search, Star, Users } from "lucide-react";
+import { Ban, BookOpen, Check, ChevronRight, MailCheck, MailWarning, Plus, Search, Star, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Link } from "@/i18n/navigation";
@@ -10,13 +10,22 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Avatar } from "@/components/ui/avatar";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/app/page-header";
 import { ExportButton } from "@/components/app/export-button";
 import { UserFormDialog } from "@/components/users/user-form-dialog";
+import { EmailCoverageCard } from "@/components/users/email-coverage-card";
 import { useStudents, useApproveStudent, useDeactivateUser, useDebouncedValue } from "@/hooks/use-users";
 import { useGroups } from "@/hooks/use-groups";
 import { useMe } from "@/hooks/use-me";
+import type { EmailStatusFilter } from "@/lib/types";
 import { formatPhone } from "@/lib/utils";
 
 export function StudentsView() {
@@ -27,8 +36,12 @@ export function StudentsView() {
   const isSuper = me?.user.role === "super_admin";
   const [search, setSearch] = React.useState("");
   const [createOpen, setCreateOpen] = React.useState(false);
+  const [emailStatus, setEmailStatus] = React.useState<EmailStatusFilter | "all">("all");
   const debounced = useDebouncedValue(search);
-  const { data, isLoading, isError, refetch } = useStudents(debounced);
+  const { data, isLoading, isError, refetch } = useStudents(
+    debounced,
+    emailStatus === "all" ? undefined : emailStatus,
+  );
   const groupsQ = useGroups();
   const approve = useApproveStudent();
   const deactivate = useDeactivateUser();
@@ -65,14 +78,32 @@ export function StudentsView() {
         }
       />
 
-      <div className="relative mb-4">
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-subtle" />
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t("search")}
-          className="pl-9"
-        />
+      <EmailCoverageCard />
+
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-subtle" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t("search")}
+            className="pl-9"
+          />
+        </div>
+        <Select
+          value={emailStatus}
+          onValueChange={(v) => setEmailStatus(v as EmailStatusFilter | "all")}
+        >
+          <SelectTrigger className="sm:w-48">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{tst("coverage.allEmails")}</SelectItem>
+            <SelectItem value="verified">{tst("coverage.verifiedOnly")}</SelectItem>
+            <SelectItem value="unverified">{tst("coverage.unverifiedOnly")}</SelectItem>
+            <SelectItem value="missing">{tst("coverage.missingOnly")}</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {isError ? (
@@ -104,6 +135,15 @@ export function StudentsView() {
                 <div className="min-w-0">
                   <p className="truncate font-medium text-fg">{s.name}</p>
                   <p className="truncate text-sm text-fg-muted">{formatPhone(s.phone)}</p>
+                  <p className="flex items-center gap-1 text-xs text-fg-subtle">
+                    {s.emailVerified && (
+                      <MailCheck className="size-3 shrink-0 text-success" aria-label={tst("emailVerified")} />
+                    )}
+                    {s.email && !s.emailVerified && (
+                      <MailWarning className="size-3 shrink-0 text-warning" aria-label={tst("emailUnverified")} />
+                    )}
+                    <span className="truncate">{s.email ?? tst("emailMissing")}</span>
+                  </p>
                 </div>
               </Link>
               <div className="flex flex-wrap items-center justify-end gap-2 sm:shrink-0 sm:gap-3">

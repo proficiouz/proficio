@@ -10,7 +10,6 @@ export const CENTER = {
   established: 2007,
   phone: "+998 90 123 45 67",
   phone2: "+998 91 234 56 78",
-  email: "info@proficio.uz",
   address: "Shofirkon tumani, Buxoro viloyati",
   coords: { lat: 40.12277447703201, lng: 64.48947270925045 },
   mapZoom: 15,

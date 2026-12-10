@@ -1,18 +1,26 @@
-import { Body, Controller, Get, HttpCode, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Patch, Post, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { CurrentUser, Public, Roles } from '../common/decorators';
+import { Request } from 'express';
+import { AllowUnverifiedEmail, CurrentUser, Public, Roles } from '../common/decorators';
+import { getRequestMeta } from '../common/request-meta';
 import { AuthUser } from '../common/types';
 import { AuthService } from './auth.service';
 import {
+  ChangePasswordDto,
   DesktopAuthorizeDto,
   DesktopExchangeDto,
+  ForgotPasswordDto,
   LinkChildDto,
   LoginDto,
   LogoutDto,
+  NotificationPrefsDto,
   RefreshDto,
   RegisterDto,
+  ResetPasswordDto,
+  SetEmailDto,
   UpdateMeDto,
+  VerifyEmailDto,
 } from './dto/auth.dto';
 
 @ApiTags('auth')
@@ -37,8 +45,8 @@ export class AuthController {
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Post('login')
   @HttpCode(200)
-  login(@Body() dto: LoginDto) {
-    return this.auth.login(dto);
+  login(@Body() dto: LoginDto, @Req() req: Request) {
+    return this.auth.login(dto, getRequestMeta(req));
   }
 
   /** Access tokenni yangilash */
@@ -48,6 +56,33 @@ export class AuthController {
   @HttpCode(200)
   refresh(@Body() dto: RefreshDto) {
     return this.auth.refresh(dto);
+  }
+
+  /** Parolni unutdim — telefon yoki email. Javob doim bir xil. */
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('forgot-password')
+  @HttpCode(200)
+  forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.auth.forgotPassword(dto);
+  }
+
+  /** Token bilan yangi parol o'rnatish. */
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 900_000 } })
+  @Post('reset-password')
+  @HttpCode(200)
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.auth.resetPassword(dto);
+  }
+
+  /** Email tasdiqlash havolasidagi tokenni iste'mol qilish. */
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 900_000 } })
+  @Post('email/verify')
+  @HttpCode(200)
+  verifyEmail(@Body() dto: VerifyEmailDto) {
+    return this.auth.verifyEmail(dto);
   }
 
   /** Ota-ona farzandini bog'lash kodi orqali ulaydi */
@@ -61,6 +96,7 @@ export class AuthController {
 
   /** Joriy foydalanuvchi profili */
   @ApiBearerAuth()
+  @AllowUnverifiedEmail()
   @Get('me')
   me(@CurrentUser() user: AuthUser) {
     return this.auth.me(user);
@@ -74,8 +110,61 @@ export class AuthController {
     return this.auth.updateMe(user, dto);
   }
 
+  /** Email o'rnatish yoki almashtirish — joriy parol talab qilinadi. */
+  @ApiBearerAuth()
+  @AllowUnverifiedEmail()
+  @Patch('me/email')
+  @Throttle({ default: { limit: 5, ttl: 3_600_000 } })
+  setEmail(@CurrentUser() user: AuthUser, @Body() dto: SetEmailDto) {
+    return this.auth.setEmail(user, dto);
+  }
+
+  /** Tasdiqlash havolasini qayta yuborish (onboarding). */
+  @ApiBearerAuth()
+  @AllowUnverifiedEmail()
+  @Post('email/resend')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 3, ttl: 3_600_000 } })
+  resendEmail(@CurrentUser() user: AuthUser) {
+    return this.auth.resendEmailVerification(user);
+  }
+
+  /** Parolni almashtirish — barcha sessiyalar bekor qilinadi. */
+  @ApiBearerAuth()
+  @Patch('me/password')
+  @Throttle({ default: { limit: 5, ttl: 3_600_000 } })
+  changePassword(@CurrentUser() user: AuthUser, @Body() dto: ChangePasswordDto) {
+    return this.auth.changePassword(user, dto);
+  }
+
+  /** Xavfsizlik xatlari va yangiliklar obunasi. */
+  @ApiBearerAuth()
+  @Patch('me/notifications')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  notificationPrefs(@CurrentUser() user: AuthUser, @Body() dto: NotificationPrefsDto) {
+    return this.auth.notificationPrefs(user, dto);
+  }
+
+  /** Oxirgi loginlar (o'z ma'lumotlari). */
+  @ApiBearerAuth()
+  @Get('login-events')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  loginEvents(@CurrentUser() user: AuthUser) {
+    return this.auth.loginEvents(user);
+  }
+
+  /** Barcha sessiyalarni bekor qilish. */
+  @ApiBearerAuth()
+  @Post('sessions/revoke-all')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 5, ttl: 3_600_000 } })
+  revokeAll(@CurrentUser() user: AuthUser) {
+    return this.auth.revokeAllSessions(user);
+  }
+
   /** Chiqish — refresh tokenni bekor qilish */
   @ApiBearerAuth()
+  @AllowUnverifiedEmail()
   @Post('logout')
   @HttpCode(200)
   logout(@CurrentUser() user: AuthUser, @Body() dto: LogoutDto) {
