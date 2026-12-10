@@ -33,17 +33,17 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
+      <div className="flex h-20 items-center justify-between gap-2 px-4 sm:px-8 lg:px-14 xl:px-20">
         <Link
           href="/"
           aria-label="Proficio"
-          className="shrink-0 text-2xl font-extrabold tracking-tight text-fg transition-transform hover:scale-[1.03]"
+          className="shrink-0 text-3xl font-extrabold tracking-tight text-fg transition-transform hover:scale-[1.03] lg:text-4xl"
         >
           Proficio
         </Link>
 
-        <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-          <p className="hidden text-sm font-medium text-fg md:block">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-6">
+          <p className="hidden text-base font-medium text-fg md:block lg:text-lg">
             <CountUp end={500} suffix="+ " duration={1200} />
             {t("statsStudents")},{" "}
             <CountUp end={20} suffix="+ " duration={1200} />
@@ -65,7 +65,7 @@ export function SiteHeader() {
           ) : (
             <Link
               href="/login"
-              className="hidden rounded-full border-2 border-transparent px-3 py-1.5 text-sm font-bold text-fg transition-all hover:border-fg hover:bg-surface/40 active:scale-95 sm:inline-flex"
+              className="hidden rounded-full border-2 border-transparent px-4 py-2 text-base font-bold text-fg transition-all hover:border-fg hover:bg-surface/40 active:scale-95 sm:inline-flex lg:text-lg"
             >
               {t("login")}
             </Link>

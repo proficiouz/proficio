@@ -97,7 +97,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
     <>
       {/* ── Hero (reference design: level picker on solid periwinkle) ────── */}
       <section className="marketing-section relative overflow-hidden">
-        <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-7xl flex-col justify-center px-4 pt-10 pb-28 sm:px-8 sm:pt-16 sm:pb-32 lg:px-12">
+        <div className="flex w-full flex-col px-4 pt-8 pb-36 sm:min-h-[calc(100dvh-5rem)] sm:justify-center sm:px-8 sm:pt-16 sm:pb-32 lg:px-14 xl:px-20">
           <HeroPicker />
         </div>
       </section>

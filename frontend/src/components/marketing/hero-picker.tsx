@@ -39,7 +39,7 @@ export function HeroPicker() {
     <div className="w-full text-left">
       {/* Subline — announces the selected level */}
       <Reveal>
-        <p key={subline} className="anim-scale-in text-base font-medium text-fg sm:text-lg">
+        <p key={subline} className="anim-scale-in text-base font-medium text-fg sm:text-xl lg:text-2xl">
           {subline}
         </p>
       </Reveal>
@@ -48,7 +48,7 @@ export function HeroPicker() {
       <Reveal delay={90}>
         <h1
           key={headline}
-          className="anim-scale-in mt-4 max-w-5xl text-[2.6rem] leading-[1.02] font-extrabold tracking-tight text-pretty text-fg sm:text-6xl lg:text-7xl xl:text-[5.5rem]"
+          className="anim-scale-in mt-5 max-w-none text-[2.6rem] leading-[1.02] font-extrabold tracking-tight text-pretty text-fg sm:text-[clamp(3.5rem,7vw,7rem)] lg:text-[clamp(5rem,7.2vw,8.5rem)] xl:text-[clamp(6rem,7.5vw,10rem)]"
         >
           {headline}
         </h1>
@@ -56,7 +56,7 @@ export function HeroPicker() {
 
       {/* Level slider — stretches across almost the entire content width */}
       <Reveal delay={180}>
-        <div className="mt-10 w-full sm:mt-14">
+        <div className="mt-8 w-full sm:mt-16 lg:mt-20">
           <label htmlFor="pf-level-range" className="sr-only">
             {t("heroLevels.sliderLabel")}
           </label>
@@ -80,7 +80,7 @@ export function HeroPicker() {
                 aria-selected={i === levelIdx}
                 onClick={() => setLevelIdx(i)}
                 className={cn(
-                  "group relative px-2 pt-2 pb-1.5 text-base font-bold transition-colors sm:text-lg",
+                  "group relative px-2 pt-3 pb-2 text-base font-bold transition-colors sm:text-xl lg:text-2xl",
                   i === levelIdx ? "text-fg" : "text-fg-muted hover:text-fg",
                 )}
               >
@@ -100,10 +100,10 @@ export function HeroPicker() {
 
       {/* One row: purpose selector left; demo link + yellow CTA right */}
       <Reveal delay={270}>
-        <div className="mt-10 flex flex-col gap-8 sm:mt-14 lg:flex-row lg:items-end lg:justify-between">
+        <div className="mt-8 flex flex-col gap-6 sm:mt-16 lg:mt-20 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="text-base font-medium text-fg">{t("heroLevels.goalLabel")}</p>
-            <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
+            <p className="text-base font-medium text-fg sm:text-lg lg:text-xl">{t("heroLevels.goalLabel")}</p>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
               {GOALS.map((g) => (
                 <button
                   key={g.key}
@@ -111,7 +111,7 @@ export function HeroPicker() {
                   aria-pressed={goal === g.key}
                   onClick={() => setGoal(g.key)}
                   className={cn(
-                    "rounded-full border-2 px-5 py-2.5 text-sm font-semibold transition-all duration-200 hover:-translate-y-0.5 active:scale-95",
+                    "rounded-full border-2 px-6 py-3 text-base font-semibold transition-all duration-200 hover:-translate-y-0.5 active:scale-95 sm:px-7 sm:py-3.5 sm:text-lg lg:px-8 lg:py-4 lg:text-xl",
                     goal === g.key
                       ? "border-fg bg-fg text-surface shadow-[0_6px_16px_-6px_rgba(10,16,48,0.5)]"
                       : "border-fg bg-transparent text-fg hover:bg-fg/10",
@@ -123,17 +123,17 @@ export function HeroPicker() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 sm:gap-6 lg:pb-0.5">
+          <div className="flex flex-wrap items-center gap-4 sm:gap-8 lg:pb-1">
             <Link
               href="/demo"
-              className="text-sm font-semibold text-fg underline decoration-2 underline-offset-4 transition-colors hover:text-surface sm:text-base"
+              className="text-base font-semibold text-fg underline decoration-2 underline-offset-4 transition-colors hover:text-surface sm:text-lg lg:text-xl"
             >
               {t("heroLevels.demoLink")}
             </Link>
             {!isLoggedIn && (
               <Link
                 href="/register"
-                className="rounded-full border-2 border-fg bg-orange px-7 py-3 text-base font-bold text-orange-fg shadow-[0_8px_20px_-8px_rgba(10,16,48,0.55)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_-8px_rgba(10,16,48,0.55)] active:scale-95"
+                className="rounded-full border-2 border-fg bg-orange px-8 py-3.5 text-lg font-bold text-orange-fg shadow-[0_8px_20px_-8px_rgba(10,16,48,0.55)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_-8px_rgba(10,16,48,0.55)] active:scale-95 sm:px-9 sm:py-4 lg:px-10 lg:py-5 lg:text-xl"
               >
                 {t(`heroLevels.cta.${goal}`)}
               </Link>

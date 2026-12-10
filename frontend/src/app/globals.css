@@ -889,19 +889,19 @@
   cursor: pointer;
 }
 .pf-range::-webkit-slider-runnable-track {
-  height: 3px;
+  height: 4px;
   border-radius: 999px;
   background: rgba(10, 16, 48, 0.55);
 }
 .pf-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  margin-top: -8.5px;
-  width: 20px;
-  height: 20px;
+  margin-top: -12px;
+  width: 28px;
+  height: 28px;
   border-radius: 999px;
   background: #2e6bff;
-  border: 2px solid #0a1030;
+  border: 3px solid #0a1030;
   box-shadow: 0 2px 8px rgba(10, 16, 48, 0.35);
   transition: transform 0.15s ease;
 }
@@ -909,16 +909,16 @@
   transform: scale(1.2);
 }
 .pf-range::-moz-range-track {
-  height: 3px;
+  height: 4px;
   border-radius: 999px;
   background: rgba(10, 16, 48, 0.55);
 }
 .pf-range::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
+  width: 22px;
+  height: 22px;
   border-radius: 999px;
   background: #2e6bff;
-  border: 2px solid #0a1030;
+  border: 3px solid #0a1030;
   box-shadow: 0 2px 8px rgba(10, 16, 48, 0.35);
 }
 .pf-range:focus-visible {

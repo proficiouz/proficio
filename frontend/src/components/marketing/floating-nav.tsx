@@ -67,7 +67,7 @@ export function FloatingNav() {
       aria-label="Main navigation"
       className="anim-scale-in fixed inset-x-0 bottom-4 z-40 flex justify-center px-4 sm:bottom-6"
     >
-      <div className="flex items-center gap-1 rounded-full border-2 border-fg bg-surface p-1.5 shadow-[0_10px_30px_-10px_rgba(10,16,48,0.45)]">
+      <div className="flex items-center gap-1.5 rounded-full border-2 border-fg bg-surface p-2 shadow-[0_10px_30px_-10px_rgba(10,16,48,0.45)] sm:p-2.5">
         {SECTIONS.map((s, i) => {
           const isActive = i === activeIdx;
           return (
@@ -81,7 +81,7 @@ export function FloatingNav() {
                 router.push(`/#${s.hash}`);
               }}
               className={cn(
-                "rounded-full px-3 py-1.5 text-[13px] whitespace-nowrap transition-all duration-200 active:scale-95 sm:px-5 sm:py-2 sm:text-sm",
+                "rounded-full px-3 py-2 text-[13px] whitespace-nowrap transition-all duration-200 active:scale-95 sm:px-7 sm:py-3 sm:text-base lg:px-9 lg:py-3.5 lg:text-lg",
                 isActive
                   ? "bg-fg font-bold text-surface"
                   : "font-medium text-fg-muted hover:bg-surface-hover hover:text-fg",
