@@ -1,0 +1,772 @@
+{
+  "schemaVersion": "1.0",
+  "packageId": "full-cdi-listening",
+  "revision": 1,
+  "profile": "practice",
+  "source": {
+    "kind": "provided_material",
+    "label": "Full Listening CDI..html — IELTS Listening Parts 1-4 (40 questions)",
+    "notes": "Questions and answer key taken from supplied HTML. Appended to the Full CDI Reading mock (exam numbers offset +40: source Q1-40 -> exam 41-80). Single full-length audio file bound to all listening groups; substitute per-part audio in the exam builder if split files become available."
+  },
+  "exam": {
+    "type": "ielts_academic",
+    "title": "Full CDI — IELTS Listening & Reading (80 questions)",
+    "description": "Full CDI practice: Listening Parts 1-4 (source Q1-40, exam Q41-80) and Reading (exam Q1-40).",
+    "level": "Academic",
+    "isDemo": false,
+    "price": 0,
+    "isFreeForApproved": true,
+    "sections": [
+      {
+        "key": "listening",
+        "skill": "listening",
+        "title": "Listening",
+        "instructions": "Listen carefully and answer the questions. You will hear each recording once only.",
+        "durationMinutes": 30,
+        "groups": [
+          {
+            "key": "l1-notes",
+            "title": "Listening Part 1, Questions 1-10",
+            "instructions": "Complete the notes below. Write NO MORE THAN TWO WORDS AND/OR A NUMBER for each answer.",
+            "passageText": "",
+            "contentHtml": "<h3>Health club customer research</h3><p><strong>Name:</strong> Selina Thompson</p><p>Occupation: <span data-gap=\"41\"></span>.</p><p>Age group: <span data-gap=\"42\"></span>.</p><p>Type of membership: <span data-gap=\"43\"></span>.</p><p>Length of membership: <span data-gap=\"44\"></span> years.</p><p>Why joined: recommended by a <span data-gap=\"45\"></span>.</p><p><strong>Visits to club per month:</strong> Eight (on average)</p><p>Facility used most: <span data-gap=\"46\"></span>.</p><p>Facility not used (if any): tennis courts (because reluctant to <span data-gap=\"47\"></span>).</p><p>Suggestions for improvements: have more <span data-gap=\"48\"></span>.</p><p>Install <span data-gap=\"49\"></span> in the gym.</p><p>Open <span data-gap=\"50\"></span> later at weekends.</p>",
+            "contentLayout": "notes",
+            "audioScript": "",
+            "partNumber": 1,
+            "audioRef": "listening-full-audio",
+            "questions": [
+              {
+                "key": "l1-q1-notes",
+                "number": 41,
+                "type": "note_completion",
+                "prompt": "Occupation: ____.",
+                "options": [],
+                "correctAnswers": [
+                  "accountant"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 1",
+                "wordLimit": 2
+              },
+              {
+                "key": "l1-q2-notes",
+                "number": 42,
+                "type": "note_completion",
+                "prompt": "Age group: ____.",
+                "options": [],
+                "correctAnswers": [
+                  "over 50"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 2",
+                "wordLimit": 2
+              },
+              {
+                "key": "l1-q3-notes",
+                "number": 43,
+                "type": "note_completion",
+                "prompt": "Type of membership: ____.",
+                "options": [],
+                "correctAnswers": [
+                  "family"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 3",
+                "wordLimit": 2
+              },
+              {
+                "key": "l1-q4-notes",
+                "number": 44,
+                "type": "note_completion",
+                "prompt": "Length of membership: ____ years.",
+                "options": [],
+                "correctAnswers": [
+                  "9"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 4",
+                "wordLimit": 2
+              },
+              {
+                "key": "l1-q5-notes",
+                "number": 45,
+                "type": "note_completion",
+                "prompt": "Why joined: recommended by a ____.",
+                "options": [],
+                "correctAnswers": [
+                  "doctor"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 5",
+                "wordLimit": 2
+              },
+              {
+                "key": "l1-q6-notes",
+                "number": 46,
+                "type": "note_completion",
+                "prompt": "Facility used most: ____.",
+                "options": [],
+                "correctAnswers": [
+                  "swimming pool",
+                  "pool"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 6",
+                "wordLimit": 2
+              },
+              {
+                "key": "l1-q7-notes",
+                "number": 47,
+                "type": "note_completion",
+                "prompt": "Facility not used (if any): tennis courts (because reluctant to ____).",
+                "options": [],
+                "correctAnswers": [
+                  "pay extra",
+                  "extra"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 7",
+                "wordLimit": 2
+              },
+              {
+                "key": "l1-q8-notes",
+                "number": 48,
+                "type": "note_completion",
+                "prompt": "Suggestions for improvements: have more ____.",
+                "options": [],
+                "correctAnswers": [
+                  "social events",
+                  "events"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 8",
+                "wordLimit": 2
+              },
+              {
+                "key": "l1-q9-notes",
+                "number": 49,
+                "type": "note_completion",
+                "prompt": "Install ____ in the gym.",
+                "options": [],
+                "correctAnswers": [
+                  "air conditioning"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 9",
+                "wordLimit": 2
+              },
+              {
+                "key": "l1-q10-notes",
+                "number": 50,
+                "type": "note_completion",
+                "prompt": "Open ____ later at weekends.",
+                "options": [],
+                "correctAnswers": [
+                  "restaurant"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 10",
+                "wordLimit": 2
+              }
+            ]
+          },
+          {
+            "key": "l2-flowchart",
+            "title": "Listening Part 2, Questions 11-16",
+            "instructions": "Complete the flow chart below. Choose SIX answers from the box and write the correct letter A-G next to questions 11-16.",
+            "passageText": "",
+            "contentHtml": "",
+            "contentLayout": "document",
+            "audioScript": "",
+            "partNumber": 2,
+            "audioRef": "listening-full-audio",
+            "questions": [
+              {
+                "key": "l2-q11-flow",
+                "number": 51,
+                "type": "matching",
+                "prompt": "Arrange a row of ____ over the pit.",
+                "options": [
+                  "air",
+                  "ash",
+                  "earth",
+                  "grass",
+                  "sticks",
+                  "stones",
+                  "water"
+                ],
+                "correctAnswers": [
+                  "E"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 11"
+              },
+              {
+                "key": "l2-q12-flow",
+                "number": 52,
+                "type": "matching",
+                "prompt": "Place ____ on top.",
+                "options": [
+                  "air",
+                  "ash",
+                  "earth",
+                  "grass",
+                  "sticks",
+                  "stones",
+                  "water"
+                ],
+                "correctAnswers": [
+                  "F"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 12"
+              },
+              {
+                "key": "l2-q13-flow",
+                "number": 53,
+                "type": "matching",
+                "prompt": "Remove ____.",
+                "options": [
+                  "air",
+                  "ash",
+                  "earth",
+                  "grass",
+                  "sticks",
+                  "stones",
+                  "water"
+                ],
+                "correctAnswers": [
+                  "B"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 13"
+              },
+              {
+                "key": "l2-q14-flow",
+                "number": 54,
+                "type": "matching",
+                "prompt": "Cover the pit with ____.",
+                "options": [
+                  "air",
+                  "ash",
+                  "earth",
+                  "grass",
+                  "sticks",
+                  "stones",
+                  "water"
+                ],
+                "correctAnswers": [
+                  "D"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 14"
+              },
+              {
+                "key": "l2-q15-flow",
+                "number": 55,
+                "type": "matching",
+                "prompt": "Place wrapped food on top and cover it with ____.",
+                "options": [
+                  "air",
+                  "ash",
+                  "earth",
+                  "grass",
+                  "sticks",
+                  "stones",
+                  "water"
+                ],
+                "correctAnswers": [
+                  "C"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 15"
+              },
+              {
+                "key": "l2-q16-flow",
+                "number": 56,
+                "type": "matching",
+                "prompt": "Remove the stick and put ____ into the hole.",
+                "options": [
+                  "air",
+                  "ash",
+                  "earth",
+                  "grass",
+                  "sticks",
+                  "stones",
+                  "water"
+                ],
+                "correctAnswers": [
+                  "G"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 16"
+              }
+            ]
+          },
+          {
+            "key": "l2-oven",
+            "title": "Listening Part 2, Questions 17-18",
+            "instructions": "Choose TWO letters, A-E.",
+            "passageText": "",
+            "contentHtml": "",
+            "contentLayout": "document",
+            "audioScript": "",
+            "partNumber": 2,
+            "audioRef": "listening-full-audio",
+            "questions": [
+              {
+                "key": "l2-q17-18-oven",
+                "number": 57,
+                "type": "multi_select",
+                "prompt": "Which TWO characteristics apply to the bamboo oven?",
+                "options": [
+                  "It's suitable for windy weather.",
+                  "The fire is lit below the bottom end of the bamboo.",
+                  "The bamboo is cut into equal lengths.",
+                  "The oven hangs from a stick.",
+                  "It cooks food by steaming it."
+                ],
+                "correctAnswers": [
+                  "B",
+                  "E"
+                ],
+                "acceptedVariants": [],
+                "points": 2,
+                "sourceRef": "Full Listening CDI HTML, source question 17"
+              }
+            ]
+          },
+          {
+            "key": "l2-fungi",
+            "title": "Listening Part 2, Questions 19-20",
+            "instructions": "Choose TWO letters, A-E.",
+            "passageText": "",
+            "contentHtml": "",
+            "contentLayout": "document",
+            "audioScript": "",
+            "partNumber": 2,
+            "audioRef": "listening-full-audio",
+            "questions": [
+              {
+                "key": "l2-q19-20-fungi",
+                "number": 59,
+                "type": "multi_select",
+                "prompt": "Which TWO pieces of advice does the speaker give about eating wild fungi?",
+                "options": [
+                  "Cooking doesn't make poisonous fungi edible.",
+                  "Edible wild fungi can be eaten without cooking.",
+                  "Wild fungi are highly nutritious.",
+                  "Some edible fungi look very similar to poisonous varieties.",
+                  "Fungi which cannot be identified should only be eaten in small quantities."
+                ],
+                "correctAnswers": [
+                  "A",
+                  "D"
+                ],
+                "acceptedVariants": [],
+                "points": 2,
+                "sourceRef": "Full Listening CDI HTML, source question 19"
+              }
+            ]
+          },
+          {
+            "key": "l3-mcq",
+            "title": "Listening Part 3, Questions 21-25",
+            "instructions": "Choose the correct letter, A, B or C.",
+            "passageText": "",
+            "contentHtml": "",
+            "contentLayout": "document",
+            "audioScript": "",
+            "partNumber": 3,
+            "audioRef": "listening-full-audio",
+            "questions": [
+              {
+                "key": "l3-q21-mcq",
+                "number": 61,
+                "type": "multiple_choice",
+                "prompt": "Phoebe's main reason for choosing her topic was that",
+                "options": [
+                  "Her classmates had been very interested in it.",
+                  "It would help prepare her for her first teaching post.",
+                  "She had been inspired by a particular book."
+                ],
+                "correctAnswers": [
+                  "C"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 21"
+              },
+              {
+                "key": "l3-q22-mcq",
+                "number": 62,
+                "type": "multiple_choice",
+                "prompt": "Phoebe's main research question related to",
+                "options": [
+                  "The effect of teacher discipline.",
+                  "The variety of learning activities.",
+                  "Levels of pupil confidence."
+                ],
+                "correctAnswers": [
+                  "A"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 22"
+              },
+              {
+                "key": "l3-q23-mcq",
+                "number": 63,
+                "type": "multiple_choice",
+                "prompt": "Phoebe was most surprised by her finding that",
+                "options": [
+                  "Gender did not influence behaviour significantly.",
+                  "Girls were more negative about school than boys.",
+                  "Boys were more talkative than girls in class."
+                ],
+                "correctAnswers": [
+                  "B"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 23"
+              },
+              {
+                "key": "l3-q24-mcq",
+                "number": 64,
+                "type": "multiple_choice",
+                "prompt": "Regarding teaching, Phoebe says she has learned that",
+                "options": [
+                  "Teachers should be flexible in their lesson planning.",
+                  "Brighter children learn from supporting weaker ones.",
+                  "Children vary from each other in unpredictable ways."
+                ],
+                "correctAnswers": [
+                  "A"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 24"
+              },
+              {
+                "key": "l3-q25-mcq",
+                "number": 65,
+                "type": "multiple_choice",
+                "prompt": "Tony is particularly impressed by Phoebe's ability to",
+                "options": [
+                  "Recognise the limitations of such small-scale research.",
+                  "Reflect on her own research experience in an interesting way.",
+                  "Design her research in such a way as to minimise difficulties."
+                ],
+                "correctAnswers": [
+                  "B"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 25"
+              }
+            ]
+          },
+          {
+            "key": "l3-matching",
+            "title": "Listening Part 3, Questions 26-30",
+            "instructions": "Choose FIVE answers from the box and write the correct letter, A-G.",
+            "passageText": "",
+            "contentHtml": "",
+            "contentLayout": "document",
+            "audioScript": "",
+            "partNumber": 3,
+            "audioRef": "listening-full-audio",
+            "questions": [
+              {
+                "key": "l3-q26-match",
+                "number": 66,
+                "type": "matching",
+                "prompt": "Observing lessons: ____",
+                "options": [
+                  "Obtaining permission",
+                  "Deciding on a suitable focus",
+                  "Concentrating while gathering data",
+                  "Working collaboratively",
+                  "Processing data she had gathered",
+                  "Finding a suitable time to conduct the research",
+                  "Getting hold of suitable equipment"
+                ],
+                "correctAnswers": [
+                  "E"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 26"
+              },
+              {
+                "key": "l3-q27-match",
+                "number": 67,
+                "type": "matching",
+                "prompt": "Interviewing teachers: ____",
+                "options": [
+                  "Obtaining permission",
+                  "Deciding on a suitable focus",
+                  "Concentrating while gathering data",
+                  "Working collaboratively",
+                  "Processing data she had gathered",
+                  "Finding a suitable time to conduct the research",
+                  "Getting hold of suitable equipment"
+                ],
+                "correctAnswers": [
+                  "G"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 27"
+              },
+              {
+                "key": "l3-q28-match",
+                "number": 68,
+                "type": "matching",
+                "prompt": "Interviewing pupils: ____",
+                "options": [
+                  "Obtaining permission",
+                  "Deciding on a suitable focus",
+                  "Concentrating while gathering data",
+                  "Working collaboratively",
+                  "Processing data she had gathered",
+                  "Finding a suitable time to conduct the research",
+                  "Getting hold of suitable equipment"
+                ],
+                "correctAnswers": [
+                  "A"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 28"
+              },
+              {
+                "key": "l3-q29-match",
+                "number": 69,
+                "type": "matching",
+                "prompt": "Using questionnaires: ____",
+                "options": [
+                  "Obtaining permission",
+                  "Deciding on a suitable focus",
+                  "Concentrating while gathering data",
+                  "Working collaboratively",
+                  "Processing data she had gathered",
+                  "Finding a suitable time to conduct the research",
+                  "Getting hold of suitable equipment"
+                ],
+                "correctAnswers": [
+                  "D"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 29"
+              },
+              {
+                "key": "l3-q30-match",
+                "number": 70,
+                "type": "matching",
+                "prompt": "Taking photographs: ____",
+                "options": [
+                  "Obtaining permission",
+                  "Deciding on a suitable focus",
+                  "Concentrating while gathering data",
+                  "Working collaboratively",
+                  "Processing data she had gathered",
+                  "Finding a suitable time to conduct the research",
+                  "Getting hold of suitable equipment"
+                ],
+                "correctAnswers": [
+                  "B"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 30"
+              }
+            ]
+          },
+          {
+            "key": "l4-sentences",
+            "title": "Listening Part 4, Questions 31-40",
+            "instructions": "Complete the sentences below. Write NO MORE THAN TWO WORDS for each answer.",
+            "passageText": "",
+            "contentHtml": "<h3>Saving the juniper plant</h3><h4>Background</h4><p>Juniper was one of the first plants to colonise Britain after the last <span data-gap=\"71\"></span>.</p><p>Its smoke is virtually <span data-gap=\"72\"></span>, so juniper wood was used as fuel in illegal activities.</p><p>Oils from the plant were used to prevent <span data-gap=\"73\"></span> spreading.</p><p>Nowadays, its berries are widely used to <span data-gap=\"74\"></span> food and drink.</p><h4>Ecology</h4><p>Juniper plants also support several species of insects and <span data-gap=\"75\"></span>.</p><h4>Problems</h4><p>In current juniper populations, ratios of the <span data-gap=\"76\"></span> are poor.</p><p>Many of the bushes in each group are of the same age, so <span data-gap=\"77\"></span> of whole populations is rapid.</p><h4>Solutions</h4><p>Plantlife is trialling novel techniques across <span data-gap=\"78\"></span> areas of England.</p><p>One measure is to introduce <span data-gap=\"79\"></span> for seedlings.</p><p>A further step is to plant <span data-gap=\"80\"></span> from healthy bushes.</p>",
+            "contentLayout": "sentences",
+            "audioScript": "",
+            "partNumber": 4,
+            "audioRef": "listening-full-audio",
+            "questions": [
+              {
+                "key": "l4-q31-sentence",
+                "number": 71,
+                "type": "sentence_completion",
+                "prompt": "Juniper was one of the first plants to colonise Britain after the last ____.",
+                "options": [],
+                "correctAnswers": [
+                  "ice age"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 31",
+                "wordLimit": 2
+              },
+              {
+                "key": "l4-q32-sentence",
+                "number": 72,
+                "type": "sentence_completion",
+                "prompt": "Its smoke is virtually ____, so juniper wood was used as fuel in illegal activities.",
+                "options": [],
+                "correctAnswers": [
+                  "invisible"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 32",
+                "wordLimit": 2
+              },
+              {
+                "key": "l4-q33-sentence",
+                "number": 73,
+                "type": "sentence_completion",
+                "prompt": "Oils from the plant were used to prevent ____ spreading.",
+                "options": [],
+                "correctAnswers": [
+                  "infections"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 33",
+                "wordLimit": 2
+              },
+              {
+                "key": "l4-q34-sentence",
+                "number": 74,
+                "type": "sentence_completion",
+                "prompt": "Nowadays, its berries are widely used to ____ food and drink.",
+                "options": [],
+                "correctAnswers": [
+                  "flavor",
+                  "flavour"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 34",
+                "wordLimit": 2
+              },
+              {
+                "key": "l4-q35-sentence",
+                "number": 75,
+                "type": "sentence_completion",
+                "prompt": "Juniper plants also support several species of insects and ____.",
+                "options": [],
+                "correctAnswers": [
+                  "fungi"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 35",
+                "wordLimit": 2
+              },
+              {
+                "key": "l4-q36-sentence",
+                "number": 76,
+                "type": "sentence_completion",
+                "prompt": "In current juniper populations, ratios of the ____ are poor.",
+                "options": [],
+                "correctAnswers": [
+                  "sexes"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 36",
+                "wordLimit": 2
+              },
+              {
+                "key": "l4-q37-sentence",
+                "number": 77,
+                "type": "sentence_completion",
+                "prompt": "Many of the bushes in each group are of the same age, so ____ of whole populations is rapid.",
+                "options": [],
+                "correctAnswers": [
+                  "extinction"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 37",
+                "wordLimit": 2
+              },
+              {
+                "key": "l4-q38-sentence",
+                "number": 78,
+                "type": "sentence_completion",
+                "prompt": "Plantlife is trialling novel techniques across ____ areas of England.",
+                "options": [],
+                "correctAnswers": [
+                  "lowland"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 38",
+                "wordLimit": 2
+              },
+              {
+                "key": "l4-q39-sentence",
+                "number": 79,
+                "type": "sentence_completion",
+                "prompt": "One measure is to introduce ____ for seedlings.",
+                "options": [],
+                "correctAnswers": [
+                  "shelter"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 39",
+                "wordLimit": 2
+              },
+              {
+                "key": "l4-q40-sentence",
+                "number": 80,
+                "type": "sentence_completion",
+                "prompt": "A further step is to plant ____ from healthy bushes.",
+                "options": [],
+                "correctAnswers": [
+                  "cuttings"
+                ],
+                "acceptedVariants": [],
+                "points": 1,
+                "sourceRef": "Full Listening CDI HTML, source question 40",
+                "wordLimit": 2
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "media": [
+    {
+      "key": "listening-full-audio",
+      "kind": "audio",
+      "fileName": "full-listening.m4a",
+      "requiredForPublish": true,
+      "description": "Full listening audio (single file, all parts); replace with per-part audio in exam builder when available."
+    }
+  ],
+  "reviewIssues": []
+}
