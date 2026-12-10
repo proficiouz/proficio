@@ -891,7 +891,7 @@
 .pf-range::-webkit-slider-runnable-track {
   height: 3px;
   border-radius: 999px;
-  background: rgba(10, 16, 48, 0.35);
+  background: rgba(10, 16, 48, 0.55);
 }
 .pf-range::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -911,7 +911,7 @@
 .pf-range::-moz-range-track {
   height: 3px;
   border-radius: 999px;
-  background: rgba(10, 16, 48, 0.35);
+  background: rgba(10, 16, 48, 0.55);
 }
 .pf-range::-moz-range-thumb {
   width: 16px;

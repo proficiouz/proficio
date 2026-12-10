@@ -97,15 +97,21 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
     <>
       {/* ── Hero (reference design: level picker on solid periwinkle) ────── */}
       <section className="marketing-section relative overflow-hidden">
-        <div className="mx-auto max-w-6xl px-4 pt-8 pb-28 sm:px-6 sm:pt-16 sm:pb-32">
+        <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-7xl flex-col justify-center px-4 pt-10 pb-28 sm:px-8 sm:pt-16 sm:pb-32 lg:px-12">
           <HeroPicker />
+        </div>
+      </section>
 
-          <Reveal delay={360}>
-            <div className="mt-10 flex flex-col items-center gap-6">
+      {/* Slogan + stats band — below the first viewport (reference hero ends
+          at the CTA row; empty periwinkle whitespace follows) */}
+      <section className="marketing-section">
+        <div className="mx-auto w-full max-w-7xl px-4 py-16 pb-24 sm:px-8 lg:px-12">
+          <Reveal delay={120}>
+            <div className="flex flex-col items-start gap-6">
               <span className="inline-flex items-center rounded-full border-2 border-fg bg-surface px-5 py-2 text-sm font-bold tracking-wide text-fg shadow-[0_6px_16px_-8px_rgba(10,16,48,0.5)]">
                 {t("heroBadge")}
               </span>
-              <dl className="grid max-w-md grid-cols-3 gap-6 text-center sm:gap-10">
+              <dl className="grid grid-cols-3 gap-6 sm:gap-10">
                 {STATS.map((s) => (
                   <div key={s.key}>
                     <dt className="text-2xl font-bold text-fg sm:text-3xl">
