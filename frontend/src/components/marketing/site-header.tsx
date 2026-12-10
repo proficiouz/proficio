@@ -19,7 +19,6 @@ const SECTIONS = [
   { hash: "teachers", key: "navTeachers" },
   { hash: "why", key: "navWhy" },
   { hash: "news", key: "navNews" },
-  { hash: "contact", key: "navContact" },
 ] as const;
 
 /** rAF-throttled scroll subscription for useSyncExternalStore (header shade). */

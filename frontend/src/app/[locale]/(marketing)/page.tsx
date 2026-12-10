@@ -5,9 +5,6 @@ import {
   CalendarCheck,
   FileCheck2,
   GraduationCap,
-  MapPin,
-  Phone,
-  Send,
   Star,
   Wallet,
 } from "lucide-react";
@@ -24,10 +21,8 @@ import { TeachersCarousel } from "@/components/marketing/teachers-carousel";
 import type { TeacherProfile } from "@/components/marketing/teacher-card";
 import PixelCard from "@/components/ui/pixel-card-dynamic";
 import { HeroTitle } from "@/components/marketing/hero-title";
-import CenterMap from "@/components/marketing/center-map-dynamic";
 import { getGalleryImages, getLatestArticles, getTeachersPublic } from "@/lib/public-api";
-import { CENTER } from "@/lib/config";
-import { cn, formatPhone } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 const COURSES = [
   { key: "ielts", Icon: Award, tone: "brand" },
@@ -293,87 +288,6 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         </section>
       )}
 
-      {/* ── Aloqa ────────────────────────────────────────────────────────── */}
-      <section id="contact" className="marketing-section scroll-mt-16">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
-          <Reveal>
-            <SectionHeading title={t("contactTitle")} subtitle={t("contactSubtitle")} />
-          </Reveal>
-
-          <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Reveal>
-              <ContactCard
-                icon={<Phone className="size-5" />}
-                label={t("callUs")}
-                tone="brand"
-                lines={[
-                  { text: formatPhone(CENTER.phone), href: `tel:${CENTER.phone.replace(/\s/g, "")}` },
-                  { text: formatPhone(CENTER.phone2), href: `tel:${CENTER.phone2.replace(/\s/g, "")}` },
-                ]}
-              />
-            </Reveal>
-            <Reveal delay={90}>
-              <ContactCard
-                icon={<Send className="size-5" />}
-                label={t("writeUs")}
-                tone="accent"
-                lines={[
-                  {
-                    text: "Telegram",
-                    href: CENTER.telegram,
-                  },
-                ]}
-              />
-            </Reveal>
-            <Reveal delay={180}>
-              <FancyCard className="sm:col-span-2 lg:col-span-1">
-                <span className="inline-flex size-11 items-center justify-center rounded-2xl bg-orange-subtle text-orange">
-                  <MapPin className="size-5" />
-                </span>
-                <p className="mt-3 text-sm font-medium text-fg-muted">{t("visitUs")}</p>
-                <p className="mt-1 font-semibold text-fg">{CENTER.address}</p>
-                <a
-                  href={CENTER.mapUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-4")}
-                >
-                  <MapPin />
-                  {t("directions")}
-                </a>
-              </FancyCard>
-            </Reveal>
-          </div>
-
-          {/* Live map — client-only Leaflet, lazy-loaded below the fold. */}
-          <Reveal delay={120}>
-            <div className="relative mt-4 h-[380px] overflow-hidden rounded-[18px] border border-border shadow-lg sm:h-[440px]">
-              <CenterMap
-                regionLabel={t("mapRegionLabel")}
-                findUsLabel={t("mapFindUs")}
-                directionsLabel={t("mapGetDirections")}
-                callLabel={t("mapCall")}
-                recenterLabel={t("mapRecenter")}
-              />
-            </div>
-          </Reveal>
-
-          {/* Asoschi + tashkil etilgan yil */}
-          <Reveal delay={120}>
-            <div className="mt-6 flex flex-col items-center justify-center gap-x-10 gap-y-3 rounded-2xl border border-border bg-bg-subtle px-6 py-5 text-center sm:flex-row">
-              <div>
-                <p className="text-xs tracking-wide text-fg-subtle uppercase">{t("founderLabel")}</p>
-                <p className="mt-0.5 font-semibold text-fg">{CENTER.founder}</p>
-              </div>
-              <div className="hidden h-8 w-px bg-border sm:block" />
-              <div>
-                <p className="text-xs tracking-wide text-fg-subtle uppercase">{t("foundedLabel")}</p>
-                <p className="mt-0.5 font-semibold text-fg tabular-nums">{CENTER.established}</p>
-              </div>
-            </div>
-          </Reveal>
-        </div>
-      </section>
     </>
   );
 }
@@ -404,37 +318,6 @@ function FancyCard({
   );
 }
 
-function ContactCard({
-  icon,
-  label,
-  tone,
-  lines,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  tone: "brand" | "accent";
-  lines: { text: string; href: string }[];
-}) {
-  return (
-    <FancyCard>
-      <span className={cn("inline-flex size-11 items-center justify-center rounded-2xl", TONE_TILE[tone])}>
-        {icon}
-      </span>
-      <p className="mt-3 text-sm font-medium text-fg-muted">{label}</p>
-      <div className="mt-1 space-y-1">
-        {lines.map((l) => (
-          <a
-            key={l.href}
-            href={l.href}
-            className="block text-lg font-bold text-fg tabular-nums transition-colors hover:text-brand"
-          >
-            {l.text}
-          </a>
-        ))}
-      </div>
-    </FancyCard>
-  );
-}
 /** Gallery labels look like "Sardor Karimov — IELTS 8.5": name + proof. */
 function splitGalleryLabel(label?: string): { name: string; achievement?: string } {
   if (!label) return { name: "" };

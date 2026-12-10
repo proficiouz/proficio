@@ -14,7 +14,10 @@ export const CENTER = {
   coords: { lat: 40.12277447703201, lng: 64.48947270925045 },
   mapZoom: 15,
   mapUrl: "https://maps.app.goo.gl/LgHbm8EYxr7FHBCdA",
-  telegram: "https://t.me/proficio",
+  // Email manzili tayyor bo'lgach shu yerga yozing — footerda avtomatik ko'rinadi.
+  email: "",
+  telegram: "https://t.me/proficio_uz",
+  telegramHandle: "@proficio_uz",
   instagram: "https://instagram.com/proficio",
 } as const;
 

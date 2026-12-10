@@ -1,9 +1,8 @@
-import { MapPin, Phone, Send } from "lucide-react";
+import { Mail, Send } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { Brand } from "@/components/brand";
 import { CENTER } from "@/lib/config";
-import { formatPhone } from "@/lib/utils";
 import TextType from "@/components/ui/text-type";
 
 export function SiteFooter() {
@@ -32,10 +31,6 @@ export function SiteFooter() {
                 className="block text-sm leading-relaxed text-fg-muted"
               />
             </div>
-            <p className="mt-3 text-xs text-fg-subtle">
-              {t("founderLabel")}: <span className="font-medium text-fg-muted">{CENTER.founder}</span>{" "}
-              · {t("foundedLabel")} {CENTER.established}
-            </p>
           </div>
 
           <div>
@@ -50,12 +45,14 @@ export function SiteFooter() {
           <div>
             <h3 className="text-sm font-semibold text-fg">{t("contactTitle")}</h3>
             <ul className="mt-3 space-y-2.5 text-sm text-fg-muted">
-              <li className="flex items-center gap-2.5">
-                <Phone className="size-4 shrink-0 text-brand" />
-                <a href={`tel:${CENTER.phone.replace(/\s/g, "")}`} className="hover:text-fg">
-                  {formatPhone(CENTER.phone)}
-                </a>
-              </li>
+              {CENTER.email && (
+                <li className="flex items-center gap-2.5">
+                  <Mail className="size-4 shrink-0 text-brand" />
+                  <a href={`mailto:${CENTER.email}`} className="hover:text-fg">
+                    {CENTER.email}
+                  </a>
+                </li>
+              )}
               <li className="flex items-center gap-2.5">
                 <Send className="size-4 shrink-0 text-brand" />
                 <a
@@ -64,18 +61,7 @@ export function SiteFooter() {
                   rel="noopener noreferrer"
                   className="hover:text-fg"
                 >
-                  Telegram
-                </a>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <MapPin className="mt-0.5 size-4 shrink-0 text-brand" />
-                <a
-                  href={CENTER.mapUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-fg"
-                >
-                  {CENTER.address}
+                  Telegram · {CENTER.telegramHandle}
                 </a>
               </li>
             </ul>
