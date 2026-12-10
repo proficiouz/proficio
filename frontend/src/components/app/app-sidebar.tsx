@@ -129,7 +129,7 @@ export function AppSidebar({ role }: { role: Role }) {
       >
         {!collapsed && (
           <p className="truncate text-xs text-fg-subtle">
-            {CENTER.name} · <span className="text-fg-muted">{CENTER.established}</span>
+            {CENTER.name}
           </p>
         )}
         <button

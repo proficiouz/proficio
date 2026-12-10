@@ -5,7 +5,7 @@
 [![Code of Conduct](https://img.shields.io/badge/Code_of_Conduct-Contributor_Covenant-4baaaa.svg)](CODE_OF_CONDUCT.md)
 
 > **PROFICIO EC** — English & International Exams (IELTS / Multilevel / General)
-> Shofirkon, Bukhara · Since 2007 · Founder **Aziz Akhtamov**
+> **Learn. Prove. Advance.** · Founder **Aziz Akhtamov**
 
 One platform for the whole center — students, teachers, parents and admins — with transparent attendance, points, payments and exam results.
 

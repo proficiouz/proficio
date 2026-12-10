@@ -1,7 +1,7 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import TextType from "@/components/ui/text-type";
+import * as React from "react";
+import { cn } from "@/lib/utils";
 
 type HeroTitleProps = {
   text: string;
@@ -9,49 +9,43 @@ type HeroTitleProps = {
 };
 
 /**
- * Hero H1 visual — typewriter animation via TextType.
- * - Keeps the full title in an `sr-only` span so SEO / screen readers
- *   never see the empty-first-frame typing state.
- * - Respects `prefers-reduced-motion` by rendering static text.
- * - `key={text}` restarts typing when the locale (and thus text) changes
- *   without a full remount.
- * - `loop` replays the typing after a 10s hold on the full headline.
+ * Hero H1 — the PROFICIO slogan as a three-step climb: "Learn. Prove. Advance."
+ *
+ * Each word lands one after another (staggered rise, see `.hero-step` in
+ * globals.css), growing in emphasis: plain → gradient → plain with a gradient
+ * underline that draws itself in last. The period after every word is the
+ * brand dot. Motion is disabled under `prefers-reduced-motion`, where the
+ * words simply render static.
+ *
+ * The full slogan stays available to screen readers / SEO via an sr-only
+ * span; the animated visual copy is aria-hidden.
  */
+const STEP_TONES = ["text-fg", "text-gradient-brand", "text-fg"] as const;
+
 export function HeroTitle({ text, className = "" }: HeroTitleProps) {
-  // SSR-safe: server snapshot is `false` (animation), client syncs with the
-  // OS setting without a cascading setState-in-effect render.
-  const reduceMotion = useSyncExternalStore(
-    (onChange) => {
-      const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-      query.addEventListener("change", onChange);
-      return () => query.removeEventListener("change", onChange);
-    },
-    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-    () => false,
+  const words = React.useMemo(
+    () =>
+      text
+        .split(".")
+        .map((w) => w.trim())
+        .filter(Boolean),
+    [text],
   );
 
   return (
     <>
       <span className="sr-only">{text}</span>
-      <span aria-hidden="true" className={className}>
-        {reduceMotion ? (
-          text
-        ) : (
-          <TextType
-            key={text}
-            as="span"
-            text={text}
-            typingSpeed={55}
-            variableSpeed={{ min: 40, max: 75 }}
-            initialDelay={350}
-            pauseDuration={10000}
-            deletingSpeed={30}
-            loop
-            showCursor
-            cursorCharacter="|"
-            cursorClassName="text-brand"
-          />
-        )}
+      <span aria-hidden="true" className={cn("inline-flex flex-wrap items-baseline gap-x-[0.32em] gap-y-1", className)}>
+        {words.map((word, i) => (
+          <span
+            key={`${word}-${i}`}
+            className={cn("hero-step", STEP_TONES[i] ?? "text-fg", i === words.length - 1 && "hero-step--last")}
+            style={{ "--hero-step-delay": `${i * 180}ms` } as React.CSSProperties}
+          >
+            {word}
+            <span className="text-brand">.</span>
+          </span>
+        ))}
       </span>
     </>
   );

@@ -867,9 +867,9 @@
     "partOfQuestions": "{a}-qism, jami {b} savol"
   },
   "marketing": {
-    "heroTitle": "Ingliz tilini bilim va natija bilan o'rganing",
-    "heroSubtitle": "IELTS, Multilevel va umumiy ingliz tili kurslari. Har bir o'quvchi uchun shaffof davomat, ball va natija tizimi.",
-    "heroBadge": "Shofirkon, Buxoro · 2007-yildan beri",
+    "heroTitle": "O'rgan. Isbotla. Ilg'arila.",
+    "heroSubtitle": "Darslarni ballga aylantiradigan ingliz tili kurslari — IELTS, Multilevel va umumiy ingliz tili, har bir qadamda shaffof natija bilan.",
+    "heroBadge": "O'rgan · Isbotla · Ilg'arila",
     "navCourses": "Kurslar",
     "navTeachers": "O'qituvchilar",
     "navWhy": "Afzalliklar",
@@ -886,7 +886,7 @@
     "heroProgressAttendance": "87% davomat",
     "statsStudents": "o'quvchi",
     "statsTeachers": "o'qituvchi",
-    "statsYears": "yillik tajriba",
+    "statsCourses": "kurs yo'nalishi",
     "coursesTitle": "Kurslarimiz",
     "coursesSubtitle": "Maqsadingizga mos yo'nalishni tanlang",
     "courseList": {

@@ -40,7 +40,7 @@ const FEATURES = [
 const STATS = [
   { num: 500, suffix: "+", key: "statsStudents" },
   { num: 20, suffix: "+", key: "statsTeachers" },
-  { num: 17, suffix: "+", key: "statsYears" },
+    { num: 3, suffix: "", key: "statsCourses" },
 ] as const;
 
 // TEACHERS section renders TeacherProfileCard carousel from gallery / teachers API data.

@@ -342,6 +342,64 @@
   }
 }
 
+/* Hero slogan steps — "Learn. Prove. Advance." lands word by word, rising
+   stronger each time; the last word's gradient underline draws in last.
+   Pure CSS (fill-mode both): words are visible immediately in SSR HTML and
+   the animation only plays on mount. */
+@keyframes pf-hero-step {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pf-hero-step-line {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@layer utilities {
+  .hero-step {
+    display: inline-block;
+    opacity: 0;
+    animation: pf-hero-step 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: var(--hero-step-delay, 0ms);
+  }
+  .hero-step--last {
+    position: relative;
+  }
+  .hero-step--last::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -0.12em;
+    height: 0.09em;
+    border-radius: 999px;
+    background-image: linear-gradient(90deg, var(--brand), var(--accent), var(--orange));
+    transform-origin: left center;
+    animation: pf-hero-step-line 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--hero-step-delay, 0ms) + 350ms);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero-step,
+    .hero-step--last::after {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+    }
+  }
+}
+
 /* ── Marketing sayti animatsiyalari ──────────────────────────────────────── */
 @keyframes pf-reveal-up {
   from {

@@ -3,7 +3,6 @@ import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { Brand } from "@/components/brand";
 import { CENTER } from "@/lib/config";
-import TextType from "@/components/ui/text-type";
 
 export function SiteFooter() {
   const t = useTranslations("marketing");
@@ -17,20 +16,9 @@ export function SiteFooter() {
             <Link href="/" aria-label={CENTER.name} className="inline-flex transition-transform hover:scale-[1.02]">
               <Brand size="lg" />
             </Link>
-            <div className="mt-4 max-w-sm min-h-[1.4em]">
-              <TextType
-                text="Do your best, forget the rest!"
-                typingSpeed={40}
-                initialDelay={300}
-                pauseDuration={2500}
-                deletingSpeed={30}
-                loop={true}
-                showCursor={true}
-                cursorCharacter="▎"
-                cursorBlinkDuration={0.5}
-                className="block text-sm leading-relaxed text-fg-muted"
-              />
-            </div>
+            <p className="mt-4 max-w-sm text-sm leading-relaxed text-fg-muted">
+              {CENTER.slogan}
+            </p>
           </div>
 
           <div>

@@ -867,9 +867,9 @@
     "partOfQuestions": "Part {a} of {b} questions"
   },
   "marketing": {
-    "heroTitle": "Learn English with knowledge and results",
-    "heroSubtitle": "IELTS, Multilevel and general English courses. Transparent attendance, points and results for every student.",
-    "heroBadge": "Shofirkon, Bukhara · since 2007",
+    "heroTitle": "Learn. Prove. Advance.",
+    "heroSubtitle": "English courses that turn lessons into scores — IELTS, Multilevel and General English, with transparent progress at every step.",
+    "heroBadge": "Learn · Prove · Advance",
     "navCourses": "Courses",
     "navTeachers": "Teachers",
     "navWhy": "Benefits",
@@ -886,7 +886,7 @@
     "heroProgressAttendance": "87% attendance",
     "statsStudents": "students",
     "statsTeachers": "teachers",
-    "statsYears": "years of experience",
+    "statsCourses": "course tracks",
     "coursesTitle": "Our courses",
     "coursesSubtitle": "Choose the track that fits your goal",
     "courseList": {
