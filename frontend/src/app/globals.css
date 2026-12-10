@@ -818,3 +818,111 @@
     transform: none !important;
   }
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   YORUG' PERIWINKLE MAVZU — faqat marketing + auth sahifalar (.pf-light)
+   Reference palette: solid periwinkle #6B82F6, ink navy text/borders,
+   white pill nav/cards, bright yellow CTA. The logged-in app keeps the
+   dark theme — tokens are overridden only inside this scope.
+   ══════════════════════════════════════════════════════════════════════════ */
+.pf-light {
+  --bg: #6e85f6;
+  --bg-subtle: #637cf2;
+  --surface: #ffffff;
+  --surface-hover: #eef1ff;
+
+  --fg: #0a1030;
+  --fg-muted: #2c3464;
+  --fg-subtle: #46508c;
+
+  --border: rgba(10, 16, 48, 0.28);
+  --border-strong: #0a1030;
+
+  --brand: #2438c8;
+  --brand-hover: #3149e0;
+  --brand-fg: #ffffff;
+  --brand-subtle: #dfe6ff;
+  --brand-subtle-fg: #16257f;
+
+  --accent: #2438c8;
+  --accent-fg: #ffffff;
+  --accent-subtle: #dfe6ff;
+
+  --orange: #ffd91a;
+  --orange-fg: #0a1030;
+  --orange-subtle: #ffeeb0;
+
+  --highlight: #ffd91a;
+
+  --success: #157347;
+  --success-bg: #d9f2e3;
+  --success-border: #157347;
+
+  --danger: #b3261e;
+  --danger-bg: #fde3e1;
+  --danger-border: #b3261e;
+
+  --warning: #8a6100;
+  --warning-bg: #fff0bf;
+  --warning-border: #8a6100;
+
+  --info: #1d4ed8;
+  --info-bg: #dbe7ff;
+  --info-border: #1d4ed8;
+
+  color-scheme: light;
+}
+
+/* body::before fixed ambient layer is dark-navy; inside .pf-light it must
+   not peek through — sections are transparent by design (marketing-section). */
+.pf-light .marketing-section {
+  background: transparent;
+}
+
+/* ── Hero level slider — ink track, bright blue thumb dot ───────────────── */
+.pf-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 28px;
+  background: transparent;
+  cursor: pointer;
+}
+.pf-range::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(10, 16, 48, 0.35);
+}
+.pf-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -8.5px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #2e6bff;
+  border: 2px solid #0a1030;
+  box-shadow: 0 2px 8px rgba(10, 16, 48, 0.35);
+  transition: transform 0.15s ease;
+}
+.pf-range:active::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
+.pf-range::-moz-range-track {
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(10, 16, 48, 0.35);
+}
+.pf-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #2e6bff;
+  border: 2px solid #0a1030;
+  box-shadow: 0 2px 8px rgba(10, 16, 48, 0.35);
+}
+.pf-range:focus-visible {
+  outline: 2px solid #0a1030;
+  outline-offset: 4px;
+  border-radius: 999px;
+}

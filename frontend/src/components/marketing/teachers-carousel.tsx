@@ -111,7 +111,7 @@ export function TeachersCarousel({ teachers }: { teachers: TeacherProfile[] }) {
           onClick={() => scrollToIndex(active - 1)}
           disabled={!canPrev}
           aria-label={t("teachersPrev")}
-          className="inline-flex size-11 items-center justify-center rounded-full border border-border bg-surface text-fg transition-all duration-200 hover:scale-105 hover:border-border-strong active:scale-95 disabled:cursor-default disabled:opacity-35 disabled:hover:scale-100"
+          className="inline-flex size-11 items-center justify-center rounded-full border-2 border-fg bg-surface text-fg transition-all duration-200 hover:scale-105 active:scale-95 disabled:cursor-default disabled:opacity-35 disabled:hover:scale-100"
         >
           <ChevronLeft className="size-5" aria-hidden />
         </button>
@@ -125,7 +125,7 @@ export function TeachersCarousel({ teachers }: { teachers: TeacherProfile[] }) {
               onClick={() => scrollToIndex(i)}
               className={cn(
                 "h-2 rounded-full transition-all duration-300",
-                i === active ? "w-6 bg-brand" : "w-2 bg-border-strong hover:bg-fg-subtle",
+                i === active ? "w-6 bg-fg" : "w-2 bg-fg/35 hover:bg-fg/60",
               )}
             />
           ))}
@@ -135,7 +135,7 @@ export function TeachersCarousel({ teachers }: { teachers: TeacherProfile[] }) {
           onClick={() => scrollToIndex(active + 1)}
           disabled={!canNext}
           aria-label={t("teachersNext")}
-          className="inline-flex size-11 items-center justify-center rounded-full border border-border bg-surface text-fg transition-all duration-200 hover:scale-105 hover:border-border-strong active:scale-95 disabled:cursor-default disabled:opacity-35 disabled:hover:scale-100"
+          className="inline-flex size-11 items-center justify-center rounded-full border-2 border-fg bg-surface text-fg transition-all duration-200 hover:scale-105 active:scale-95 disabled:cursor-default disabled:opacity-35 disabled:hover:scale-100"
         >
           <ChevronRight className="size-5" aria-hidden />
         </button>

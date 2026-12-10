@@ -14,13 +14,8 @@ export default async function AuthLayout({
   setRequestLocale(locale);
 
   return (
-    <div className="relative flex min-h-dvh flex-col overflow-hidden bg-bg-subtle">
-      {/* dekorativ fon — marketing sayti bilan uyg'un */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-        <div className="bg-grid absolute inset-0 opacity-40" />
-        <div className="anim-float absolute -top-24 -left-16 size-72 rounded-full bg-brand/15 blur-3xl" />
-        <div className="anim-float-slow absolute -bottom-24 -right-16 size-80 rounded-full bg-accent/15 blur-3xl" />
-      </div>
+    <div className="pf-light relative flex min-h-dvh flex-col overflow-hidden bg-bg text-fg">
+      {/* dekorativ fon — marketing sayti bilan uyg'un (solid periwinkle, reference) */}
 
       <header className="flex items-center justify-between px-4 py-4 sm:px-6">
         <Link href="/" aria-label="PROFICIO EC" className="transition-transform hover:scale-[1.02]">

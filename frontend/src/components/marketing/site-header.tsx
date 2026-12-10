@@ -1,16 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { Menu, MonitorDown, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
-import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
-import { JellyNav } from "@/components/ui/jelly-nav";
-import { SpecularButton } from "@/components/ui/specular-button";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { Avatar } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/feedback";
+import { CountUp } from "@/components/marketing/count-up";
 import { useMe } from "@/hooks/use-me";
 import { cn } from "@/lib/utils";
 
@@ -21,145 +19,37 @@ const SECTIONS = [
   { hash: "news", key: "navNews" },
 ] as const;
 
-/** rAF-throttled scroll subscription for useSyncExternalStore (header shade). */
-function subscribeScrollPosition(onChange: () => void) {
-  let ticking = false;
-  const onScroll = () => {
-    if (ticking) return;
-    ticking = true;
-    requestAnimationFrame(() => {
-      ticking = false;
-      onChange();
-    });
-  };
-  window.addEventListener("scroll", onScroll, { passive: true });
-  return () => window.removeEventListener("scroll", onScroll);
-}
-
+/**
+ * Reference header: bold ink "Proficio" wordmark left; right cluster —
+ * "500+ students, 20+ teachers", EN language, Sign in. Section navigation
+ * lives in the floating bottom pill (FloatingNav). Mobile gets a menu panel.
+ */
 export function SiteHeader() {
   const t = useTranslations("marketing");
   const router = useRouter();
   const { data: me, isLoading: meLoading } = useMe();
   const isLoggedIn = !!me?.user;
   const [open, setOpen] = React.useState(false);
-  // Scroll position is external browser state: useSyncExternalStore keeps the
-  // SSR HTML (not scrolled) and the client in sync with no hydration mismatch.
-  const scrolled = React.useSyncExternalStore(
-    subscribeScrollPosition,
-    () => window.scrollY > 8,
-    () => false,
-  );
-  const [activeIdx, setActiveIdx] = React.useState(0);
-
-  // Sync active pill with URL hash and visible section (scroll spy).
-  // Position-based (not IntersectionObserver): the active item is the last
-  // section whose top is above 40% of the viewport. Above the first section
-  // (hero) this yields index 0 instead of a stale section — the observer
-  // version never cleared, so scrolling back to hero kept e.g. "Benefits".
-  // Off the home page (no section elements in DOM) there is no selection.
-  React.useEffect(() => {
-    const fromHash = () => {
-      const hash = window.location.hash.replace(/^#/, "");
-      const idx = SECTIONS.findIndex((s) => s.hash === hash);
-      if (idx >= 0) setActiveIdx(idx);
-    };
-    fromHash();
-    window.addEventListener("hashchange", fromHash);
-
-    let ticking = false;
-    const update = () => {
-      ticking = false;
-      const existing = SECTIONS.filter((s) => document.getElementById(s.hash));
-      if (existing.length === 0) {
-        setActiveIdx(-1);
-        return;
-      }
-      const line = window.scrollY + window.innerHeight * 0.4;
-      let idx = 0;
-      existing.forEach((s) => {
-        const el = document.getElementById(s.hash);
-        if (el && el.getBoundingClientRect().top + window.scrollY <= line) {
-          idx = SECTIONS.indexOf(s);
-        }
-      });
-      setActiveIdx(idx);
-    };
-    const onScroll = () => {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-
-    return () => {
-      window.removeEventListener("hashchange", fromHash);
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-    };
-  }, []);
 
   return (
-    <header
-      className={cn(
-        "sticky top-0 z-40 border-b transition-colors duration-300",
-        scrolled ? "border-border" : "border-transparent",
-      )}
-    >
-      {/* Persistent frosted layer gated by opacity (never toggles backdrop-filter:
-          dynamically adding backdrop-filter to a sticky header during a locale
-          re-render leaves Chromium with an unpainted layer until the next
-          invalidation — header "disappears" until any click repaints it). */}
-      <div
-        aria-hidden
-        className={cn(
-          "absolute inset-0 bg-bg/80 backdrop-blur-md supports-[backdrop-filter]:bg-bg/70 transition-opacity duration-300",
-          scrolled ? "opacity-100" : "opacity-0",
-        )}
-      />
-      <div
-        aria-hidden
-        className={cn(
-          "absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-brand via-accent to-orange transition-opacity duration-300",
-          scrolled ? "opacity-80" : "opacity-30",
-        )}
-      />
-      <div className="relative mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6 lg:gap-4">
+    <header className="sticky top-0 z-40">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
         <Link
           href="/"
           aria-label="Proficio"
-          className="shrink-0 transition-transform hover:scale-[1.03]"
+          className="shrink-0 text-2xl font-extrabold tracking-tight text-fg transition-transform hover:scale-[1.03]"
         >
-          <Brand size="md" />
+          Proficio
         </Link>
 
-        {/* Desktop navigation — springy jelly selector. */}
-        {/* xl breakpoint keeps longer navigation labels from overlapping brand/actions. */}
-        <div className="hidden min-w-0 flex-1 justify-center overflow-hidden xl:flex">
-          <div className="max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <JellyNav
-              items={SECTIONS.map((section) => ({
-                value: section.hash,
-                label: t(section.key),
-              }))}
-              value={SECTIONS[activeIdx]?.hash ?? ""}
-              onChange={(hash, index) => {
-                setActiveIdx(index);
-                router.push(`/#${hash}`);
-              }}
-              ariaLabel="Main navigation"
-            />
-          </div>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Button variant="ghost" size="icon-sm" asChild title={t("desktopApp")}>
-            <Link href="/desktop" aria-label={t("desktopApp")}>
-              <MonitorDown />
-            </Link>
-          </Button>
-          <div className="hidden items-center gap-1.5 sm:flex">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+          <p className="hidden text-sm font-medium text-fg md:block">
+            <CountUp end={500} suffix="+ " duration={1200} />
+            {t("statsStudents")},{" "}
+            <CountUp end={20} suffix="+ " duration={1200} />
+            {t("statsTeachers")}
+          </p>
+          <div className="hidden sm:block">
             <LanguageSwitcher />
           </div>
           {meLoading ? (
@@ -168,53 +58,23 @@ export function SiteHeader() {
             <Link
               href="/dashboard"
               aria-label={me.user.name}
-              className="hidden items-center gap-2 sm:inline-flex rounded-full p-1 transition-colors hover:bg-surface-hover"
+              className="hidden items-center gap-2 rounded-full p-1 transition-colors hover:bg-surface-hover sm:inline-flex"
             >
               <Avatar name={me.user.name} size="sm" />
             </Link>
           ) : (
-            <div className="hidden items-center gap-1.5 sm:flex">
-              <SpecularButton
-                size="sm"
-                radius={12}
-                tint="#ffffff"
-                tintOpacity={0}
-                textColor="var(--fg-muted)"
-                lineColor="#A9BAFF"
-                baseColor="#1C2A48"
-                intensity={1}
-                shineSize={10}
-                shineFade={40}
-                thickness={1.2}
-                onClick={() => router.push("/login")}
-              >
-                {t("login")}
-              </SpecularButton>
-              <SpecularButton
-                size="sm"
-                radius={12}
-                tint="#4D7CFF"
-                tintOpacity={1}
-                textColor="#06122E"
-                lineColor="#A9BAFF"
-                baseColor="#1E3A8A"
-                intensity={1.2}
-                shineSize={10}
-                shineFade={40}
-                thickness={1.2}
-                onClick={() => router.push("/register")}
-                className="shadow-sm"
-              >
-                {t("heroCta")}
-              </SpecularButton>
-            </div>
+            <Link
+              href="/login"
+              className="hidden rounded-full border-2 border-transparent px-3 py-1.5 text-sm font-bold text-fg transition-all hover:border-fg hover:bg-surface/40 active:scale-95 sm:inline-flex"
+            >
+              {t("login")}
+            </Link>
           )}
 
-          {/* Mobil menyu tugmasi */}
           <Button
             variant="ghost"
             size="icon-sm"
-            className="xl:hidden"
+            className="text-fg xl:hidden"
             aria-label="Menu"
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
@@ -224,89 +84,69 @@ export function SiteHeader() {
         </div>
       </div>
 
-      {/* Mobil ochiladigan panel */}
       {open && (
-        <div className="anim-fade relative max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-t border-border bg-bg/95 backdrop-blur-md xl:hidden" data-state="open">
-          <nav className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-3 sm:px-6">
-            <Link
-              href="/desktop"
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-sm font-medium text-fg-muted hover:bg-surface-hover hover:text-fg"
-            >
-              <MonitorDown className="size-4 shrink-0 text-brand" aria-hidden />
-              {t("desktopApp")}
-            </Link>
+        <div
+          className="anim-fade relative max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-t-2 border-fg/20 bg-surface xl:hidden"
+          data-state="open"
+        >
+          <nav className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-3 text-fg sm:px-6">
+            <p className="px-3 pt-1 pb-2 text-sm font-medium text-fg-muted md:hidden">
+              <CountUp end={500} suffix="+ " duration={1200} />
+              {t("statsStudents")},{" "}
+              <CountUp end={20} suffix="+ " duration={1200} />
+              {t("statsTeachers")}
+            </p>
             {SECTIONS.map((s) => (
               <Link
                 key={s.hash}
                 href={`/#${s.hash}`}
                 onClick={() => setOpen(false)}
-                className="rounded-[10px] px-3 py-2.5 text-sm font-medium text-fg-muted hover:bg-surface-hover hover:text-fg"
+                className="rounded-full px-3 py-2.5 text-sm font-bold text-fg hover:bg-surface-hover"
               >
                 {t(s.key)}
               </Link>
             ))}
-            <div className="my-2 h-px bg-border" />
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
+            <div className="my-2 h-0.5 bg-fg/15" />
+            <div className="flex items-center justify-between px-1">
+              <div className="sm:hidden [&_button]:text-fg">
                 <LanguageSwitcher />
               </div>
-              <div className="flex items-center gap-2">
-                {meLoading ? (
-                  <Skeleton className="size-9 rounded-full" />
-                ) : isLoggedIn ? (
-                  <Link
-                    href="/dashboard"
-                    aria-label={me.user.name}
-                    onClick={() => setOpen(false)}
-                    className="inline-flex items-center gap-2 rounded-full p-1 transition-colors hover:bg-surface-hover"
+              {meLoading ? (
+                <Skeleton className="size-9 rounded-full" />
+              ) : isLoggedIn ? (
+                <Link
+                  href="/dashboard"
+                  aria-label={me.user.name}
+                  onClick={() => setOpen(false)}
+                  className="inline-flex items-center gap-2 rounded-full p-1"
+                >
+                  <Avatar name={me.user.name} size="sm" />
+                  <span className="pr-2 text-sm font-medium text-fg">{me.user.name}</span>
+                </Link>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpen(false);
+                      router.push("/login");
+                    }}
+                    className="rounded-full border-2 border-fg px-4 py-1.5 text-sm font-bold text-fg active:scale-95"
                   >
-                    <Avatar name={me.user.name} size="sm" />
-                    <span className="pr-2 text-sm font-medium text-fg">{me.user.name}</span>
-                  </Link>
-                ) : (
-                  <>
-                    <SpecularButton
-                      size="sm"
-                      radius={12}
-                      tint="#ffffff"
-                      tintOpacity={0}
-                      textColor="var(--fg)"
-                      lineColor="#A9BAFF"
-                      baseColor="#1C2A48"
-                      intensity={1}
-                      shineSize={10}
-                      shineFade={40}
-                      thickness={1.2}
-                      onClick={() => {
-                        setOpen(false);
-                        router.push("/login");
-                      }}
-                    >
-                      {t("login")}
-                    </SpecularButton>
-                    <SpecularButton
-                      size="sm"
-                      radius={12}
-                      tint="#4D7CFF"
-                      tintOpacity={1}
-                      textColor="#06122E"
-                      lineColor="#A9BAFF"
-                      baseColor="#1E3A8A"
-                      intensity={1.2}
-                      shineSize={10}
-                      shineFade={40}
-                      thickness={1.2}
-                      onClick={() => {
-                        setOpen(false);
-                        router.push("/register");
-                      }}
-                    >
-                      {t("heroCta")}
-                    </SpecularButton>
-                  </>
-                )}
-              </div>
+                    {t("login")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpen(false);
+                      router.push("/register");
+                    }}
+                    className="rounded-full border-2 border-fg bg-orange px-4 py-1.5 text-sm font-bold text-orange-fg active:scale-95"
+                  >
+                    {t("heroCta")}
+                  </button>
+                </div>
+              )}
             </div>
           </nav>
         </div>

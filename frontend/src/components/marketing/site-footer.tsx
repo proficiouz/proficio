@@ -1,7 +1,6 @@
 import { Mail, Send } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { Brand } from "@/components/brand";
 import { CENTER } from "@/lib/config";
 
 export function SiteFooter() {
@@ -9,12 +8,12 @@ export function SiteFooter() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="marketing-footer relative overflow-hidden border-t border-border/60">
+    <footer className="marketing-footer relative overflow-hidden border-t-2 border-fg/25">
       <div className="mx-auto max-w-6xl px-4 pt-14 pb-8 sm:px-6">
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           <div className="lg:col-span-2">
-            <Link href="/" aria-label={CENTER.name} className="inline-flex transition-transform hover:scale-[1.02]">
-              <Brand size="lg" />
+            <Link href="/" aria-label={CENTER.name} className="inline-flex text-3xl font-extrabold tracking-tight text-fg transition-transform hover:scale-[1.02]">
+              Proficio
             </Link>
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-fg-muted">
               {CENTER.slogan}
@@ -35,14 +34,14 @@ export function SiteFooter() {
             <ul className="mt-3 space-y-2.5 text-sm text-fg-muted">
               {CENTER.email && (
                 <li className="flex items-center gap-2.5">
-                  <Mail className="size-4 shrink-0 text-brand" />
+                  <Mail className="size-4 shrink-0 text-fg" />
                   <a href={`mailto:${CENTER.email}`} className="hover:text-fg">
                     {CENTER.email}
                   </a>
                 </li>
               )}
               <li className="flex items-center gap-2.5">
-                <Send className="size-4 shrink-0 text-brand" />
+                <Send className="size-4 shrink-0 text-fg" />
                 <a
                   href={CENTER.telegram}
                   target="_blank"
@@ -76,7 +75,7 @@ export function SiteFooter() {
 
       {/* Katta so'z belgisi — bir qatorda, zamonaviy saytlardagidek */}
       <div aria-hidden className="relative flex justify-center overflow-hidden select-none">
-        <p className="translate-y-[16%] bg-gradient-to-r from-brand/30 via-accent/25 to-orange/30 bg-clip-text text-[18.5vw] leading-none font-black whitespace-nowrap tracking-tighter text-transparent">
+        <p className="translate-y-[16%] text-fg/15 text-[18.5vw] leading-none font-black whitespace-nowrap tracking-tighter">
           {CENTER.name}
         </p>
       </div>

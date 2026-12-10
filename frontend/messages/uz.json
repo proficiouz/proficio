@@ -981,6 +981,35 @@
       "testsText": "IELTS va Multilevel formatidagi testlar, avtomatik va o'qituvchi baholovi bilan.",
       "paymentsTitle": "To'lov nazorati",
       "paymentsText": "Qaysi oy to'langan, qaysi biri qolgan — bir qarashda ko'rinadi."
+    },
+    "heroLevels": {
+      "sliderLabel": "Hozirgi ingliz tili darajangiz",
+      "goalLabel": "Menga ingliz tili quyidagilar uchun kerak",
+      "demoLink": "Darajamni demo test bilan tekshirish",
+      "headlines": {
+        "A1": "Ba’zi so’zlarni bilaman, lekin gapirish qo’rqutadi.",
+        "A2": "Oddiy suhbat qila olaman, lekin tiqilib qolaman.",
+        "B1": "Ingliz tili o’rganganman, lekin gapirish hamon qiyin.",
+        "B2": "Yaxshi gapiraman, lekin imtihonlarda qiynalaman.",
+        "C1": "Ingliz tilim kuchli — endi uni ball bilan isbotlash kerak."
+      },
+      "sublines": {
+        "A1": "Bu {level} — boshlang’ich darajaga o’xshaydi. O’zingizga mos kelguncha suring.",
+        "A2": "Bu {level} — elementar darajaga o’xshaydi. O’zingizga mos kelguncha suring.",
+        "B1": "Bu {level} — o’rta darajaga o’xshaydi. O’zingizga mos kelguncha suring.",
+        "B2": "Bu {level} — yuqori-o’rta darajaga o’xshaydi. O’zingizga mos kelguncha suring.",
+        "C1": "Bu {level} — ilg’or darajaga o’xshaydi. O’zingizga mos kelguncha suring."
+      },
+      "goals": {
+        "general": "Kundalik hayot",
+        "ielts": "IELTS",
+        "multilevel": "Multilevel"
+      },
+      "cta": {
+        "general": "Umumiy ingliz tilini boshlash",
+        "ielts": "IELTS tayyorgarligini boshlash",
+        "multilevel": "Multilevelni boshlash"
+      }
     }
   },
   "errors": {

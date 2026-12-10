@@ -981,6 +981,35 @@
       "testsText": "IELTS and Multilevel format tests with automatic and teacher grading.",
       "paymentsTitle": "Payment control",
       "paymentsText": "Which month is paid and which is not — visible at a glance."
+    },
+    "heroLevels": {
+      "sliderLabel": "Your current English level",
+      "goalLabel": "I need English for",
+      "demoLink": "Check my level with a demo test",
+      "headlines": {
+        "A1": "I know some words, but speaking still feels scary.",
+        "A2": "I can hold a simple conversation, but I get stuck.",
+        "B1": "I've studied English, but speaking is still hard.",
+        "B2": "I speak well, but exams still trip me up.",
+        "C1": "My English is strong — now I need proof it scores."
+      },
+      "sublines": {
+        "A1": "That sounds like {level}, beginner. Drag until it sounds like you.",
+        "A2": "That sounds like {level}, elementary. Drag until it sounds like you.",
+        "B1": "That sounds like {level}, intermediate. Drag until it sounds like you.",
+        "B2": "That sounds like {level}, upper-intermediate. Drag until it sounds like you.",
+        "C1": "That sounds like {level}, advanced. Drag until it sounds like you."
+      },
+      "goals": {
+        "general": "Everyday life",
+        "ielts": "IELTS",
+        "multilevel": "Multilevel"
+      },
+      "cta": {
+        "general": "Start General English",
+        "ielts": "Start IELTS prep",
+        "multilevel": "Start Multilevel"
+      }
     }
   },
   "errors": {

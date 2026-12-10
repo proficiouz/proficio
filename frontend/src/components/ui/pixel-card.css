@@ -57,7 +57,7 @@
   height: 100%;
   min-height: 248px;
   aspect-ratio: auto;
-  border-radius: 12px;
+  border-radius: 24px;
   /* Much more subtle than the demo — text must stay legible */
   --pixel-canvas-opacity: 0.14;
   --pixel-canvas-hover-opacity: 0.28;
