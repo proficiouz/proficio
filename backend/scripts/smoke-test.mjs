@@ -75,13 +75,13 @@ const YEAR = now.getFullYear();
   check('token yo\'q -> 401', noAuth.status === 401 && noAuth.json.error.code === 'UNAUTHORIZED', noAuth.json);
 
   const rnd = Date.now().toString().slice(-7);
-  const reg = await call('POST', '/auth/register', { body: { name: 'Yangi O\'quvchi', phone: `+9989${rnd}`, password: 'Test123!', role: 'student' } });
+  const reg = await call('POST', '/auth/register', { body: { name: 'Yangi O\'quvchi', phone: `+9989${rnd}`, email: `smoke${rnd}a@example.com`, password: 'Test123!', role: 'student' } });
   check('POST /auth/register student -> 100 ball', reg.json.success && reg.json.data.user.role === 'student', reg.json.error ?? reg.json.data?.user);
   const newMe = await call('GET', '/auth/me', { token: reg.json.data.accessToken });
   check('yangi student 100 ball oldi', newMe.json.data.profile.currentPoints === 100, newMe.json.data.profile);
-  const regAdmin = await call('POST', '/auth/register', { body: { name: 'Hacker', phone: `+9988${rnd}`, password: 'Test123!', role: 'admin' } });
+  const regAdmin = await call('POST', '/auth/register', { body: { name: 'Hacker', phone: `+9988${rnd}`, email: `smoke${rnd}b@example.com`, password: 'Test123!', role: 'admin' } });
   check('register orqali admin bo\'lib bo\'lmaydi -> 400', regAdmin.status === 400 && regAdmin.json.error.code === 'VALIDATION_ERROR', regAdmin.json);
-  const dup = await call('POST', '/auth/register', { body: { name: 'Boshqa Odam', phone: `+9989${rnd}`, password: 'Test123!', role: 'student' } });
+  const dup = await call('POST', '/auth/register', { body: { name: 'Boshqa Odam', phone: `+9989${rnd}`, email: `smoke${rnd}c@example.com`, password: 'Test123!', role: 'student' } });
   check('takroriy telefon -> 409 PHONE_TAKEN', dup.status === 409 && dup.json.error.code === 'PHONE_TAKEN', dup.json);
 
   console.log('\n== RBAC ==');
@@ -109,9 +109,9 @@ const YEAR = now.getFullYear();
   check('o\'quvchi guruhga qo\'shildi', gOther.json.data.students.some((s) => s.studentId === reg.json.data.user.id), gOther.json.data.students);
 
   // Begona o'qituvchi/guruh — RBAC scoping tekshiruvi uchun
-  const teacher2 = await call('POST', '/users', { token: admin.accessToken, body: { name: 'Ikkinchi Ustoz', phone: `+9987${rnd}`, password: 'Test123!', role: 'teacher' } });
+  const teacher2 = await call('POST', '/users', { token: admin.accessToken, body: { name: 'Ikkinchi Ustoz', phone: `+9987${rnd}`, email: `smoke${rnd}t@example.com`, password: 'Test123!', role: 'teacher' } });
   const group2 = await call('POST', '/groups', { token: admin.accessToken, body: { name: `Begona guruh ${rnd}`, teacherId: teacher2.json.data.id } });
-  const student3 = await call('POST', '/users', { token: admin.accessToken, body: { name: 'Begona O\'quvchi', phone: `+9986${rnd}`, password: 'Test123!', role: 'student', groupId: group2.json.data.id } });
+  const student3 = await call('POST', '/users', { token: admin.accessToken, body: { name: 'Begona O\'quvchi', phone: `+9986${rnd}`, email: `smoke${rnd}s@example.com`, password: 'Test123!', role: 'student', groupId: group2.json.data.id } });
   check('POST /users (admin xodim/o\'quvchi yaratadi)', teacher2.json.success && student3.json.success, student3.json.error);
 
   console.log('\n== ATTENDANCE ==');
