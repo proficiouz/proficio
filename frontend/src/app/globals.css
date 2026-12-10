@@ -133,6 +133,18 @@
     overflow-wrap: break-word;
   }
 
+  /* Radix Select/Dialog use react-remove-scroll, which adds a scrollbar-sized
+     body margin. The stable root gutter already reserves that space, so a
+     second compensation shrinks the page every time an overlay opens.
+     Keep the library's scroll lock and focus handling; remove only the
+     duplicate gap in browsers that support scrollbar-gutter. */
+  @supports (scrollbar-gutter: stable) {
+    html body[data-scroll-locked] {
+      margin-right: 0 !important;
+      --removed-body-scroll-bar-size: 0px !important;
+    }
+  }
+
   /* Raqamlar ustunda tik turishi uchun (jadval, summa, ball) */
   table,
   .tabular {
