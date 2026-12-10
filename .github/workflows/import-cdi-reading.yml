@@ -1,0 +1,33 @@
+name: Import Full CDI Reading (one-off)
+
+# One-off manual import of tools/cdi-import/full-cdi-reading.package.json
+# into the production database via the real /v1/mock/exam-imports API.
+# Runs the importer INSIDE the backend container (docker cp + node), where
+# DATABASE_URL/JWT_SECRET are available. Remove this workflow after use.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Import over SSH
+        uses: appleboy/ssh-action@v1
+        env:
+          VPS_PATH: ${{ secrets.VPS_PATH }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          envs: VPS_PATH
+          script: |
+            set -euo pipefail
+            cd "${VPS_PATH:-/opt/proficio}"
+            git pull --ff-only
+            DC="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
+            $DC up -d --wait --wait-timeout 90 backend
+            docker cp tools/cdi-import/prod-import.cjs education-backend:/app/prod-import.cjs
+            docker cp tools/cdi-import/full-cdi-reading.package.json education-backend:/app/full-cdi-reading.package.json
+            docker exec education-backend node /app/prod-import.cjs
