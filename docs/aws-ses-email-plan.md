@@ -49,23 +49,31 @@ wait. Phase 0 (AWS/DNS) can run in parallel with Phases 1–2.
 - AWS account `083243355429`, region `eu-north-1`.
 - SES production access: granted.
 - Verified identity: `proficio.trqsh.uz` (DKIM verification successful).
-- Configuration set: `proficio-transactional` created; a live test send returned a
-  `MessageId`, so the identity, IAM scope, and configuration set are proven.
+- Configuration set: `proficio-transactional` created; live sends returned `MessageId`s,
+  so the identity, IAM scope, and configuration set are proven.
 - Send-only path verified on 2026-12-10: `no-reply@proficio.trqsh.uz` → SES mailbox
   simulator with **no Reply-To header** returned `MessageId`
-  `011001a25eb66a45-610a3fa7-6f3e-4b55-8b4d-bf38834c6c8f-000000`. No project mailbox
-  exists or is required.
+  `011001a25eb66a45-610a3fa7-6f3e-4b55-8b4d-bf38834c6c8f-000000`. The deployed
+  container and the full app-level forgot-password flow also sent successfully. No
+  project mailbox exists or is required.
 - The public site no longer advertises `proficio-mail@trqsh.uz`; contact is phone and
   Telegram.
 - IAM user: `proficio-ses-sender`, restricted to `ses:SendEmail` on the identity and
   `proficio-transactional`. Read-only SES calls are correctly denied.
+- Deployed to production on 2026-12-10: commit `af1da20`, migration
+  `20261210000000_add_email_auth` applied, all four services running, public API and web
+  both `200`. CI is green (backend 118 tests, frontend 52 tests + production build).
+  `backend/.env` on the server is `chmod 600` with `MAIL_DRIVER=ses`, empty
+  `MAIL_REPLY_TO`, and `AUTH_REQUIRE_VERIFIED_EMAIL=false`; the backend log confirms
+  `Email drayveri: ses (from: PROFICIO <no-reply@proficio.trqsh.uz>)`.
 - The identity still has an old default configuration set, `my-first-configuration-set`,
   which the key cannot use. Set the default to `proficio-transactional` or remove it.
   The app passes `proficio-transactional` explicitly, so this does not block app sends.
 - Remaining DNS: custom MAIL FROM MX/SPF for `mail.proficio.trqsh.uz`; the two
-  `_dmarc.trqsh.uz` TXT records must be consolidated into one.
-- Not yet done: SNS bounce/complaint destination, server env, deployment, migration,
-  end-to-end app test, and the mandatory-gate flip.
+  `_dmarc.trqsh.uz` TXT records must be consolidated into one. Both need DNS-edit access.
+- Not yet done: SNS bounce/complaint destination (needs broader AWS permissions), and the
+  deliberate mandatory-gate flip after the desktop client handles
+  `403 EMAIL_VERIFICATION_REQUIRED`.
 
 ## 2. What exists today
 
