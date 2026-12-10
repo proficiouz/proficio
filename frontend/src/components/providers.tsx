@@ -3,6 +3,7 @@
 import * as React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "@/components/theme-provider";
+import { MotionConfig } from "motion/react";
 import { Toaster } from "sonner";
 import { ApiError } from "@/lib/api-client";
 
@@ -37,8 +38,14 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider attribute="class" defaultTheme="dark" forcedTheme="dark" enableSystem={false} disableTransitionOnChange>
-        {children}
+      <ThemeProvider
+        attribute="class"
+        defaultTheme="light"
+        forcedTheme="light"
+        enableSystem={false}
+        disableTransitionOnChange
+      >
+        <MotionConfig reducedMotion="user">{children}</MotionConfig>
         <Toaster
           position="top-center"
           toastOptions={{

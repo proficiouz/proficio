@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
+import { motion } from "motion/react";
 import { useTranslations } from "next-intl";
-import { Link, useRouter } from "@/i18n/navigation";
+import { Link, usePathname } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 
 const SECTIONS = [
@@ -15,7 +16,7 @@ const SECTIONS = [
 /** Floating white pill nav (reference design) — fixed bottom-center, scroll-spy active item. Always visible, like the reference. */
 export function FloatingNav() {
   const t = useTranslations("marketing");
-  const router = useRouter();
+  const pathname = usePathname();
   const [activeIdx, setActiveIdx] = React.useState(-1);
 
   React.useEffect(() => {
@@ -35,7 +36,7 @@ export function FloatingNav() {
         return;
       }
       const line = window.scrollY + window.innerHeight * 0.4;
-      let idx = 0;
+      let idx = -1;
       existing.forEach((s) => {
         const el = document.getElementById(s.hash);
         if (el && el.getBoundingClientRect().top + window.scrollY <= line) {
@@ -60,14 +61,16 @@ export function FloatingNav() {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
     };
-  }, []);
+  }, [pathname]);
+
+  if (pathname !== "/") return null;
 
   return (
     <nav
-      aria-label="Main navigation"
-      className="anim-scale-in fixed inset-x-0 bottom-4 z-40 flex justify-center px-4 sm:bottom-6"
+      aria-label={t("mainNavigation")}
+      className="floating-nav anim-scale-in pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-3 sm:bottom-6"
     >
-      <div className="flex items-center gap-1.5 rounded-full border-2 border-fg bg-surface p-2 shadow-[0_10px_30px_-10px_rgba(10,16,48,0.45)] sm:p-2.5">
+      <div className="floating-nav-inner pointer-events-auto flex max-w-full items-center gap-1 rounded-full border-2 border-fg bg-surface p-1.5 sm:p-2">
         {SECTIONS.map((s, i) => {
           const isActive = i === activeIdx;
           return (
@@ -75,18 +78,21 @@ export function FloatingNav() {
               key={s.hash}
               href={`/#${s.hash}`}
               aria-current={isActive ? "true" : undefined}
-              onClick={(e) => {
-                e.preventDefault();
-                setActiveIdx(i);
-                router.push(`/#${s.hash}`);
-              }}
+              onClick={() => setActiveIdx(i)}
               className={cn(
-                "rounded-full px-3 py-2 text-[13px] whitespace-nowrap transition-all duration-200 active:scale-95 sm:px-7 sm:py-3 sm:text-base lg:px-9 lg:py-3.5 lg:text-lg",
+                "relative isolate rounded-full px-3 py-3 text-xs whitespace-nowrap transition-colors duration-200 active:scale-95 sm:px-7 sm:py-3 sm:text-sm lg:px-9 lg:py-3.5 lg:text-base",
                 isActive
-                  ? "bg-fg font-bold text-surface"
+                  ? "font-bold text-surface"
                   : "font-medium text-fg-muted hover:bg-surface-hover hover:text-fg",
               )}
             >
+              {isActive && (
+                <motion.span
+                  layoutId="section-nav"
+                  className="absolute inset-0 -z-10 rounded-full bg-fg"
+                  transition={{ type: "spring", stiffness: 360, damping: 32 }}
+                />
+              )}
               {t(s.key)}
             </Link>
           );

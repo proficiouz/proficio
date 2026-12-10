@@ -21,9 +21,9 @@ export default async function LoginPage({ params }: { params: Promise<{ locale: 
   const t = await getTranslations("auth");
 
   return (
-    <Card className="elevated-lg border-border/70 bg-surface/95 p-6 backdrop-blur-sm sm:p-8">
-      <div className="mb-6 text-center">
-        <h1 className="text-xl font-bold tracking-tight text-fg">{t("loginTitle")}</h1>
+    <Card className="auth-card border-fg bg-surface p-7 sm:p-10">
+      <div className="mb-8 text-left">
+        <h1 className="text-3xl font-extrabold tracking-[-0.04em] text-fg sm:text-4xl">{t("loginTitle")}</h1>
         <p className="mt-1.5 text-sm text-fg-muted">{t("loginSubtitle")}</p>
       </div>
       <Suspense fallback={<Skeleton className="h-64" />}>

@@ -1,83 +1,97 @@
-import { Mail, Send } from "lucide-react";
+import { ArrowUpRight, MapPin, Send } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { CENTER } from "@/lib/config";
+import { Reveal } from "./reveal";
 
 export function SiteFooter() {
   const t = useTranslations("marketing");
-  const year = new Date().getFullYear();
-
   return (
-    <footer className="marketing-footer relative overflow-hidden border-t-2 border-fg/25">
-      <div className="mx-auto max-w-6xl px-4 pt-14 pb-8 sm:px-6">
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="lg:col-span-2">
-            <Link href="/" aria-label={CENTER.name} className="inline-flex text-3xl font-extrabold tracking-tight text-fg transition-transform hover:scale-[1.02]">
-              Proficio
-            </Link>
-            <p className="mt-4 max-w-sm text-sm leading-relaxed text-fg-muted">
-              {CENTER.slogan}
-            </p>
+    <footer className="site-footer section-ink">
+      <div className="site-container pt-16 pb-28 sm:pt-20 sm:pb-32">
+        <Reveal>
+          <div className="grid gap-12 border-b border-current/20 pb-14 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr]">
+            <div>
+              <Link href="/" className="text-4xl font-extrabold tracking-tight">
+                Proficio<span className="text-highlight">.</span>
+              </Link>
+              <p className="mt-5 max-w-xs text-base leading-relaxed opacity-65">
+                {t("footerDescription")}
+              </p>
+              <p className="mt-6 text-sm font-semibold">{t("heroBadge")}</p>
+            </div>
+            <div>
+              <h3 className="section-eyebrow opacity-50">
+                {t("footerExplore")}
+              </h3>
+              <ul className="mt-5 space-y-3">
+                {[
+                  { href: "/#courses", key: "navCourses" },
+                  { href: "/#teachers", key: "navTeachers" },
+                  { href: "/demo", key: "demoTitle" },
+                  { href: "/news", key: "navNews" },
+                  { href: "/desktop", key: "desktopApp" },
+                ].map((item) => (
+                  <li key={item.key}>
+                    <Link href={item.href} className="footer-link">
+                      {t(item.key)}
+                      <ArrowUpRight className="size-4" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <h3 className="section-eyebrow opacity-50">
+                {t("contactTitle")}
+              </h3>
+              <a
+                href={CENTER.mapUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-5 flex max-w-xs items-start gap-3 text-base leading-relaxed transition-opacity hover:opacity-70"
+              >
+                <MapPin className="mt-1 size-5 shrink-0 text-highlight" />
+                {CENTER.address}
+              </a>
+              <a
+                href={CENTER.telegram}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-5 inline-flex items-center gap-3"
+              >
+                <Send className="size-5 text-highlight" />
+                <span className="footer-link">
+                  {CENTER.telegramHandle}
+                  <ArrowUpRight className="size-4" />
+                </span>
+              </a>
+              <p className="mt-6 max-w-xs text-sm leading-relaxed opacity-50">
+                {t("footerContactHint")}
+              </p>
+            </div>
           </div>
-
-          <div>
-            <h3 className="text-sm font-semibold text-fg">{t("coursesTitle")}</h3>
-            <ul className="mt-3 space-y-2 text-sm text-fg-muted">
-              <li>IELTS</li>
-              <li>Multilevel</li>
-              <li>SAT</li>
-            </ul>
-          </div>
-
-          <div>
-            <h3 className="text-sm font-semibold text-fg">{t("contactTitle")}</h3>
-            <ul className="mt-3 space-y-2.5 text-sm text-fg-muted">
-              {CENTER.email && (
-                <li className="flex items-center gap-2.5">
-                  <Mail className="size-4 shrink-0 text-fg" />
-                  <a href={`mailto:${CENTER.email}`} className="hover:text-fg">
-                    {CENTER.email}
-                  </a>
-                </li>
-              )}
-              <li className="flex items-center gap-2.5">
-                <Send className="size-4 shrink-0 text-fg" />
-                <a
-                  href={CENTER.telegram}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-fg"
-                >
-                  Telegram · {CENTER.telegramHandle}
-                </a>
-              </li>
-            </ul>
-          </div>
+        </Reveal>
+        <div aria-hidden="true" className="footer-wordmark">
+          Proficio<span>.</span>
         </div>
-
-        <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-border pt-6 text-xs text-fg-subtle sm:flex-row">
-          <p>
-            © {year} {CENTER.name}. Barcha huquqlar himoyalangan.
+        <div className="flex flex-col justify-between gap-5 border-t border-current/20 pt-6 text-xs sm:flex-row sm:items-center">
+          <p className="opacity-50">
+            © {new Date().getFullYear()} Proficio. {t("footerRights")}
           </p>
-          <div className="flex items-center gap-4">
-            <Link href="/desktop" className="hover:text-fg">
-              {t("desktopApp")}
-            </Link>
-            <Link href="/login" className="hover:text-fg">
+          <div className="flex flex-wrap gap-6">
+            <Link href="/login" className="footer-link">
               {t("login")}
             </Link>
-            <Link href="/register" className="hover:text-fg">
+            <Link href="/register" className="footer-link">
               {t("heroCta")}
+              <ArrowUpRight className="size-4" />
             </Link>
+            <a href="#top" className="footer-link">
+              {t("backToTop")} ↑
+            </a>
           </div>
         </div>
-      </div>
-
-      {/* Katta so'z belgisi — bir qatorda, zamonaviy saytlardagidek */}
-      <div aria-hidden className="relative flex justify-center overflow-hidden select-none">
-        <p className="translate-y-[16%] text-fg/15 text-[18.5vw] leading-none font-black whitespace-nowrap tracking-tighter">
-          {CENTER.name}
-        </p>
       </div>
     </footer>
   );

@@ -33,7 +33,7 @@ export default async function ArticlePage({
   if (!article) notFound();
 
   return (
-    <article className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
+    <article className="public-page mx-auto max-w-5xl px-5 py-16 sm:px-10 sm:py-24">
       <Link
         href="/news"
         className="inline-flex items-center gap-1.5 text-sm font-medium text-fg-muted transition-colors hover:text-fg"
@@ -54,7 +54,7 @@ export default async function ArticlePage({
         </span>
       </div>
 
-      <h1 className="mt-4 text-3xl font-bold tracking-tight text-balance break-words text-fg sm:text-4xl">
+      <h1 className="mt-4 public-page-title break-words">
         {article.title}
       </h1>
 
@@ -62,7 +62,7 @@ export default async function ArticlePage({
         <p className="mt-3 text-sm break-words text-fg-muted">{article.authorName}</p>
       )}
 
-      <div className="mt-8 leading-relaxed break-words whitespace-pre-wrap text-fg">{article.body}</div>
+      <div className="article-body public-page-card mt-10 p-6 break-words whitespace-pre-wrap text-fg sm:p-12">{article.body}</div>
 
       {article.tags.length > 0 && (
         <div className="mt-10 flex flex-wrap gap-2 border-t border-border pt-6">

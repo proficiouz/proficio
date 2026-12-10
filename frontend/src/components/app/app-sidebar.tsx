@@ -62,7 +62,7 @@ export function AppSidebar({ role }: { role: Role }) {
   return (
     <aside
       className={cn(
-        "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-border bg-surface transition-[width] duration-200 lg:flex",
+        "sticky top-0 hidden h-dvh shrink-0 flex-col border-r-2 border-fg bg-bg transition-[width] duration-200 lg:flex",
         collapsed ? "w-[76px]" : "w-64",
       )}
     >
@@ -93,10 +93,10 @@ export function AppSidebar({ role }: { role: Role }) {
               aria-current={active ? "page" : undefined}
               title={collapsed ? t(item.key) : undefined}
               className={cn(
-                "group relative flex items-center gap-3 rounded-[10px] px-3 py-2 text-sm font-medium transition-all duration-200",
+                "group relative flex items-center gap-3 rounded-full px-3 py-2 text-sm font-medium transition-all duration-200",
                 collapsed && "justify-center px-2",
                 active
-                  ? "bg-brand-subtle text-brand-subtle-fg"
+                  ? "bg-fg text-surface"
                   : "text-fg-muted hover:translate-x-0.5 hover:bg-surface-hover hover:text-fg",
               )}
             >
@@ -111,7 +111,7 @@ export function AppSidebar({ role }: { role: Role }) {
               <Icon
                 className={cn(
                   "size-[18px] shrink-0 transition-transform duration-200",
-                  active ? "text-brand" : "group-hover:scale-110",
+                  active ? "text-highlight" : "group-hover:scale-110",
                 )}
               />
               {!collapsed && t(item.key)}

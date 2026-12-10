@@ -21,11 +21,11 @@ export default async function AppLayout({
   if (!role) redirect("/login");
 
   return (
-    <div className="flex min-h-dvh bg-bg">
+    <div className="app-shell flex min-h-dvh bg-bg">
       <AppSidebar role={role} />
       <div className="flex min-w-0 flex-1 flex-col">
         <AppTopbar role={role} />
-        <main className="flex-1 px-4 pt-6 pb-24 sm:px-6 lg:pb-8">
+        <main className="app-main flex-1 px-4 pt-6 pb-24 sm:px-6 lg:pb-8">
           <EmailGate>{children}</EmailGate>
         </main>
       </div>

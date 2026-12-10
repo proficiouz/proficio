@@ -11,7 +11,7 @@ import "../globals.css";
 // Inter — lotin yozuvidagi uz/en uchun. globals.css uni --font-inter orqali oladi.
 const inter = Inter({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600", "700", "800", "900"],
   variable: "--font-inter",
   display: "swap",
   preload: true,
@@ -62,8 +62,7 @@ export default async function LocaleLayout({
   const messages = await getMessages();
 
   return (
-    // Dark-only — white/light theme deleted. `<html>` is always `dark`.
-    <html lang={locale} data-scroll-behavior="smooth" className={`${inter.variable} dark h-full`} suppressHydrationWarning>
+    <html lang={locale} data-scroll-behavior="smooth" className={`${inter.variable} light h-full`} suppressHydrationWarning>
       <head />
       <body className="flex min-h-full flex-col antialiased">
         <NextIntlClientProvider messages={messages}>

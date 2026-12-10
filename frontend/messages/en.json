@@ -541,7 +541,17 @@
     "emailHint": "We will send a verification link to this address",
     "emailRequired": "Enter your email address",
     "emailInvalid": "Invalid email address",
-    "forgotPassword": "Forgot password?"
+    "forgotPassword": "Forgot password?",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "backHome": "Back to home",
+    "storyEyebrow": "Your next chapter starts here",
+    "storyTitle": "Small steps. Bigger possibilities",
+    "storyText": "Your lessons, practice and achievements, together in one place. Learn at your pace and move forward every day.",
+    "storyBenefit1": "Courses that match your ambitions",
+    "storyBenefit2": "Track every step of your progress",
+    "storyBenefit3": "Grow with teachers by your side",
+    "tryFirst": "Try a practice test first"
   },
   "desktopAuth": {
     "title": "Desktop app sign-in",
@@ -887,33 +897,41 @@
     "statsStudents": "students",
     "statsTeachers": "teachers",
     "statsCourses": "course tracks",
-    "coursesTitle": "Our courses",
-    "coursesSubtitle": "Choose the track that fits your goal",
+    "coursesTitle": "Your ambition. Our direction.",
+    "coursesSubtitle": "From your first conversation to an international exam. Find the course that takes you further.",
     "courseList": {
       "ielts": {
         "name": "IELTS",
-        "desc": "Academic and General modules. Intensive preparation targeting Band 6.5+."
+        "desc": "Academic and General modules. Intensive preparation targeting Band 6.5+.",
+        "tag": "For global ambitions"
       },
       "multilevel": {
         "name": "Multilevel",
-        "desc": "Structured preparation for the national certificate at B2–C1 level."
+        "desc": "Structured preparation for the national certificate at B2–C1 level.",
+        "tag": "For national certification"
       },
       "sat": {
         "name": "SAT",
-        "desc": "US college admissions test — Reading, Writing and Math, targeting 1400+."
+        "desc": "US college admissions test — Reading, Writing and Math, targeting 1400+.",
+        "tag": "Your next university step"
+      },
+      "general": {
+        "name": "General English",
+        "tag": "For everyday life",
+        "desc": "From your first words to confident conversations. Build your speaking, listening, reading and writing together."
       }
     },
-    "teachersTitle": "Our teachers",
-    "teachersSubtitle": "Certified, experienced and results-driven instructors",
+    "teachersTitle": "Teachers who believe in you.",
+    "teachersSubtitle": "A team that shares its knowledge, listens to your questions and supports your next step.",
     "teachersPrev": "Previous teachers",
     "teachersNext": "Next teachers",
     "teachersSlide": "Teacher {index}",
     "teachersViewProfile": "View profile",
     "teachersDefaultName": "Proficio teacher",
     "teachersEmpty": "Teacher profiles will appear here soon.",
-    "whyTitle": "Why PROFICIO?",
-    "whySubtitle": "Parents follow every step their child takes",
-    "newsTitle": "News",
+    "whyTitle": "See every step forward.",
+    "whySubtitle": "Lessons, practice and progress, together in one place. Clear for students and parents alike.",
+    "newsTitle": "Life at Proficio.",
     "newsSubtitle": "Latest from the center",
     "allNews": "All news",
     "demoTitle": "Demo tests",
@@ -969,7 +987,7 @@
     "desktopReqText": "Windows 10+, macOS 12+ or a modern 64-bit Linux. About 150 MB free disk space.",
     "desktopSignHint": "After installing, sign in with your Proficio student account to unlock your exams.",
     "contactTitle": "Get in touch",
-    "ctaTitle": "Start today",
+    "ctaTitle": "Your next level starts with you.",
     "ctaSubtitle": "Sign up and track your progress from the very first lesson",
     "login": "Sign in",
     "features": {
@@ -1010,7 +1028,33 @@
         "ielts": "Start IELTS prep",
         "multilevel": "Start Multilevel"
       }
-    }
+    },
+    "exploreCourses": "Find your direction",
+    "startLearning": "Start learning",
+    "courseHelp": "Not sure where to start?",
+    "tryDemo": "Try a practice test",
+    "teacherIntroTitle": "Ask. Practise. Grow.",
+    "teacherIntroText": "Learning a language is a shared journey. Find the right direction with Proficio teachers and put your knowledge into practice.",
+    "meetTeam": "Meet the team",
+    "platformTitle": "Your learning, all in one place.",
+    "openPlatform": "Open your dashboard",
+    "journalLabel": "The Proficio journal",
+    "readArticle": "Read the story",
+    "newsEmptyTitle": "Good things are on the way.",
+    "newsEmptyText": "Follow our Telegram channel for new courses and the latest from our centre.",
+    "followNews": "Follow on Telegram",
+    "nextStep": "Your next step",
+    "footerDescription": "English and international exam preparation. Start at your level. Grow towards your goals.",
+    "footerExplore": "Explore",
+    "footerContactHint": "Ask us about courses and admissions on Telegram.",
+    "footerRights": "All rights reserved.",
+    "backToTop": "Back to top",
+    "mainNavigation": "Main navigation",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "demoCount": "{count, plural, one {# practice exam} other {# practice exams}}",
+    "teacherRole": "Proficio teacher",
+    "teacherArtLabel": "Hello, future."
   },
   "errors": {
     "notFound": "Page not found",

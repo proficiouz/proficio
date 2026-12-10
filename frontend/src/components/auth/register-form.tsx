@@ -68,7 +68,8 @@ export function RegisterForm() {
       const prefix = locale === routing.defaultLocale ? "" : `/${locale}`;
       window.location.assign(`${prefix}/dashboard`);
     } catch (err) {
-      const message = err instanceof ApiError ? err.message : tc("unknownError");
+      const message =
+        err instanceof ApiError ? err.message : tc("unknownError");
       setServerError(message);
     }
   }
@@ -98,7 +99,9 @@ export function RegisterForm() {
               <button
                 key={value}
                 type="button"
-                onClick={() => setValue("role", value, { shouldValidate: true })}
+                onClick={() =>
+                  setValue("role", value, { shouldValidate: true })
+                }
                 aria-pressed={active}
                 className={cn(
                   "flex items-center justify-center gap-2 rounded-[8px] border px-3 py-2.5 text-sm font-medium transition-colors",
@@ -154,7 +157,11 @@ export function RegisterForm() {
         />
       </Field>
 
-      <Field label={t("password")} error={errors.password?.message} htmlFor="password">
+      <Field
+        label={t("password")}
+        error={errors.password?.message}
+        htmlFor="password"
+      >
         <div className="relative">
           <Input
             id="password"
@@ -162,16 +169,21 @@ export function RegisterForm() {
             autoComplete="new-password"
             placeholder={t("passwordPlaceholder")}
             aria-invalid={!!errors.password}
+            aria-describedby={errors.password ? "password-error" : undefined}
             className="pr-10"
             {...register("password")}
-          />          <button
+          />{" "}
+          <button
             type="button"
             onClick={() => setShowPass((v) => !v)}
             className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-fg-subtle hover:text-fg"
-            tabIndex={-1}
-            aria-label={showPass ? tc("close") : tc("edit")}
+            aria-label={showPass ? t("hidePassword") : t("showPassword")}
           >
-            {showPass ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            {showPass ? (
+              <EyeOff className="size-4" />
+            ) : (
+              <Eye className="size-4" />
+            )}
           </button>
         </div>
       </Field>

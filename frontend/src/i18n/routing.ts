@@ -4,7 +4,7 @@ export const locales = ["uz", "en"] as const;
 export type Locale = (typeof locales)[number];
 
 export const localeNames: Record<Locale, string> = {
-  uz: "O'zbekcha",
+  uz: "O‘zbekcha",
   en: "English",
 };
 

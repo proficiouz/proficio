@@ -1,42 +1,22 @@
 "use client";
 
 import * as React from "react";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { TiltCard } from "@/components/ui/tilt-card";
 import { cn, safeHref } from "@/lib/utils";
 
-/**
- * Teacher profile data — rendered from the CMS/backend, never hardcoded.
- * Gallery items ("Name — IELTS 8.5") and `/teachers` records both map here.
- */
+/** All profiles and achievements come from the existing CMS. */
 export interface TeacherProfile {
   id: string;
   name: string;
-  /** Role, e.g. "IELTS Instructor" (teacher specialty / gallery caption). */
   title?: string | null;
-  /** Short proof, e.g. "IELTS 8.5" — only shown when the backend provides it. */
   achievement?: string | null;
   photoUrl?: string | null;
-  /** Optional external profile / social link. No CTA is rendered without it. */
   profileUrl?: string | null;
-  /** Optional seniority badge — only shown when the backend provides it. */
   badge?: string | null;
 }
 
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).slice(0, 2);
-  return parts.map((p) => p.charAt(0).toUpperCase()).join("") || "B";
-}
-
-/**
- * Premium teacher profile card.
- *
- * Interaction engine: the project's existing `TiltCard` (subtle pointer-tracked
- * 3D tilt + dynamic glare, auto-disabled on touch / reduced-motion).
- * Visual layer: Proficio dark charcoal + green — photo dominates, text sits in
- * the lower third over a readability gradient. No holographic/rainbow effects.
- */
 export function TeacherProfileCard({
   teacher,
   active = false,
@@ -45,71 +25,71 @@ export function TeacherProfileCard({
   active?: boolean;
 }) {
   const t = useTranslations("marketing");
-  const [imgFailed, setImgFailed] = React.useState(false);
-  const showPhoto = !!teacher.photoUrl && !imgFailed;
+  const [failedUrl, setFailedUrl] = React.useState<string | null>(null);
+  const showPhoto = !!teacher.photoUrl && failedUrl !== teacher.photoUrl;
+  const profileUrl = safeHref(teacher.profileUrl);
+  const initials = teacher.name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("");
 
   return (
     <TiltCard
-      maxTilt={6}
+      maxTilt={3}
+      glare={false}
       className={cn(
-        "group relative aspect-[3/4] w-full overflow-hidden rounded-[20px] border bg-surface transition-[border-color,box-shadow] duration-300",
-        // restrained green glow — slightly stronger on the active card
-        active
-          ? "border-border-strong shadow-[0_20px_50px_-24px_color-mix(in_srgb,var(--brand)_65%,transparent)]"
-          : "border-border shadow-[0_20px_50px_-28px_color-mix(in_srgb,var(--brand)_40%,transparent)] hover:border-border-strong hover:shadow-[0_20px_50px_-24px_color-mix(in_srgb,var(--brand)_60%,transparent)]",
+        "teacher-profile group overflow-hidden rounded-[26px] border-2 border-fg bg-surface",
+        active && "teacher-profile--active",
       )}
     >
-      {showPhoto ? (
-        <img
-          src={teacher.photoUrl!}
-          alt={teacher.name}
-          loading="lazy"
-          decoding="async"
-          onError={() => setImgFailed(true)}
-          className="absolute inset-0 h-full w-full scale-[1.06] object-cover object-top transition-transform duration-700 ease-out group-hover:scale-[1.12] motion-reduce:transition-none motion-reduce:group-hover:scale-[1.06]"
-        />
-      ) : (
-        <div
-          aria-hidden
-          className="absolute inset-0 flex items-center justify-center bg-brand-subtle"
-        >
-          <span className="text-6xl font-extrabold tracking-tight text-brand-subtle-fg">
-            {initials(teacher.name)}
-          </span>
-        </div>
-      )}
-
-      {/* readability gradient — keeps the face clear, text legible */}
-      <div
-        aria-hidden
-        className="absolute inset-0 bg-[linear-gradient(to_top,rgba(0,0,0,0.92)_0%,rgba(0,0,0,0.45)_38%,transparent_62%)]"
-      />
-
-      {/* text block — lower third */}
-      <div className="absolute inset-x-0 bottom-0 p-5">
+      <div className="teacher-photo relative aspect-[4/4.3] overflow-hidden border-b-2 border-fg bg-brand-subtle">
+        {showPhoto ? (
+          // CMS image hosts vary; a native image also supports the error fallback.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={teacher.photoUrl!}
+            alt={teacher.name}
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailedUrl(teacher.photoUrl!)}
+            className="h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-105 motion-reduce:transform-none"
+          />
+        ) : (
+          <div aria-hidden="true" className="teacher-monogram">
+            <span className="teacher-monogram-ring" />
+            <span>{initials}</span>
+            <Sparkles className="absolute top-5 right-5 size-7" />
+          </div>
+        )}
         {teacher.badge && (
-          <span className="mb-2.5 inline-flex items-center rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-semibold tracking-wide text-white backdrop-blur-sm">
+          <span className="absolute top-4 left-4 rounded-full border border-fg bg-highlight px-3 py-1 text-xs font-semibold text-fg">
             {teacher.badge}
           </span>
         )}
-        <span aria-hidden className="mb-2 block h-0.5 w-6 rounded-full bg-brand" />
-        <h3 className="text-lg leading-snug font-bold text-white">{teacher.name}</h3>
-        {teacher.title && <p className="mt-0.5 text-sm text-white/75">{teacher.title}</p>}
+      </div>
+      <div className="p-5 sm:p-6">
+        <h3 className="text-xl leading-tight font-bold tracking-tight text-fg">
+          {teacher.name}
+        </h3>
+        <p className="mt-2 text-sm text-fg-muted">
+          {teacher.title || t("teacherRole")}
+        </p>
         {teacher.achievement && (
-          <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-white/85">
-            <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-accent" />
+          <p className="mt-4 inline-flex rounded-full border border-fg bg-highlight px-3 py-1.5 text-xs font-semibold text-fg">
             {teacher.achievement}
           </p>
         )}
-        {safeHref(teacher.profileUrl) && (
+        {profileUrl && (
           <a
-            href={safeHref(teacher.profileUrl)}
+            href={profileUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-3 inline-flex items-center gap-1 rounded-md text-xs font-semibold text-white/70 underline-offset-4 transition-colors hover:text-white hover:underline focus-visible:text-white"
+            className="editorial-link mt-4 w-full text-fg"
           >
             {t("teachersViewProfile")}
-            <ArrowUpRight className="size-3.5" aria-hidden />
+            <ArrowUpRight className="size-4" />
           </a>
         )}
       </div>
