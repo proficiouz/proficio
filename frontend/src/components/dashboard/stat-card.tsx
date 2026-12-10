@@ -56,7 +56,7 @@ export function StatCard({
       <div className="relative flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-sm text-fg-muted">{label}</p>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-fg tabular-nums">{value}</p>
+          <p className="mt-2 text-3xl font-extrabold tracking-[-0.04em] text-fg tabular-nums">{value}</p>
           {hint && <p className="mt-1 text-xs text-fg-subtle">{hint}</p>}
         </div>
         {Icon && (

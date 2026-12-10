@@ -6,10 +6,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { ArrowUpRight, Eye, EyeOff, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "@/i18n/navigation";
-import { SpecularButton } from "@/components/ui/specular-button";
+import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { authApi, ApiError } from "@/lib/api-client";
 import { routing } from "@/i18n/routing";
@@ -44,7 +44,10 @@ export function LoginForm() {
   async function onSubmit(values: Values) {
     setServerError(null);
     try {
-      const user = await authApi.login(values.phone.replace(/\s/g, ""), values.password);
+      const user = await authApi.login(
+        values.phone.replace(/\s/g, ""),
+        values.password,
+      );
       toast.success(t("welcomeBack"));
 
       // Cookie'lar o'rnatildi — to'liq yangilanish bilan o'tamiz, shunda
@@ -62,7 +65,8 @@ export function LoginForm() {
       window.location.assign(target);
       void user;
     } catch (err) {
-      const message = err instanceof ApiError ? err.message : tc("unknownError");
+      const message =
+        err instanceof ApiError ? err.message : tc("unknownError");
       setServerError(message);
     }
   }
@@ -90,7 +94,11 @@ export function LoginForm() {
         />
       </Field>
 
-      <Field label={t("password")} error={errors.password?.message} htmlFor="password">
+      <Field
+        label={t("password")}
+        error={errors.password?.message}
+        htmlFor="password"
+      >
         <div className="relative">
           <Input
             id="password"
@@ -98,6 +106,7 @@ export function LoginForm() {
             autoComplete="current-password"
             placeholder={t("passwordPlaceholder")}
             aria-invalid={!!errors.password}
+            aria-describedby={errors.password ? "password-error" : undefined}
             className="pr-10"
             {...register("password")}
           />
@@ -105,11 +114,14 @@ export function LoginForm() {
             type="button"
             onClick={() => setShowPass((v) => !v)}
             className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-fg-subtle hover:text-fg"
-            aria-label={showPass ? "Hide password" : "Show password"}
-            title={showPass ? "Hide password" : "Show password"}
-            tabIndex={-1}
+            aria-label={t(showPass ? "hidePassword" : "showPassword")}
+            title={t(showPass ? "hidePassword" : "showPassword")}
           >
-            {showPass ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            {showPass ? (
+              <EyeOff className="size-4" />
+            ) : (
+              <Eye className="size-4" />
+            )}
           </button>
         </div>
       </Field>
@@ -123,19 +135,9 @@ export function LoginForm() {
         </Link>
       </div>
 
-      <SpecularButton
+      <Button
         type="submit"
         size="lg"
-        radius={12}
-        tint="#4D7CFF"
-        tintOpacity={1}
-        textColor="#06122E"
-        lineColor="#A9BAFF"
-        baseColor="#1E3A8A"
-        intensity={1.15}
-        shineSize={10}
-        shineFade={40}
-        thickness={1.5}
         disabled={isSubmitting}
         className="w-full"
       >
@@ -145,13 +147,19 @@ export function LoginForm() {
             {t("loggingIn")}
           </>
         ) : (
-          t("loginButton")
+          <>
+            {t("loginButton")}
+            <ArrowUpRight className="size-5" />
+          </>
         )}
-      </SpecularButton>
+      </Button>
 
       <p className="text-center text-sm text-fg-muted">
         {t("noAccount")}{" "}
-        <Link href="/register" className="font-medium text-brand hover:underline">
+        <Link
+          href="/register"
+          className="font-medium text-brand hover:underline"
+        >
           {t("registerButton")}
         </Link>
       </p>

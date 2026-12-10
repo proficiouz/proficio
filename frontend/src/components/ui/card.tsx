@@ -15,8 +15,9 @@ export function Card({
 }: React.ComponentProps<"div"> & { interactive?: boolean }) {
   return (
     <div
+      data-slot="card"
       className={cn(
-        "rounded-[18px] border border-border bg-surface",
+        "rounded-3xl border-2 border-border bg-surface",
         interactive && "lift hover:border-border-strong",
         className,
       )}

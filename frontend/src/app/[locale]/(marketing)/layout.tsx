@@ -14,9 +14,9 @@ export default async function MarketingLayout({
   setRequestLocale(locale);
 
   return (
-    <div className="pf-light flex min-h-dvh flex-col overflow-x-clip bg-bg text-fg">
+    <div id="top" className="marketing-shell pf-light flex min-h-dvh flex-col overflow-x-clip bg-bg text-fg">
       <SiteHeader />
-      <main className="flex-1 overflow-x-clip pb-28">{children}</main>
+      <main className="flex-1 overflow-x-clip">{children}</main>
       <SiteFooter />
       <FloatingNav />
     </div>

@@ -73,7 +73,7 @@ const LOCKUPS = {
 export function BrandImage({
   className,
   priority = false,
-  tone = "dark",
+  tone = "light",
   full = false,
 }: {
   className?: string;
@@ -105,7 +105,7 @@ export function Brand({
   showText = true,
   animated = false,
   variant = "image",
-  tone = "dark",
+  tone = "light",
 }: {
   className?: string;
   size?: keyof typeof SIZE;

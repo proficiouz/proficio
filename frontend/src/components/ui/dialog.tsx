@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { useTranslations } from "next-intl";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +24,7 @@ export const DialogContent = React.forwardRef<
     fullscreen?: boolean;
   }
 >(function DialogContent({ className, children, hideClose, fullscreen, ...props }, ref) {
+  const t = useTranslations("common");
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="anim-fade fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px]" />
@@ -38,7 +40,7 @@ export const DialogContent = React.forwardRef<
               )
             : cn(
                 "anim-dialog fixed left-1/2 top-1/2 z-50 max-h-[min(92dvh,720px)] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2",
-                "overflow-y-auto overscroll-contain rounded-[12px] border border-border bg-surface shadow-lg",
+                "overflow-y-auto overscroll-contain rounded-3xl border-2 border-fg bg-surface shadow-[6px_6px_0_#0a103040]",
                 "max-sm:max-h-[92dvh]",
                 className,
               )
@@ -49,7 +51,7 @@ export const DialogContent = React.forwardRef<
         {!hideClose && (
           <DialogPrimitive.Close
             className="absolute right-4 top-4 rounded-[6px] p-1 text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
-            aria-label="Close"
+            aria-label={t("close")}
           >
             <X className="size-4" />
           </DialogPrimitive.Close>

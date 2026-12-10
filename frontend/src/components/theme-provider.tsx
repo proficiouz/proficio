@@ -2,9 +2,7 @@
 
 import * as React from "react";
 
-// Dark-only theme provider — white/light theme deleted entirely.
-// Keeps the old `useTheme` / `ThemeProvider` API so existing imports keep working,
-// but the app is always dark: `<html>` always has `.dark`, `color-scheme: dark`.
+// Keep the existing theme API while applying the shared Proficio palette.
 
 interface UseThemeProps {
   themes: string[];
@@ -21,12 +19,12 @@ export function useTheme(): UseThemeProps {
   const ctx = React.useContext(ThemeContext);
   if (ctx) return ctx;
   return {
-    themes: ["dark"],
+    themes: ["light"],
     setTheme: () => {},
-    theme: "dark",
-    resolvedTheme: "dark",
+    theme: "light",
+    resolvedTheme: "light",
     systemTheme: undefined,
-    forcedTheme: "dark",
+    forcedTheme: "light",
   };
 }
 
@@ -43,37 +41,45 @@ interface ThemeProviderProps extends React.PropsWithChildren {
   nonce?: string;
 }
 
-export function ThemeProvider({ children, storageKey = "theme" }: ThemeProviderProps) {
-  // Enforce dark on mount + clean up any stale light/system preference.
+export function ThemeProvider({
+  children,
+  storageKey = "theme",
+}: ThemeProviderProps) {
+  // Clear the previous dark preference so portalled UI shares the page theme.
   React.useEffect(() => {
     try {
       localStorage.removeItem(storageKey);
-      localStorage.setItem(storageKey, "dark");
+      localStorage.setItem(storageKey, "light");
     } catch {}
     const el = document.documentElement;
-    el.classList.add("dark");
-    el.style.colorScheme = "dark";
+    el.classList.remove("dark");
+    el.classList.add("light");
+    el.style.colorScheme = "light";
   }, [storageKey]);
 
   const setTheme = React.useCallback(() => {
-    // No-op — dark only. Keep `.dark` enforced in case something removes it.
     if (typeof document !== "undefined") {
-      document.documentElement.classList.add("dark");
-      document.documentElement.style.colorScheme = "dark";
+      document.documentElement.classList.remove("dark");
+      document.documentElement.classList.add("light");
+      document.documentElement.style.colorScheme = "light";
     }
   }, []) as React.Dispatch<React.SetStateAction<string>>;
 
   const providerValue = React.useMemo<UseThemeProps>(
     () => ({
-      theme: "dark",
+      theme: "light",
       setTheme,
-      forcedTheme: "dark",
-      resolvedTheme: "dark",
+      forcedTheme: "light",
+      resolvedTheme: "light",
       systemTheme: undefined,
-      themes: ["dark"],
+      themes: ["light"],
     }),
     [setTheme],
   );
 
-  return <ThemeContext.Provider value={providerValue}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={providerValue}>
+      {children}
+    </ThemeContext.Provider>
+  );
 }

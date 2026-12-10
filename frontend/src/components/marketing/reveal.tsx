@@ -1,12 +1,8 @@
 "use client";
 
-import * as React from "react";
-import { cn } from "@/lib/utils";
+import { motion, useReducedMotion } from "motion/react";
 
-/**
- * Scroll-reveal: element ekranga kirganda yumshoq paydo bo'ladi.
- * `delay` bilan ketma-ket (stagger) effekt beriladi.
- */
+/** Shared, once-only scroll entrance that respects reduced motion. */
 export function Reveal({
   children,
   className,
@@ -16,32 +12,20 @@ export function Reveal({
   className?: string;
   delay?: number;
 }) {
-  const ref = React.useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = React.useState(false);
-
-  React.useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setVisible(true);
-          io.disconnect();
-        }
-      },
-      { threshold: 0.1, rootMargin: "0px 0px -48px 0px" },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-
+  const reduce = useReducedMotion();
   return (
-    <div
-      ref={ref}
-      className={cn("reveal", visible && "is-visible", className)}
-      style={visible && delay ? { animationDelay: `${delay}ms` } : undefined}
+    <motion.div
+      className={className}
+      initial={{ opacity: 0, y: reduce ? 0 : 26 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.08 }}
+      transition={{
+        duration: reduce ? 0 : 0.65,
+        delay: reduce ? 0 : delay / 1000,
+        ease: [0.22, 1, 0.36, 1],
+      }}
     >
       {children}
-    </div>
+    </motion.div>
   );
 }

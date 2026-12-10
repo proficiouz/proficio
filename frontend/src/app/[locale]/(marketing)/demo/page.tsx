@@ -39,17 +39,17 @@ export default async function DemoListingPage({ params }: { params: Promise<{ lo
   const exams = await getDemoMockExams();
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
+    <div className="public-page site-container section-space">
       {/* Hero */}
-      <div className="mx-auto max-w-3xl text-center">
+      <div className="max-w-5xl">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-fg-muted">
           <FlaskConical className="size-3.5 text-brand" />
           {t("demoTitle")} · {tc("demo")}
         </span>
-        <h1 className="mt-4 text-3xl font-bold tracking-tight text-balance text-fg sm:text-4xl">
+        <h1 className="mt-4 public-page-title">
           {t("demoHeroTitle")}
         </h1>
-        <p className="mt-3 text-pretty text-fg-muted sm:text-lg">{t("demoHeroSubtitle")}</p>
+        <p className="mt-6 max-w-2xl text-pretty leading-relaxed text-fg-muted sm:text-lg">{t("demoHeroSubtitle")}</p>
         <p className="mt-2 text-xs text-fg-subtle">{t("demoTryHint")}</p>
       </div>
 
@@ -70,7 +70,7 @@ export default async function DemoListingPage({ params }: { params: Promise<{ lo
         <>
           <div className="mx-auto mt-6 flex max-w-3xl items-center justify-between gap-4 border-y border-border py-3 text-sm text-fg-muted">
             <span>
-              {exams.length} demo {exams.length === 1 ? "exam" : "exams"}
+              {t("demoCount", { count: exams.length })}
             </span>
             <span className="text-xs">{t("demoSubtitle")}</span>
           </div>
@@ -78,7 +78,7 @@ export default async function DemoListingPage({ params }: { params: Promise<{ lo
           <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {exams.map((exam) => (
               <Link key={exam.id} href={`/demo/mock/${exam.id}`} className="group block h-full">
-                <Card className="flex h-full flex-col p-5 transition-colors group-hover:border-border-strong">
+                <Card className="news-card flex h-full flex-col p-7">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="brand">{MOCK_TYPE_LABEL[exam.type] ?? exam.type}</Badge>
                     <Badge variant="success">{tc("demo")}</Badge>
@@ -123,7 +123,7 @@ export default async function DemoListingPage({ params }: { params: Promise<{ lo
                     <span
                       className={cn(
                         buttonVariants({ size: "sm" }),
-                        "w-full justify-center group-hover:bg-brand-hover",
+                        "w-full justify-center",
                       )}
                     >
                       {t("demoStart")}

@@ -10,7 +10,6 @@ import { Avatar } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/feedback";
 import { CountUp } from "@/components/marketing/count-up";
 import { useMe } from "@/hooks/use-me";
-import { cn } from "@/lib/utils";
 
 const SECTIONS = [
   { hash: "courses", key: "navCourses" },
@@ -30,10 +29,27 @@ export function SiteHeader() {
   const { data: me, isLoading: meLoading } = useMe();
   const isLoggedIn = !!me?.user;
   const [open, setOpen] = React.useState(false);
+  const [scrolled, setScrolled] = React.useState(false);
+
+  React.useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
   return (
-    <header className="sticky top-0 z-40">
-      <div className="flex h-20 items-center justify-between gap-2 px-4 sm:px-8 lg:px-14 xl:px-20">
+    <header className="site-header sticky top-0 z-40" data-scrolled={scrolled}>
+      <div className="site-container flex h-20 items-center justify-between gap-2 sm:h-24">
         <Link
           href="/"
           aria-label="Proficio"
@@ -74,9 +90,10 @@ export function SiteHeader() {
           <Button
             variant="ghost"
             size="icon-sm"
-            className="text-fg xl:hidden"
-            aria-label="Menu"
+            className="text-fg sm:hidden"
+            aria-label={t(open ? "closeMenu" : "openMenu")}
             aria-expanded={open}
+            aria-controls="mobile-site-menu"
             onClick={() => setOpen((v) => !v)}
           >
             {open ? <X /> : <Menu />}
@@ -86,7 +103,8 @@ export function SiteHeader() {
 
       {open && (
         <div
-          className="anim-fade relative max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-t-2 border-fg/20 bg-surface xl:hidden"
+          id="mobile-site-menu"
+          className="anim-fade absolute inset-x-0 max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain border-y-2 border-fg bg-surface shadow-xl sm:hidden"
           data-state="open"
         >
           <nav className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-3 text-fg sm:px-6">
@@ -121,7 +139,9 @@ export function SiteHeader() {
                   className="inline-flex items-center gap-2 rounded-full p-1"
                 >
                   <Avatar name={me.user.name} size="sm" />
-                  <span className="pr-2 text-sm font-medium text-fg">{me.user.name}</span>
+                  <span className="pr-2 text-sm font-medium text-fg">
+                    {me.user.name}
+                  </span>
                 </Link>
               ) : (
                 <div className="flex items-center gap-2">

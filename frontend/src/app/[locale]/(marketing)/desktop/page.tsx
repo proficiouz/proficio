@@ -34,8 +34,8 @@ export default async function DesktopPage({ params }: { params: Promise<{ locale
         <div className="anim-float absolute -top-20 left-[8%] size-52 rounded-full bg-brand/10 blur-3xl sm:size-64" />
         <div className="anim-float-slow absolute top-10 right-[6%] hidden size-72 rounded-full bg-accent/10 blur-3xl sm:block" />
       </div>
-    <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
-      <div className="mx-auto max-w-3xl text-center">
+    <div className="public-page site-container section-space">
+      <div className="mx-auto max-w-5xl text-center">
         <Reveal>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-fg-muted">
           <MonitorDown className="size-3.5 text-brand" aria-hidden />
@@ -43,7 +43,7 @@ export default async function DesktopPage({ params }: { params: Promise<{ locale
         </span>
         </Reveal>
         <Reveal delay={90}>
-        <h1 className="mt-4 text-3xl font-bold tracking-tight text-balance text-fg sm:text-4xl">
+        <h1 className="mt-4 public-page-title">
           {t("desktopTitle")}
         </h1>
         </Reveal>

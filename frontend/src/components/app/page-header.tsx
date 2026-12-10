@@ -23,10 +23,10 @@ export function PageHeader({
       <div className="flex min-w-0 items-start gap-2.5">
         <span
           aria-hidden
-          className="mt-1 h-6 w-1 shrink-0 rounded-full bg-gradient-to-b from-brand to-accent sm:mt-1.5 sm:h-7"
+          className="mt-2 size-3 shrink-0 rounded-full border-2 border-fg bg-highlight sm:mt-3"
         />
         <div className="min-w-0">
-          <h1 className="text-xl font-bold tracking-tight text-fg sm:text-2xl">{title}</h1>
+          <h1 className="text-2xl font-extrabold tracking-[-0.04em] text-fg sm:text-3xl">{title}</h1>
           {description && <p className="mt-1 text-sm text-pretty text-fg-muted">{description}</p>}
         </div>
       </div>
