@@ -10,7 +10,8 @@
  *
  * DIQQAT: o'chirish ortga qaytmaydi. Oldin backup oling:
  *   npm run db:backup
- * Admin qo'shgan (isDemo=false) imtihonlarga tegilmaydi.
+ * Admin qo'shgan imtihonlarga tegilmaydi (isDemo=false).
+ * Faqat platform kutubxonasi (centerId=NULL) demo qatorlari o'chiriladi (§11.7).
  */
 import { PrismaClient } from '@prisma/client';
 import 'dotenv/config';
@@ -36,7 +37,7 @@ function safeUnlink(key: string | null | undefined): boolean {
 async function main() {
   // 1. Demo testlar + audio fayllar
   const demoTests = await prisma.test.findMany({
-    where: { isDemo: true },
+    where: { isDemo: true, centerId: null },
     select: { id: true, title: true, questions: { select: { audioUrl: true } } },
   });
   let files = 0;
@@ -47,11 +48,11 @@ async function main() {
       if (safeUnlink(key)) files += 1;
     }
   }
-  const delTests = await prisma.test.deleteMany({ where: { isDemo: true } });
+  const delTests = await prisma.test.deleteMany({ where: { isDemo: true, centerId: null } });
 
   // 2. Demo mocklar + media fayllar
   const demoMocks = await prisma.mockExam.findMany({
-    where: { isDemo: true },
+    where: { isDemo: true, centerId: null },
     select: {
       id: true,
       title: true,
@@ -74,7 +75,7 @@ async function main() {
       }
     }
   }
-  const delMocks = await prisma.mockExam.deleteMany({ where: { isDemo: true } });
+  const delMocks = await prisma.mockExam.deleteMany({ where: { isDemo: true, centerId: null } });
 
   console.log(`O'chirildi: ${delTests.count} ta demo test, ${delMocks.count} ta demo mock.`);
   console.log(`Storage'dan ${files} ta fayl tozalandi.`);

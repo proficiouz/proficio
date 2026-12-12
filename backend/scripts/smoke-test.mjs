@@ -51,7 +51,8 @@ async function login(email, password) {
   return r.json.data;
 }
 
-const today = new Date().toISOString().slice(0, 10);
+// Server day boundary is Asia/Tashkent (main.ts TZ) — UTC date differs late evening.
+const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Tashkent' });
 const now = new Date();
 const MONTH = now.getMonth() + 1;
 const YEAR = now.getFullYear();
@@ -83,22 +84,46 @@ const YEAR = now.getFullYear();
   check('token yo\'q -> 401', noAuth.status === 401 && noAuth.json.error.code === 'UNAUTHORIZED', noAuth.json);
 
   const rnd = Date.now().toString().slice(-7);
-  const reg = await call('POST', '/auth/register', { body: { name: 'Yangi O\'quvchi', email: `smoke${rnd}a@example.com`, password: 'Test123!', role: 'student' } });
-  check('POST /auth/register student -> 100 ball', reg.json.success && reg.json.data.user.role === 'student', reg.json.error ?? reg.json.data?.user);
-  const newMe = await call('GET', '/auth/me', { token: reg.json.data.accessToken });
-  check('yangi student 100 ball oldi', newMe.json.data.profile.currentPoints === 100, newMe.json.data.profile);
-  // Tasdiqlanmagan email gate (AUTH_REQUIRE_VERIFIED_EMAIL=true bo'lsa):
-  // /auth/me ochiq, qolgan himoyalangan endpointlar 403 EMAIL_VERIFICATION_REQUIRED.
-  if (newMe.json.data.emailVerificationRequired) {
-    const gated = await call('GET', '/groups', { token: reg.json.data.accessToken });
-    check('tasdiqlanmagan email -> 403 EMAIL_VERIFICATION_REQUIRED', gated.status === 403 && gated.json.error.code === 'EMAIL_VERIFICATION_REQUIRED', gated.json);
-  } else {
-    check('verified-email gate yoqilmagan (env) — tekshiruv o\'tkazib yuborildi', true);
-  }
-  const regAdmin = await call('POST', '/auth/register', { body: { name: 'Hacker', email: `smoke${rnd}b@example.com`, password: 'Test123!', role: 'admin' } });
-  check('register orqali admin bo\'lib bo\'lmaydi -> 400', regAdmin.status === 400 && regAdmin.json.error.code === 'VALIDATION_ERROR', regAdmin.json);
-  const dup = await call('POST', '/auth/register', { body: { name: 'Boshqa Odam', email: `smoke${rnd}a@example.com`, password: 'Test123!', role: 'student' } });
+
+  // Phase 3: username identifier login (case-insensitive); email alias above still works
+  const byUsername = await call('POST', '/auth/login', { body: { identifier: 'PROFICIO.STUDENT', password: 'Student123!' } });
+  check('username bilan login', byUsername.json.success === true && byUsername.json.data.user.role === 'student' && byUsername.json.data.user.username === 'proficio.student', byUsername.json);
+
+  // Phase 3: public registration removed — staff provisioning is the only path
+  const regRoute = await call('POST', '/auth/register', { body: { name: 'Yangi O\'quvchi', email: `smoke${rnd}a@example.com`, password: 'Test123!', role: 'student' } });
+  check('POST /auth/register olib tashlangan -> 404', regRoute.status === 404, regRoute.json);
+
+  const provisioned = await call('POST', '/users', { token: admin.accessToken, body: { name: 'Yangi O\'quvchi', role: 'student' } });
+  check('admin student yaratadi (emailsiz, parolsiz) + credentials', provisioned.json.success && provisioned.json.data.user.role === 'student' && !!provisioned.json.data.credentials?.temporaryPassword && provisioned.json.data.credentials.temporaryPassword.length === 10, provisioned.json.data);
+  const regUsername = provisioned.json.data.credentials.username;
+  const regTemp = provisioned.json.data.credentials.temporaryPassword;
+  const regId = provisioned.json.data.user.id;
+
+  const tempLogin = await call('POST', '/auth/login', { body: { identifier: regUsername, password: regTemp } });
+  check('vaqtinchalik parol bilan login', tempLogin.json.success === true, tempLogin.json);
+  const meTemp = await call('GET', '/auth/me', { token: tempLogin.json.data.accessToken });
+  check('mustChangePassword=true + 100 ball', meTemp.json.data.user.mustChangePassword === true && meTemp.json.data.profile.currentPoints === 100, meTemp.json.data);
+  const gated = await call('GET', '/groups', { token: tempLogin.json.data.accessToken });
+  check('mustChange -> 403 PASSWORD_CHANGE_REQUIRED', gated.status === 403 && gated.json.error.code === 'PASSWORD_CHANGE_REQUIRED', gated.json);
+  const pwChange = await call('PATCH', '/auth/me/password', { token: tempLogin.json.data.accessToken, body: { currentPassword: regTemp, newPassword: 'NewPass123!' } });
+  check('parolni almashtirish', pwChange.json.success === true, pwChange.json);
+  const afterChange = await call('POST', '/auth/login', { body: { identifier: regUsername, password: 'NewPass123!' } });
+  check('yangi parol bilan login', afterChange.json.success === true, afterChange.json);
+
+  const dup = await call('POST', '/users', { token: admin.accessToken, body: { name: 'Boshqa Odam', email: 'student@demo.proficio.uz', role: 'student' } });
   check('takroriy email -> 409 EMAIL_TAKEN', dup.status === 409 && dup.json.error.code === 'EMAIL_TAKEN', dup.json);
+
+  // Staff reset: new temporary password once, old refresh tokens revoked
+  const reset = await call('POST', `/users/${regId}/reset-password`, { token: admin.accessToken });
+  check('staff reset-password credentials', reset.json.success && !!reset.json.data.credentials?.temporaryPassword, reset.json.data);
+  const resetTemp = reset.json.data.credentials.temporaryPassword;
+  const oldRefresh = await call('POST', '/auth/refresh', { body: { refreshToken: afterChange.json.data.refreshToken } });
+  check('resetdan keyin eski refresh -> 401', oldRefresh.status === 401, oldRefresh.status);
+  const resetLogin = await call('POST', '/auth/login', { body: { identifier: regUsername, password: resetTemp } });
+  check('reset paroli bilan login', resetLogin.json.success === true, resetLogin.json);
+  await call('PATCH', '/auth/me/password', { token: resetLogin.json.data.accessToken, body: { currentPassword: resetTemp, newPassword: 'NewPass123!' } });
+  const finalLogin = await call('POST', '/auth/login', { body: { identifier: regUsername, password: 'NewPass123!' } });
+  const reg = { json: finalLogin.json };
 
   console.log('\n== RBAC ==');
   const studentTriesUsers = await call('GET', '/users', { token: student.accessToken });
@@ -126,9 +151,22 @@ const YEAR = now.getFullYear();
 
   // Begona o'qituvchi/guruh — RBAC scoping tekshiruvi uchun
   const teacher2 = await call('POST', '/users', { token: admin.accessToken, body: { name: 'Ikkinchi Ustoz', email: `smoke${rnd}t@example.com`, password: 'Test123!', role: 'teacher' } });
-  const group2 = await call('POST', '/groups', { token: admin.accessToken, body: { name: `Begona guruh ${rnd}`, teacherId: teacher2.json.data.id } });
+  const group2 = await call('POST', '/groups', { token: admin.accessToken, body: { name: `Begona guruh ${rnd}`, teacherId: teacher2.json.data.user.id } });
   const student3 = await call('POST', '/users', { token: admin.accessToken, body: { name: 'Begona O\'quvchi', email: `smoke${rnd}s@example.com`, password: 'Test123!', role: 'student', groupId: group2.json.data.id } });
   check('POST /users (admin xodim/o\'quvchi yaratadi)', teacher2.json.success && student3.json.success, student3.json.error);
+
+  // Phase 3 bulk import: dry-run validation report, then all-or-nothing commit with shared parent
+  const bulkGroupName = groups.json.data[0].name;
+  const bulkDryBad = await call('POST', '/users/bulk', { token: admin.accessToken, body: { dryRun: true, rows: [{ name: 'Bulk Yomon', role: 'student', group: bulkGroupName, email: 'student@demo.proficio.uz' }] } });
+  check('bulk dry-run xato hisoboti', bulkDryBad.json.success && bulkDryBad.json.data.valid === false && bulkDryBad.json.data.errors.length >= 1, bulkDryBad.json.data);
+  const bulk = await call('POST', '/users/bulk', { token: admin.accessToken, body: { rows: [
+    { name: "Bulk O'quvchi Bir", role: 'student', group: bulkGroupName, parentName: 'Bulk Ota', parentKey: 'bulk-ota' },
+    { name: "Bulk O'quvchi Ikki", role: 'student', group: bulkGroupName, parentKey: 'bulk-ota' },
+  ] } });
+  check('bulk commit + shared parent credentials', bulk.json.success && bulk.json.data.created.length === 2 && bulk.json.data.credentials.length === 3, bulk.json.data);
+  const bulkCred = (bulk.json.data?.credentials ?? []).find((c) => c.name === "Bulk O'quvchi Bir");
+  const bulkLogin = bulkCred ? await call('POST', '/auth/login', { body: { identifier: bulkCred.username, password: bulkCred.temporaryPassword } }) : null;
+  check('bulk student username bilan kira oladi', bulkLogin?.json.success === true, bulkLogin?.json);
 
   console.log('\n== ATTENDANCE ==');
   // Avval hammasini "keldi", so'ng birini "kelmadi" — ota-onaga xabar shu o'zgarishda ketadi
@@ -184,7 +222,7 @@ const YEAR = now.getFullYear();
   const ownNewStudent = await call('POST', `/points/${reg.json.data.user.id}/adjust`, { token: teacher.accessToken, body: { change: 5, reason: 'O\'z guruhidagi o\'quvchi' } });
   check('teacher o\'z guruhidagi o\'quvchiga ball beradi', ownNewStudent.json.success, ownNewStudent.json);
 
-  const foreignStudent = await call('POST', `/points/${student3.json.data.id}/adjust`, { token: teacher.accessToken, body: { change: 5, reason: 'begona' } });
+  const foreignStudent = await call('POST', `/points/${student3.json.data.user.id}/adjust`, { token: teacher.accessToken, body: { change: 5, reason: 'begona' } });
   check('teacher begona guruh o\'quvchisiga ball bera olmaydi -> 403', foreignStudent.status === 403 && foreignStudent.json.error.code === 'FORBIDDEN', foreignStudent.json);
 
   const adminBig = await call('POST', `/points/${student.user.id}/adjust`, { token: admin.accessToken, body: { change: 50, reason: 'Admin bonus' } });
@@ -234,8 +272,8 @@ const YEAR = now.getFullYear();
   const teacherPay = await call('GET', '/payments', { token: teacher.accessToken });
   check('teacher /payments faqat o\'z guruhlari (begona yo\'q)',
     teacherPay.json.success && teacherPay.json.data.some((p) => p.studentId === student2.user.id) &&
-    teacherPay.json.data.every((p) => p.studentId !== student3.json.data.id), teacherPay.json.data?.length);
-  const teacherPayForeign = await call('GET', `/payments?studentId=${student3.json.data.id}`, { token: teacher.accessToken });
+    teacherPay.json.data.every((p) => p.studentId !== student3.json.data.user.id), teacherPay.json.data?.length);
+  const teacherPayForeign = await call('GET', `/payments?studentId=${student3.json.data.user.id}`, { token: teacher.accessToken });
   check('teacher begona o\'quvchi to\'lovini ko\'ra olmaydi -> 403 FORBIDDEN',
     teacherPayForeign.status === 403 && teacherPayForeign.json.error.code === 'FORBIDDEN', teacherPayForeign.json);
 
@@ -246,7 +284,7 @@ const YEAR = now.getFullYear();
   check('teacher o\'z guruhiga to\'lov belgilaydi', teacherBulkOwn.json.success && teacherBulkOwn.json.data.updated === 1, teacherBulkOwn.json);
   const teacherBulkForeign = await call('PUT', '/payments/bulk', {
     token: teacher.accessToken,
-    body: { year: YEAR, records: [{ studentId: student3.json.data.id, month: MONTH, state: 'paid', amount: 1 }] },
+    body: { year: YEAR, records: [{ studentId: student3.json.data.user.id, month: MONTH, state: 'paid', amount: 1 }] },
   });
   check('teacher begona guruhga to\'lov belgilay olmaydi -> 403 FORBIDDEN',
     teacherBulkForeign.status === 403 && teacherBulkForeign.json.error.code === 'FORBIDDEN', teacherBulkForeign.json);
@@ -254,7 +292,7 @@ const YEAR = now.getFullYear();
   const teacherDebtors = await call('GET', '/payments/debtors', { token: teacher.accessToken });
   check('teacher debtors faqat o\'z guruhlari (begona yo\'q)',
     teacherDebtors.json.success && teacherDebtors.json.data.some((d) => d.studentId === student.user.id) &&
-    teacherDebtors.json.data.every((d) => d.studentId !== student3.json.data.id),
+    teacherDebtors.json.data.every((d) => d.studentId !== student3.json.data.user.id),
     teacherDebtors.json.data?.map((d) => `${d.name}:${d.state}`));
 
   // Bloklangan o'quvchi: status belgilash rad etiladi, tarix o'chirilmaydi
@@ -717,7 +755,7 @@ const YEAR = now.getFullYear();
   check('admin deaktivatsiya qiladi (Phase 2)', del.json.success, del.json);
   const del2 = await call('DELETE', `/users/${reg.json.data.user.id}`, { token: superA.accessToken, headers: { 'x-acting-center': CENTER_ONE_ID } });
   check('acting super_admin ham deaktivatsiya qiladi', del2.json.success, del2.json);
-  const deadLogin = await call('POST', '/auth/login', { body: { email: `smoke${rnd}a@example.com`, password: 'Test123!' } });
+  const deadLogin = await call('POST', '/auth/login', { body: { identifier: regUsername, password: 'NewPass123!' } });
   check('deaktiv foydalanuvchi kira olmaydi -> 403 USER_DEACTIVATED', deadLogin.status === 403 && deadLogin.json.error.code === 'USER_DEACTIVATED', deadLogin.json);
   const deadToken = await call('GET', '/auth/me', { token: reg.json.data.accessToken });
   check('deaktivatsiyadan keyin eski token ishlamaydi', deadToken.status === 401 || deadToken.status === 403, deadToken.status);

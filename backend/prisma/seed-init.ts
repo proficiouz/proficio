@@ -19,12 +19,17 @@ const prisma = new PrismaClient();
 const CENTER_ONE_ID = '00000000-0000-4000-8000-000000000001';
 
 async function main() {
-  const email = (process.env.SEED_SUPER_ADMIN_EMAIL || '').trim().toLowerCase();
+  // Phase 3 (§11.7): email is optional; SEED_SUPER_ADMIN_USERNAME wins when set.
+  const emailRaw = (process.env.SEED_SUPER_ADMIN_EMAIL || '').trim().toLowerCase();
+  const email = emailRaw || null;
   const password = process.env.SEED_SUPER_ADMIN_PASSWORD;
   const name = process.env.SEED_SUPER_ADMIN_NAME || 'Super Admin';
+  const username =
+    (process.env.SEED_SUPER_ADMIN_USERNAME || '').trim().toLowerCase() ||
+    (email ? usernameBaseFromEmail(email, 'platform') : 'platform.superadmin');
 
-  if (!email || !password) {
-    throw new Error('.env da SEED_SUPER_ADMIN_EMAIL va SEED_SUPER_ADMIN_PASSWORD ko\'rsatilmagan');
+  if (!password) {
+    throw new Error(".env da SEED_SUPER_ADMIN_PASSWORD ko'rsatilmagan");
   }
 
   // --- Tizim sozlamalari ---
@@ -39,26 +44,25 @@ async function main() {
     create: { centerId: CENTER_ONE_ID, key: 'initialPoints', value: 100 },
   });
 
-  // --- Super admin ---
-  // Server operatori tomonidan yaratilgani uchun email tasdiqlangan deb belgilanadi
-  // (aks holda verified-email gate super adminning o'zini ham bloklaydi).
-  const existing = await prisma.user.findUnique({ where: { email } });
+  // --- Super admin (platform owner: centerId NULL) ---
+  // Email berilgan bo'lsa tasdiqlangan deb belgilanadi (gate super adminning
+  // o'zini ham bloklaydi); emailsiz akkaunt uchun gate qo'llanmaydi.
+  const existing = await prisma.user.findUnique({ where: { username } });
   if (existing) {
-    console.log(`Super admin allaqachon mavjud: ${email} (parol o'zgartirilmadi)`);
+    console.log(`Super admin allaqachon mavjud: ${username} (parol o'zgartirilmadi)`);
   } else {
     await prisma.user.create({
       data: {
         name,
-        // TEMP-PHASE1 (§5.7): platform owner — centerId NULL, platform.<local>
         centerId: null,
-        username: usernameBaseFromEmail(email, 'platform'),
+        username,
         email,
-        emailVerifiedAt: new Date(),
+        emailVerifiedAt: email ? new Date() : null,
         passwordHash: await bcrypt.hash(password, 12),
         role: 'super_admin',
       },
     });
-    console.log(`Super admin yaratildi: ${email}`);
+    console.log(`Super admin yaratildi: ${username}${email ? ` (${email})` : ''}`);
   }
 
   const counts = {

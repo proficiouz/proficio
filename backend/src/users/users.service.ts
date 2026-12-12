@@ -46,6 +46,7 @@ export class UsersService {
     return {
       id: u.id,
       name: u.name,
+      username: u.username,
       email: u.email,
       emailVerified: Boolean(u.emailVerifiedAt),
       pendingEmail: u.pendingEmail,
@@ -796,7 +797,9 @@ export class UsersService {
       ...(dto.role !== undefined ? { role: dto.role } : {}),
       ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
       ...(dto.telegramChatId !== undefined ? { telegramChatId: dto.telegramChatId } : {}),
-      ...(dto.password ? { passwordHash: await bcrypt.hash(dto.password, 12) } : {}),
+      ...(dto.password
+        ? { passwordHash: await bcrypt.hash(dto.password, 12), mustChangePassword: true }
+        : {}),
       ...(newEmail && emailChanged
         ? emailPending
           ? { pendingEmail: newEmail }

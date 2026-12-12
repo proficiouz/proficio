@@ -848,7 +848,10 @@ export class AuthService {
     const passwordHash = await bcrypt.hash(dto.password, 12);
     return this.tenant.runWithContext(this.contextForUser(user), async () => {
       await this.prisma.$transaction([
-        this.prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),
+        this.prisma.user.update({
+          where: { id: user.id },
+          data: { passwordHash, mustChangePassword: false },
+        }),
         this.prisma.refreshToken.deleteMany({ where: { userId: user.id } }),
       ]);
       await this.sendPasswordChanged(user).catch(() => undefined);
@@ -872,7 +875,10 @@ export class AuthService {
     }
     const passwordHash = await bcrypt.hash(dto.newPassword, 12);
     await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: { passwordHash, mustChangePassword: false },
+      }),
       this.prisma.refreshToken.deleteMany({ where: { userId: user.id } }),
     ]);
     await this.sendPasswordChanged(user).catch(() => undefined);

@@ -227,12 +227,13 @@ async function main() {
 
   console.log('Seed muvaffaqiyatli yakunlandi.');
   console.log('--- Kirish uchun akkauntlar ---');
-  console.log(`super_admin: ${superAdmin.email} / ${process.env.SEED_SUPER_ADMIN_PASSWORD || 'Super123!'}`);
-  console.log('admin:       admin@demo.proficio.uz / Admin123!');
-  console.log('teacher:     teacher@demo.proficio.uz / Teacher123!');
-  console.log('student:     student@demo.proficio.uz / Student123! (tasdiqlangan)');
-  console.log('student:     student2@demo.proficio.uz / Student123!');
-  console.log('parent:      parent@demo.proficio.uz / Parent123!');
+  console.log(`super_admin: ${superAdmin.username} (${superAdmin.email}) / ${process.env.SEED_SUPER_ADMIN_PASSWORD || 'Super123!'}`);
+  console.log('admin:       proficio.admin (admin@demo.proficio.uz) / Admin123!');
+  console.log('teacher:     proficio.teacher (teacher@demo.proficio.uz) / Teacher123!');
+  console.log('student:     proficio.student (student@demo.proficio.uz) / Student123! (tasdiqlangan)');
+  console.log('student:     proficio.student2 (student2@demo.proficio.uz) / Student123!');
+  console.log('parent:      proficio.parent (parent@demo.proficio.uz) / Parent123!');
+  console.log('Login by username or email both work (Phase 3).');
 }
 
 main()
