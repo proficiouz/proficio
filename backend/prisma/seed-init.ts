@@ -14,12 +14,12 @@ import 'dotenv/config';
 const prisma = new PrismaClient();
 
 async function main() {
-  const phone = process.env.SEED_SUPER_ADMIN_PHONE;
+  const email = (process.env.SEED_SUPER_ADMIN_EMAIL || '').trim().toLowerCase();
   const password = process.env.SEED_SUPER_ADMIN_PASSWORD;
   const name = process.env.SEED_SUPER_ADMIN_NAME || 'Super Admin';
 
-  if (!phone || !password) {
-    throw new Error('.env da SEED_SUPER_ADMIN_PHONE va SEED_SUPER_ADMIN_PASSWORD ko\'rsatilmagan');
+  if (!email || !password) {
+    throw new Error('.env da SEED_SUPER_ADMIN_EMAIL va SEED_SUPER_ADMIN_PASSWORD ko\'rsatilmagan');
   }
 
   // --- Tizim sozlamalari ---
@@ -35,19 +35,22 @@ async function main() {
   });
 
   // --- Super admin ---
-  const existing = await prisma.user.findUnique({ where: { phone } });
+  // Server operatori tomonidan yaratilgani uchun email tasdiqlangan deb belgilanadi
+  // (aks holda verified-email gate super adminning o'zini ham bloklaydi).
+  const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
-    console.log(`Super admin allaqachon mavjud: ${phone} (parol o'zgartirilmadi)`);
+    console.log(`Super admin allaqachon mavjud: ${email} (parol o'zgartirilmadi)`);
   } else {
     await prisma.user.create({
       data: {
         name,
-        phone,
-        passwordHash: await bcrypt.hash(password, 10),
+        email,
+        emailVerifiedAt: new Date(),
+        passwordHash: await bcrypt.hash(password, 12),
         role: 'super_admin',
       },
     });
-    console.log(`Super admin yaratildi: ${phone}`);
+    console.log(`Super admin yaratildi: ${email}`);
   }
 
   const counts = {

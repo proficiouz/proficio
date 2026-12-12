@@ -133,7 +133,7 @@ export class MockAccessService {
       this.prisma.mockPurchase.findMany({
         where,
         include: {
-          user: { select: { name: true, phone: true } },
+          user: { select: { name: true, email: true } },
           exam: { select: { title: true, price: true } },
         },
         orderBy: { createdAt: 'desc' },
@@ -146,7 +146,7 @@ export class MockAccessService {
         id: p.id,
         userId: p.userId,
         userName: p.user.name,
-        userPhone: p.user.phone,
+        userEmail: p.user.email,
         examId: p.examId,
         examTitle: p.exam.title,
         amount: p.amount,

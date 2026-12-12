@@ -47,13 +47,6 @@ export function initials(name: string): string {
     .join("");
 }
 
-/** Telefonni ko'rsatish uchun: +998901234567 -> +998 90 123 45 67 */
-export function formatPhone(phone: string): string {
-  const digits = phone.replace(/\D/g, "");
-  if (digits.length !== 12) return phone;
-  return `+${digits.slice(0, 3)} ${digits.slice(3, 5)} ${digits.slice(5, 8)} ${digits.slice(8, 10)} ${digits.slice(10)}`;
-}
-
 /**
  * CMS/backend'dan kelgan havola xavfsizmi — `<a href>`, `window.open`, media
  * `src` ga qo'yishdan oldin tekshiriladi.

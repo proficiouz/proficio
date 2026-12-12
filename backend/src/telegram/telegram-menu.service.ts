@@ -371,7 +371,7 @@ export class TelegramMenuService {
     const students = await this.prisma.studentProfile.findMany({
       where: { user: { isActive: true }, groupId: { not: null } },
       include: {
-        user: { select: { name: true, phone: true } },
+        user: { select: { name: true, email: true } },
         payments: { where: { year: now.getFullYear(), month: now.getMonth() + 1 } },
       },
     });
@@ -380,7 +380,7 @@ export class TelegramMenuService {
 
     const list = debtors
       .slice(0, 20)
-      .map((s) => `   • ${escapeTelegramHtml(s.user.name)} — ${escapeTelegramHtml(s.user.phone)} ${label(s.payments[0]?.state ?? 'unpaid')}`)
+      .map((s) => `   • ${escapeTelegramHtml(s.user.name)} — ${escapeTelegramHtml(s.user.email)} ${label(s.payments[0]?.state ?? 'unpaid')}`)
       .join('\n');
     const more = debtors.length > 20 ? `\n\n<i>…va yana ${debtors.length - 20} ta</i>` : '';
 

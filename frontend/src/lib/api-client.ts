@@ -139,11 +139,11 @@ export const api = {
 
 /** Auth route'lari proxy orqali emas, alohida handler'lar orqali ketadi */
 export const authApi = {
-  async login(phone: string, password: string) {
+  async login(email: string, password: string) {
     const res = await fetch("/api/auth/login", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ phone, password }),
+      body: JSON.stringify({ email, password }),
     });
     const json = (await res.json()) as ApiResponse<{ user: import("./types").PublicUser }>;
     if (!res.ok || !json.success) {
@@ -155,7 +155,6 @@ export const authApi = {
 
   async register(input: {
     name: string;
-    phone: string;
     email: string;
     password: string;
     role: "student" | "parent";

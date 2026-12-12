@@ -146,7 +146,7 @@ curl http://localhost:3001/v1/health
 ```
 
 Kirish uchun akkauntlar (`npm run seed` ishlatgan bo'lsangiz) — [`README.md` § 6](./README.md#6-akkauntlar-va-seed).
-`seed:init` ishlatgan bo'lsangiz — `.env`dagi `SEED_SUPER_ADMIN_PHONE` / `_PASSWORD`.
+`seed:init` ishlatgan bo'lsangiz — `.env`dagi `SEED_SUPER_ADMIN_EMAIL` / `_PASSWORD`.
 
 ---
 

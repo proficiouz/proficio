@@ -140,7 +140,7 @@ $('#loginForm').addEventListener('submit', async (e) => {
     const res = await fetch(API + '/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone: $('#phone').value.trim(), password: $('#password').value }),
+      body: JSON.stringify({ email: $('#email').value.trim(), password: $('#password').value }),
     });
     const json = await res.json();
     if (!json.success) throw new Error(json.error.message);
@@ -317,7 +317,7 @@ routes.students = async () => {
     `<button data-export>⬇️ CSV</button><button class="primary" data-add>+ O'quvchi qo'shish</button>`) + `
     <div class="card" style="margin-bottom:14px">
       <div class="row">
-        <input id="fSearch" class="inline" placeholder="Ism yoki telefon…" value="${esc(studentFilter.search)}" style="min-width:220px" />
+        <input id="fSearch" class="inline" placeholder="Ism yoki email…" value="${esc(studentFilter.search)}" style="min-width:220px" />
         <select id="fGroup" class="inline">
           <option value="">Barcha guruhlar</option>
           ${groupsCache.map((g) => `<option value="${g.id}" ${g.id === studentFilter.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}
@@ -326,12 +326,12 @@ routes.students = async () => {
     </div>
     <div class="card table-wrap">
       <table><thead><tr>
-        <th>Ism</th><th>Telefon</th><th>Guruh</th><th>Ball</th><th>Tasdiqlangan</th><th>Ota-ona kodi</th><th></th>
+        <th>Ism</th><th>Email</th><th>Guruh</th><th>Ball</th><th>Tasdiqlangan</th><th>Ota-ona kodi</th><th></th>
       </tr></thead><tbody>
       ${res.data.length === 0 ? '<tr><td colspan="7" class="empty">Topilmadi</td></tr>' : res.data.map((u) => `
         <tr>
           <td><b>${esc(u.name)}</b></td>
-          <td>${esc(u.phone)}</td>
+          <td>${esc(u.email)}</td>
           <td>${esc(u.student?.groupName ?? '—')}</td>
           <td>${u.student?.currentPoints ?? 0}</td>
           <td>${u.student?.isApproved ? '<span class="tag ok">Ha</span>' : '<span class="tag mute">Yo\'q</span>'}</td>
@@ -373,7 +373,7 @@ function userModal(role) {
   const isStudent = role === 'student';
   modal(isStudent ? "Yangi o'quvchi" : 'Yangi xodim', `
     <div class="field"><label>Ism familiya</label><input name="name" required minlength="2" /></div>
-    <div class="field"><label>Telefon</label><input name="phone" placeholder="+998901234567" required /></div>
+    <div class="field"><label>Email</label><input name="email" type="email" placeholder="ism@example.com" required /></div>
     <div class="field"><label>Parol</label><input name="password" type="text" value="${Math.random().toString(36).slice(-8)}" required minlength="6" /></div>
     ${isStudent
       ? `<div class="field"><label>Guruh</label><select name="groupId">${groupOptions()}</select></div>`
@@ -384,7 +384,7 @@ function userModal(role) {
          </select></div>`}`,
     async (fd) => {
       const body = {
-        name: fd.get('name'), phone: fd.get('phone'), password: fd.get('password'),
+        name: fd.get('name'), email: fd.get('email'), password: fd.get('password'),
         role: isStudent ? 'student' : fd.get('role'),
       };
       if (isStudent && fd.get('groupId')) body.groupId = fd.get('groupId');
@@ -398,7 +398,7 @@ function editUserModal(u) {
   const isStudent = u.role === 'student';
   modal(u.name, `
     <div class="field"><label>Ism</label><input name="name" value="${esc(u.name)}" required /></div>
-    <div class="field"><label>Telefon</label><input name="phone" value="${esc(u.phone)}" required /></div>
+    <div class="field"><label>Email</label><input name="email" type="email" value="${esc(u.email)}" required /></div>
     <div class="field"><label>Yangi parol (bo'sh qoldirsangiz o'zgarmaydi)</label><input name="password" type="text" /></div>
     ${isStudent ? `
       <div class="field"><label>Guruh</label><select name="groupId">${groupOptions(u.student?.groupId ?? '')}</select></div>
@@ -406,7 +406,7 @@ function editUserModal(u) {
         Tasdiqlangan o'quvchi (barcha videolar bepul)</label></div>` : ''}
     <div class="field"><label><input type="checkbox" name="isActive" class="inline" ${u.isActive ? 'checked' : ''} style="width:auto;margin-right:6px" /> Faol</label></div>`,
     async (fd) => {
-      const body = { name: fd.get('name'), phone: fd.get('phone'), isActive: fd.get('isActive') === 'on' };
+      const body = { name: fd.get('name'), email: fd.get('email'), isActive: fd.get('isActive') === 'on' };
       if (fd.get('password')) body.password = fd.get('password');
       if (isStudent) {
         body.isApproved = fd.get('isApproved') === 'on';
@@ -431,11 +431,11 @@ routes.staff = async () => {
 
   view().innerHTML = page('Xodimlar va ota-onalar', `Jami: ${all.length}`, `<button class="primary" data-add>+ Xodim qo'shish</button>`) + `
     <div class="card table-wrap">
-      <table><thead><tr><th>Ism</th><th>Rol</th><th>Telefon</th><th>Holat</th><th></th></tr></thead><tbody>
+      <table><thead><tr><th>Ism</th><th>Rol</th><th>Email</th><th>Holat</th><th></th></tr></thead><tbody>
       ${all.map((u) => `<tr>
         <td><b>${esc(u.name)}</b></td>
         <td><span class="tag info">${ROLE_UZ[u.role]}</span></td>
-        <td>${esc(u.phone)}</td>
+        <td>${esc(u.email)}</td>
         <td>${u.isActive ? '<span class="tag ok">Faol</span>' : '<span class="tag bad">Bloklangan</span>'}</td>
         <td class="right">${u.role === 'super_admin' ? '' : `<button class="small" data-edit="${u.id}">Tahrir</button>`}</td>
       </tr>`).join('')}
@@ -605,7 +605,7 @@ routes.payments = async () => {
       withGroup.map((s) => {
         const p = byId[s.id];
         return `<tr data-student="${s.id}">
-          <td><b>${esc(s.name)}</b><div class="muted">${esc(s.phone)}</div></td>
+          <td><b>${esc(s.name)}</b><div class="muted">${esc(s.email)}</div></td>
           <td>${esc(s.student.groupName ?? '')}</td>
           <td><div class="pill">
             <button type="button" data-state="paid">✅ To'landi</button>
@@ -748,7 +748,7 @@ routes.game = async () => {
         ? `<tr><td colspan="5" class="empty">Bu oyda hali hech kim chegaraga yetmagan</td></tr>`
         : d.students.map((s, i) => `<tr>
             <td><b>${i + 1}</b></td>
-            <td><b>${esc(s.name)}</b><div class="muted">${esc(s.phone ?? '')}</div></td>
+            <td><b>${esc(s.name)}</b><div class="muted">${esc(s.email ?? '')}</div></td>
             <td>${esc(s.group ?? '—')}</td>
             <td class="right"><b>${s.points}</b></td>
             <td class="muted">${s.qualifiedAt ? new Date(s.qualifiedAt).toLocaleDateString('uz-UZ') : '—'}</td>
@@ -823,7 +823,7 @@ routes.videos = async () => {
       <p class="muted">Pul naqd/bank orqali olingach tasdiqlang — onlayn to'lov yo'q.</p>
       <div class="table-wrap"><table><thead><tr><th>O'quvchi</th><th>Video</th><th>Narx</th><th>Sana</th><th></th></tr></thead><tbody>
       ${purchases.data.map((p) => `<tr>
-        <td><b>${esc(p.userName)}</b><div class="muted">${esc(p.userPhone)}</div></td>
+        <td><b>${esc(p.userName)}</b><div class="muted">${esc(p.userEmail)}</div></td>
         <td>${esc(p.videoTitle)}</td>
         <td>${money(p.price)}</td>
         <td class="muted">${new Date(p.createdAt).toLocaleDateString('uz-UZ')}</td>

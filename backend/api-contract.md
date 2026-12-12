@@ -55,20 +55,20 @@ HTTP status kodlari: `200` OK, `201` Created, `400` Validation error, `401` Unau
 
 | Method | Path | Kim | Request body | Response |
 |---|---|---|---|---|
-| POST | `/auth/register` | Mehmon | `{ name, phone, password, role }` | `{ user, accessToken, refreshToken }` |
-| POST | `/auth/login` | Mehmon | `{ phone, password }` | `{ user, accessToken, refreshToken }` |
+| POST | `/auth/register` | Mehmon | `{ name, email, password, role }` | `{ user, accessToken, refreshToken }` |
+| POST | `/auth/login` | Mehmon | `{ email, password }` | `{ user, accessToken, refreshToken }` |
 | POST | `/auth/refresh` | Har kim | `{ refreshToken }` | `{ accessToken, refreshToken }` |
 | POST | `/auth/link-child` | Ota-ona | `{ linkCode }` | `{ child: StudentProfile }` |
 | POST | `/auth/desktop/authorize` | O'quvchi | `{ deviceId, state, codeChallenge, redirect }` | `{ code, state, expiresAt }` |
 | POST | `/auth/desktop/exchange` | Mehmon | `{ code, verifier, deviceId }` | `{ user, accessToken, refreshToken }` |
 
-**Refresh token rotatsiyasi:** `/auth/refresh` har chaqiriqda yangi `refreshToken` qaytaradi va eskisi birda ishlatiladi (single-use). Allaqachon ishlatilgan (revoked) tokenni qayta yuborish reuse-hujum deb hisoblanadi — butun token oilasi bekor qilinadi va `SESSION_EXPIRED` xatosi (401) qaytadi.
+**Refresh token rotatsiyasi:** `/auth/refresh` har chaqiriqda yangi `refreshToken` qaytaradi va eskisi birda ishlatiladi (single-use, atomik claim). Yaqinda (15 soniya ichida) bekor qilingan tokenni parallel so'rov qayta yuborsa — shunchaki rad etiladi (`INVALID_REFRESH_TOKEN`), oila tegilmaydi; shundan eski revoked tokenni qayta ishlatish reuse-hujum deb hisoblanadi — butun token oilasi bekor qilinadi va `SESSION_EXPIRED` xatosi (401) qaytadi.
 
 **Desktop kirish (Tauri ilova):** `POST /auth/desktop/authorize` faqat `student` rolida, 5 daqiqalik bir martalik kod beradi (`redirect` faqat `proficio-exam://auth/callback` bo'lishi shart). `POST /auth/desktop/exchange` ochiq endpoint (10/daqiqa): PKCE-S256 (`BASE64URL(SHA256(verifier)) === codeChallenge`), `deviceId` mosligi, muddat va bir martaliklik tekshiriladi — noto'g'ri urinish kodni kuydiradi. Muvaffaqiyatda oddiy sessiya tokenlari qaytadi (rotatsiya/logout qoidalari bir xil).
 
 `user` obyekti doim shu shaklda:
 ```json
-{ "id": "uuid", "name": "string", "phone": "string", "role": "student", "createdAt": "iso-date" }
+{ "id": "uuid", "name": "string", "email": "string", "emailVerified": true, "pendingEmail": null, "role": "student", "createdAt": "iso-date" }
 ```
 
 ---
@@ -184,7 +184,7 @@ NotificationType = "points" | "payment_reminder" | "test_result" | "attendance"
 
 | Method | Path | Rol | Request | Response |
 |---|---|---|---|---|
-| GET | `/auth/me` | login qilingan | — | `{ user: {id,name,phone,role,createdAt}, profile, unreadNotifications }` |
+| GET | `/auth/me` | login qilingan | — | `{ user: {id,name,email,emailVerified,pendingEmail,role,createdAt,...}, profile, unreadNotifications, emailVerificationRequired }` |
 | PATCH | `/auth/me` | login qilingan (barcha rollar) | `{ name }` (2–100 belgi, trim) | `GET /auth/me` bilan bir xil shakl |
 | POST | `/auth/logout` | login qilingan | `{ refreshToken }` | `{ loggedOut: true }` |
 
@@ -196,22 +196,40 @@ NotificationType = "points" | "payment_reminder" | "test_result" | "attendance"
 - **`/auth/register` cheklovi:** `role` faqat `"student"` yoki `"parent"` bo'lishi mumkin. `admin`/`teacher`/`super_admin` ro'yxatdan o'tish orqali yaratilmaydi (aks holda `400 VALIDATION_ERROR`) — ularni admin `POST /users` orqali qo'shadi.
 - `linkCode` — o'quvchining 8 belgili kodi (`POST /auth/link-child` uchun). Uni o'quvchining o'zi (`/auth/me`) va admin (`GET /users/:id`) ko'radi.
 
+### A.2b Email auth (asosiy identifikator)
+
+Email — yagona kirish identifikatori (telefon authdan olib tashlangan). Login/register/forgot hammasi email bilan; manzillar kichik harflarda saqlanadi, qidiruv harfga sezgir emas.
+
+| Method | Path | Rol | Request | Response |
+|---|---|---|---|---|
+| POST | `/auth/forgot-password` | ochiq | `{ email }` | `{ sent: true }` — doim bir xil javob |
+| POST | `/auth/reset-password` | ochiq | `{ token, password }` | `{ reset: true }` |
+| POST | `/auth/email/verify` | ochiq | `{ token }` | `{ verified: true, email }` |
+| POST | `/auth/email/resend` | login (tasdiqlanmagan ham) | — | `{ sent }` |
+| PATCH | `/auth/me/email` | login (tasdiqlanmagan ham) | `{ email, password }` | `{ sent, email }` — tasdiqlangach faol bo'ladi |
+| PATCH | `/auth/me/password` | login | `{ currentPassword, newPassword }` | `{ changed: true }` |
+| POST | `/users/:id/verify-email` | super_admin | — | `{ verified: true, email }` — qo'lda tasdiqlash (audit yoziladi) |
+| POST | `/users/:id/send-verification` | admin, super_admin | — | `{ sent: true, email }` |
+
+- `AUTH_REQUIRE_VERIFIED_EMAIL=true` bo'lsa, tasdiqlanmagan foydalanuvchi onboarding endpointlaridan (me, me/email, email/resend, logout) tashqari hammadan `403 EMAIL_VERIFICATION_REQUIRED` oladi.
+- Parol tiklash havolasi faqat tasdiqlangan emailga yuboriladi; javob har doim `{ sent: true }` (akkaunt bor-yo'qligi oshkor bo'lmaydi).
+
 ## A.3 Users (qo'shimcha)
 
 | Method | Path | Rol | Request | Response |
 |---|---|---|---|---|
-| POST | `/users` | admin, super_admin | `{ name, phone, password, role, groupId? }` | Yaratilgan foydalanuvchi |
+| POST | `/users` | admin, super_admin | `{ name, email, password, role, groupId? }` | Yaratilgan foydalanuvchi |
 | DELETE | `/users/:id` | super_admin | — | `{ deactivated: true }` — yumshoq o'chirish |
 
-- `GET /users` qo'shimcha filtrlar: `?role=&groupId=&search=&page=&limit=` (Paginated). `search` — ism yoki telefon bo'yicha.
+- `GET /users` qo'shimcha filtrlar: `?role=&groupId=&search=&emailStatus=&page=&limit=` (Paginated). `search` — ism yoki email bo'yicha. `emailStatus` ∈ `missing` (email majburiy bo'lgani uchun bo'sh) \| `unverified` \| `verified`.
 - Foydalanuvchi obyekti shakli:
   ```json
-  { "id": "...", "name": "...", "phone": "+998...", "role": "student", "isActive": true,
+  { "id": "...", "name": "...", "email": "ism@misol.uz", "emailVerified": true, "pendingEmail": null, "role": "student", "isActive": true,
     "createdAt": "...",
     "student": { "isApproved": false, "groupId": "...", "groupName": "...", "currentPoints": 100, "linkCode": "AB12CD34" } }
   ```
   `student` maydoni faqat `role === "student"` bo'lganda to'ladi, aks holda `null`. `linkCode` faqat o'zi va adminlarga ko'rinadi.
-- `PATCH /users/:id` qabul qiladi: `{ name?, phone?, password?, role?, isActive?, isApproved?, groupId?, telegramChatId? }`.
+- `PATCH /users/:id` qabul qiladi: `{ name?, email?, password?, role?, isActive?, isApproved?, groupId?, telegramChatId? }`.
   - `role` ni faqat **super_admin** o'zgartira oladi.
   - `isApproved: true` → "tasdiqlangan o'quvchi": barcha videolar unga bepul ochiladi.
 - `POST /users` bilan `role: "admin"` ni faqat super_admin qo'sha oladi; `role: "super_admin"` umuman yaratilmaydi.
@@ -244,7 +262,7 @@ NotificationType = "points" | "payment_reminder" | "test_result" | "attendance"
 
 | Method | Path | Rol | Request | Response |
 |---|---|---|---|---|
-| GET | `/payments/debtors?month=&year=` | admin, super_admin, teacher | — | `[{ studentId, name, phone, groupName, state, amount, note }]` |
+| GET | `/payments/debtors?month=&year=` | admin, super_admin, teacher | — | `[{ studentId, name, email, groupName, state, amount, note }]` |
 | POST | `/payments/remind` | admin, super_admin, teacher | `{ month?, year?, studentIds?: string[] }` | `{ notified: number }` |
 
 - `month`/`year` berilmasa — **joriy oy**. `studentIds` berilmasa — o'sha oyning barcha qarzdorlariga eslatma ketadi. To'lagan (`paid`) o'quvchiga eslatma yuborilmaydi.
@@ -408,7 +426,7 @@ Real IELTS/Multilevel mock imtihon tizimi. Mavjud `/tests` moduliga **tegmaydi**
     "createdAt", "access": "granted" }
   ```
   `access` ∈ `"granted" | "pending_confirmation" | "locked"`. Fayl yo'li (`fileKey`) hech qachon qaytmaydi.
-- `GET /videos/purchases` elementi: `{ id, userId, userName, userPhone, videoId, videoTitle, price, status, method, createdAt }`.
+- `GET /videos/purchases` elementi: `{ id, userId, userName, userEmail, videoId, videoTitle, price, status, method, createdAt }`.
 - `GET /videos/:id/stream-url` → `{ url, expiresAt }`. `url` — vaqtinchalik imzolangan havola (`/v1/videos/stream?token=...`), standart amal qilish muddati 1 soat. Ruxsat bo'lmasa `403 VIDEO_ACCESS_DENIED`.
 - Xarid oqimi: o'quvchi `POST /videos/:id/purchase` → `pending_confirmation` → admin pulni naqd oladi → `POST /videos/:id/confirm-purchase` `{ userId }` → `purchased`.
 
@@ -464,8 +482,8 @@ bog'langan bo'lishi kerak. Bog'lanish **bir martalik token** orqali amalga oshad
 **Muhim:**
 - `token` 1 marta ishlatiladi va 10 daqiqada eskiradi (`TELEGRAM_LINK_TTL_MINUTES`).
 - Bir Telegram chat — bitta akkaunt. Boshqa akkauntga ulansa, eskisidan avtomatik uziladi.
-- Zaxira yo'l (saytga kirmasdan): foydalanuvchi botga `/start` yozadi va **o'z telefon raqamini**
-  ulashadi — backend raqamni `User.phone` bilan solishtirib bog'laydi.
+- Bog'lash faqat yuqoridagi token yo'li orqali (sayt → profil → "Telegramni ulash").
+  Telefon kontaktini yuborish orqali bog'lash olib tashlangan.
 - Bot buyruqlari: `/start`, `/status`, `/unlink`, `/help`.
 - `GET /auth/me` javobiga `telegramLinked: boolean` maydoni qo'shildi.
 - Telegram sozlanmagan bo'lsa `POST /telegram/link-token` → `400 TELEGRAM_DISABLED`.
@@ -532,7 +550,7 @@ Markazda hamma bitta Wi-Fi'dan kirishi mumkinligi hisobga olingan.
 | 404 | `USER_NOT_FOUND`, `STUDENT_NOT_FOUND`, `GROUP_NOT_FOUND`, `TEST_NOT_FOUND`, `QUESTION_NOT_FOUND`, `ATTEMPT_NOT_FOUND`, `VIDEO_NOT_FOUND`, `ARTICLE_NOT_FOUND`, `NOTIFICATION_NOT_FOUND`, `FILE_NOT_FOUND` | Obyekt topilmadi |
 | 404 | `INVALID_LINK_CODE` | Farzand bog'lash kodi noto'g'ri |
 | 404 | `STUDENT_NOT_IN_GROUP` | Guruhdan chiqarishda: o'quvchi bu guruhda emas |
-| 409 | `PHONE_TAKEN` | Bu telefon allaqachon ro'yxatdan o'tgan |
+| 409 | `EMAIL_TAKEN` | Bu email allaqachon ishlatilmoqda |
 | 409 | `DUPLICATE` | Takrorlanuvchi yozuv (unique cheklov) |
 | 400 | `GROUP_ID_REQUIRED` | teacher/admin `groupId` siz davomat so'radi |
 | 400 | `STUDENT_NOT_IN_GROUP` | Davomat saqlashda begona o'quvchi yuborilgan |

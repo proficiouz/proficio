@@ -7,11 +7,6 @@ import { AuthUser } from '../common/types';
 import { PrismaService } from '../prisma/prisma.service';
 import { escapeTelegramHtml, TelegramService } from './telegram.service';
 
-/** Telefon raqamdan faqat oxirgi 9 raqam (Uzbekistonda shu qism unikal) */
-function phoneKey(phone: string): string {
-  return phone.replace(/\D/g, '').slice(-9);
-}
-
 @Injectable()
 export class TelegramLinkService {
   private readonly logger = new Logger(TelegramLinkService.name);
@@ -131,57 +126,6 @@ export class TelegramLinkService {
       entity: 'user',
       entityId: row.user.id,
       newValue: { method: 'deep_link' },
-    });
-  }
-
-  /**
-   * Zaxira yo'l: foydalanuvchi botga o'z kontaktini yuboradi.
-   * Telegram faqat O'Z kontaktini ulashishga ruxsat beradi (contact.user_id === from.id),
-   * shuning uchun raqam egasi ekani isbotlangan hisoblanadi.
-   */
-  async linkByContact(phone: string, chatId: number, ownContact: boolean): Promise<void> {
-    if (!ownContact) {
-      await this.telegram.sendPlain(chatId, "❌ Iltimos, faqat o'zingizning raqamingizni yuboring.");
-      return;
-    }
-
-    const key = phoneKey(phone);
-    if (key.length < 9) {
-      await this.telegram.sendPlain(chatId, "❌ Raqam formati noto'g'ri.");
-      return;
-    }
-
-    const matches = await this.prisma.user.findMany({
-      where: { phone: { endsWith: key }, isActive: true },
-      select: { id: true, name: true },
-    });
-
-    if (matches.length === 0) {
-      await this.telegram.sendPlain(
-        chatId,
-        "❌ Bu raqam tizimda topilmadi.\nAdministratsiyaga murojaat qiling yoki saytga kirib \"Telegramni ulash\" tugmasidan foydalaning.",
-      );
-      return;
-    }
-    if (matches.length > 1) {
-      await this.telegram.sendPlain(
-        chatId,
-        "⚠️ Bu raqam bir nechta akkauntga tegishli. Saytga kirib \"Telegramni ulash\" tugmasidan foydalaning.",
-      );
-      return;
-    }
-
-    await this.attach(matches[0].id, chatId);
-    await this.telegram.sendPlain(
-      chatId,
-      `✅ <b>Bog'landi!</b>\n\nAkkaunt: <b>${escapeTelegramHtml(matches[0].name)}</b>\n\nEndi xabarlar shu yerga keladi.`,
-    );
-    await this.audit.log({
-      userId: matches[0].id,
-      action: 'user.telegram_link',
-      entity: 'user',
-      entityId: matches[0].id,
-      newValue: { method: 'contact' },
     });
   }
 

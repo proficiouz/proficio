@@ -26,7 +26,6 @@ import { useStudents, useApproveStudent, useDeactivateUser, useDebouncedValue } 
 import { useGroups } from "@/hooks/use-groups";
 import { useMe } from "@/hooks/use-me";
 import type { EmailStatusFilter } from "@/lib/types";
-import { formatPhone } from "@/lib/utils";
 
 export function StudentsView() {
   const t = useTranslations("common");
@@ -134,7 +133,7 @@ export function StudentsView() {
                 <Avatar name={s.name} />
                 <div className="min-w-0">
                   <p className="truncate font-medium text-fg">{s.name}</p>
-                  <p className="truncate text-sm text-fg-muted">{formatPhone(s.phone)}</p>
+                  <p className="truncate text-sm text-fg-muted">{s.email}</p>
                   <p className="flex items-center gap-1 text-xs text-fg-subtle">
                     {s.emailVerified && (
                       <MailCheck className="size-3 shrink-0 text-success" aria-label={tst("emailVerified")} />

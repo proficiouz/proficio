@@ -6,15 +6,11 @@ import {
   IsIn,
   IsOptional,
   IsString,
-  Matches,
   MaxLength,
   MinLength,
   ValidateIf,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../common/pagination';
-
-const PHONE_RULE = /^\+?[0-9]{9,15}$/;
-const PHONE_MSG = "Telefon raqam formati noto'g'ri (masalan +998901234567)";
 
 export class QueryUsersDto extends PaginationQueryDto {
   @IsOptional()
@@ -26,7 +22,7 @@ export class QueryUsersDto extends PaginationQueryDto {
   @IsString()
   groupId?: string;
 
-  /** Ism, telefon yoki email bo'yicha qidiruv */
+  /** Ism yoki email bo'yicha qidiruv */
   @IsOptional()
   @IsString()
   search?: string;
@@ -43,11 +39,7 @@ export class CreateUserDto {
   @MaxLength(100)
   name: string;
 
-  @IsString()
-  @Matches(PHONE_RULE, { message: PHONE_MSG })
-  phone: string;
-
-  /** Majburiy email — tasdiqlash havolasi yuboriladi */
+  /** Majburiy email — asosiy kirish identifikatori; tasdiqlash havolasi yuboriladi */
   @IsEmail({}, { message: "Email manzil formati noto'g'ri" })
   @MaxLength(254)
   email: string;
@@ -73,10 +65,6 @@ export class UpdateUserDto {
   @MinLength(2)
   @MaxLength(100)
   name?: string;
-
-  @IsOptional()
-  @Matches(PHONE_RULE, { message: PHONE_MSG })
-  phone?: string;
 
   /** Email o'zgartirish — yangi manzil tasdiqlanmaguncha eskisi faol qoladi */
   @IsOptional()

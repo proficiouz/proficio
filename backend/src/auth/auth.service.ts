@@ -45,6 +45,13 @@ const DUMMY_PASSWORD_HASH = '$2a$10$S0DkiNylcFUhAIuwhOeOz.jS/i48bFSlu6E0mrcE/jVr
 const DESKTOP_CODE_TTL_MIN = 5;
 /** Desktop deep-link manzili — faqat shu manzil(lar)ga yo'naltiriladi */
 const DEFAULT_DESKTOP_CALLBACK = 'proficio-exam://auth/callback';
+/**
+ * Endi-yaqin bekor qilingan refresh tokenni qayta ishlatish oilani o'chirmaydi —
+ * parallel so'rovlar (masalan expiry paytidagi React Query partiyasi) bitta
+ * tokenni bir vaqtda yuborishi mumkin. Shu vaqt oynasidan keyingi reuse —
+ * o'g'irlangan token belgisi sifatida oilani to'liq bekor qiladi.
+ */
+const REFRESH_REUSE_GRACE_MS = 15_000;
 
 function allowedDesktopRedirects(config: ConfigService): string[] {
   const raw = config.get<string>('DESKTOP_REDIRECT_URIS') ?? '';
@@ -70,12 +77,11 @@ export class AuthService {
     private readonly emailTokens: EmailTokenService,
   ) {}
 
-  // Kontraktdagi user obyekti: { id, name, phone, role, createdAt }
+  // Kontraktdagi user obyekti: { id, name, email, role, createdAt }
   private toPublicUser(user: User) {
     return {
       id: user.id,
       name: user.name,
-      phone: user.phone,
       email: user.email,
       emailVerified: Boolean(user.emailVerifiedAt),
       pendingEmail: user.pendingEmail,
@@ -101,10 +107,6 @@ export class AuthService {
   }
 
   async register(dto: RegisterDto) {
-    const exists = await this.prisma.user.findUnique({ where: { phone: dto.phone } });
-    if (exists) {
-      throw new AppException('PHONE_TAKEN', "Bu telefon raqam allaqachon ro'yxatdan o'tgan", 409);
-    }
     const email = this.normalizeEmail(dto.email);
     await this.assertEmailAvailable(email);
     const passwordHash = await bcrypt.hash(dto.password, 12);
@@ -112,7 +114,7 @@ export class AuthService {
 
     const user = await this.prisma.$transaction(async (tx) => {
       const created = await tx.user.create({
-        data: { name: dto.name, phone: dto.phone, email, passwordHash, role: dto.role },
+        data: { name: dto.name, email, passwordHash, role: dto.role },
       });
       if (dto.role === 'student') {
         // Biznes-qoida: har bir yangi o'quvchiga avtomatik boshlang'ich ball
@@ -149,17 +151,22 @@ export class AuthService {
   }
 
   async login(dto: LoginDto, meta?: RequestMeta) {
-    const user = await this.prisma.user.findUnique({ where: { phone: dto.phone.trim() } });
+    // Email — asosiy identifikator. Saqlangan manzillar normalizeEmail bilan
+    // kichik harflarda yoziladi; eski aralash-harfli yozuvlar uchun ham
+    // insensitiv qidiruv ishlatamiz (unique maydon shu sababli findFirst).
+    const user = await this.prisma.user.findFirst({
+      where: { email: { equals: this.normalizeEmail(dto.email), mode: 'insensitive' } },
+    });
     if (!user) {
       await bcrypt.compare(dto.password, DUMMY_PASSWORD_HASH);
-      throw new AppException('INVALID_CREDENTIALS', "Telefon raqam yoki parol noto'g'ri", 401);
+      throw new AppException('INVALID_CREDENTIALS', "Email yoki parol noto'g'ri", 401);
     }
     if (!user.isActive) {
       await bcrypt.compare(dto.password, user.passwordHash);
       throw new AppException('USER_DEACTIVATED', 'Akkaunt bloklangan. Administratsiyaga murojaat qiling', 403);
     }
     if (!(await bcrypt.compare(dto.password, user.passwordHash))) {
-      throw new AppException('INVALID_CREDENTIALS', "Telefon raqam yoki parol noto'g'ri", 401);
+      throw new AppException('INVALID_CREDENTIALS', "Email yoki parol noto'g'ri", 401);
     }
     void this.recordLogin(user, meta);
     const tokens = await this.issueTokens(user);
@@ -173,19 +180,30 @@ export class AuthService {
         include: { user: true },
       });
       if (!row || row.expiresAt < new Date() || !row.user.isActive) return { kind: 'invalid' as const };
+      const now = new Date();
       if (row.revokedAt) {
+        // Yaqinda (parallel so'rov) bekor qilingan token — oila bekor qilinmaydi:
+        // g'olib so'rov allaqachon yangi juftlik chiqargan, yutqazgan shunchaki rad etiladi.
+        // Eskirgan bekor qilingan tokenni qayta ishlatish — o'g'irlik belgisi, oilani o'chiramiz.
+        if (now.getTime() - row.revokedAt.getTime() <= REFRESH_REUSE_GRACE_MS) {
+          return { kind: 'invalid' as const };
+        }
         await tx.refreshToken.updateMany({
           where: { userId: row.userId, familyId: row.familyId },
-          data: { revokedAt: new Date() },
+          data: { revokedAt: now },
         });
         return { kind: 'reuse' as const };
       }
+      // Atomik claim: faqat bitta parallel so'rov rotation huquqini oladi.
+      const claim = await tx.refreshToken.updateMany({
+        where: { id: row.id, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      if (claim.count !== 1) return { kind: 'invalid' as const };
       const accessToken = await this.jwt.signAsync({ sub: row.userId, role: row.user.role });
       const refreshToken = randomBytes(48).toString('base64url');
       const rawDays = parseInt(this.config.get<string>('JWT_REFRESH_TTL_DAYS') ?? '30', 10);
       const days = Number.isFinite(rawDays) && rawDays > 0 ? rawDays : 30;
-      const now = new Date();
-      await tx.refreshToken.update({ where: { id: row.id }, data: { revokedAt: now } });
       await tx.refreshToken.create({
         data: {
           userId: row.userId,
@@ -269,8 +287,13 @@ export class AuthService {
       if (!row) return { kind: 'invalid' as const };
       if (row.usedAt) return { kind: 'used' as const };
       if (row.expiresAt < new Date()) return { kind: 'expired' as const };
-      // Qayta ishlatishga urinish — kodni kuydiramiz
-      await tx.desktopAuthCode.update({ where: { id: row.id }, data: { usedAt: new Date() } });
+      // Atomik claim — kodni kuydiramiz (keyingi tekshiruvlar xato bo'lsa ham):
+      // parallel ikkita exchange faqat bittasi o'tishi mumkin.
+      const claim = await tx.desktopAuthCode.updateMany({
+        where: { id: row.id, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+      if (claim.count !== 1) return { kind: 'used' as const };
       if (row.deviceId !== dto.deviceId) return { kind: 'device' as const };
       if (!this.verifyChallenge(dto.verifier, row.codeChallenge)) {
         return { kind: 'verifier' as const };
@@ -332,7 +355,7 @@ export class AuthService {
       child: {
         studentId: profile.userId,
         name: profile.user.name,
-        phone: profile.user.phone,
+        email: profile.user.email,
         groupId: profile.groupId,
         groupName: profile.group?.name ?? null,
         isApproved: profile.isApproved,
@@ -672,19 +695,16 @@ export class AuthService {
    * mavjudligini oshkor qilmaydi.
    */
   async forgotPassword(dto: ForgotPasswordDto) {
-    const identifier = (dto.identifier ?? '').trim();
     try {
-      const user = identifier.includes('@')
-        ? await this.prisma.user.findFirst({
-            where: {
-              email: { equals: this.normalizeEmail(identifier), mode: 'insensitive' },
-              emailVerifiedAt: { not: null },
-              isActive: true,
-            },
-          })
-        : await this.prisma.user.findUnique({ where: { phone: identifier } });
+      const user = await this.prisma.user.findFirst({
+        where: {
+          email: { equals: this.normalizeEmail(dto.email), mode: 'insensitive' },
+          emailVerifiedAt: { not: null },
+          isActive: true,
+        },
+      });
 
-      if (user?.isActive && user.email && user.emailVerifiedAt) {
+      if (user?.isActive && user.emailVerifiedAt) {
         const locale = this.mailLocale(user);
         const raw = await this.emailTokens.issue(
           user.id,

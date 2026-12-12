@@ -28,15 +28,22 @@ function linkCode(): string {
 
 async function upsertUser(opts: {
   name: string;
-  phone: string;
+  email: string;
   password: string;
   role: Role;
 }) {
   const passwordHash = await bcrypt.hash(opts.password, 10);
   return prisma.user.upsert({
-    where: { phone: opts.phone },
+    where: { email: opts.email },
     update: {},
-    create: { name: opts.name, phone: opts.phone, passwordHash, role: opts.role },
+    // Demo akkauntlar tasdiqlangan bo'ladi — aks holda verified-email gate ularni bloklaydi.
+    create: {
+      name: opts.name,
+      email: opts.email,
+      emailVerifiedAt: new Date(),
+      passwordHash,
+      role: opts.role,
+    },
   });
 }
 
@@ -75,19 +82,19 @@ async function main() {
   // --- Foydalanuvchilar ---
   const superAdmin = await upsertUser({
     name: process.env.SEED_SUPER_ADMIN_NAME || 'Super Admin',
-    phone: process.env.SEED_SUPER_ADMIN_PHONE || '+998900000001',
+    email: (process.env.SEED_SUPER_ADMIN_EMAIL || 'superadmin@demo.proficio.uz').toLowerCase(),
     password: process.env.SEED_SUPER_ADMIN_PASSWORD || 'Super123!',
     role: 'super_admin',
   });
   const admin = await upsertUser({
     name: 'Aziza Admin',
-    phone: '+998900000002',
+    email: 'admin@demo.proficio.uz',
     password: 'Admin123!',
     role: 'admin',
   });
   const teacher = await upsertUser({
     name: 'Jasur Karimov (ustoz)',
-    phone: '+998900000003',
+    email: 'teacher@demo.proficio.uz',
     password: 'Teacher123!',
     role: 'teacher',
   });
@@ -109,16 +116,16 @@ async function main() {
   }
 
   // --- O'quvchilar ---
-  const student1 = await upsertUser({ name: 'Dilnoza Rahimova', phone: '+998900000010', password: 'Student123!', role: 'student' });
-  const student2 = await upsertUser({ name: 'Bekzod Toshpulatov', phone: '+998900000011', password: 'Student123!', role: 'student' });
-  const student3 = await upsertUser({ name: 'Madina Yusupova', phone: '+998900000012', password: 'Student123!', role: 'student' });
+  const student1 = await upsertUser({ name: 'Dilnoza Rahimova', email: 'student@demo.proficio.uz', password: 'Student123!', role: 'student' });
+  const student2 = await upsertUser({ name: 'Bekzod Toshpulatov', email: 'student2@demo.proficio.uz', password: 'Student123!', role: 'student' });
+  const student3 = await upsertUser({ name: 'Madina Yusupova', email: 'student3@demo.proficio.uz', password: 'Student123!', role: 'student' });
 
   await ensureStudentProfile(student1.id, group.id, true, 100);
   await ensureStudentProfile(student2.id, group.id, false, 100);
   await ensureStudentProfile(student3.id, group.id, false, 100);
 
   // --- Ota-ona (student1 ga bog'langan) ---
-  const parent = await upsertUser({ name: 'Rahimov Akmal (ota)', phone: '+998900000020', password: 'Parent123!', role: 'parent' });
+  const parent = await upsertUser({ name: 'Rahimov Akmal (ota)', email: 'parent@demo.proficio.uz', password: 'Parent123!', role: 'parent' });
   await prisma.parentStudent.upsert({
     where: { parentUserId_studentId: { parentUserId: parent.id, studentId: student1.id } },
     update: {},
@@ -207,12 +214,12 @@ async function main() {
 
   console.log('Seed muvaffaqiyatli yakunlandi.');
   console.log('--- Kirish uchun akkauntlar ---');
-  console.log(`super_admin: ${superAdmin.phone} / ${process.env.SEED_SUPER_ADMIN_PASSWORD || 'Super123!'}`);
-  console.log('admin:       +998900000002 / Admin123!');
-  console.log('teacher:     +998900000003 / Teacher123!');
-  console.log('student:     +998900000010 / Student123! (tasdiqlangan)');
-  console.log('student:     +998900000011 / Student123!');
-  console.log('parent:      +998900000020 / Parent123!');
+  console.log(`super_admin: ${superAdmin.email} / ${process.env.SEED_SUPER_ADMIN_PASSWORD || 'Super123!'}`);
+  console.log('admin:       admin@demo.proficio.uz / Admin123!');
+  console.log('teacher:     teacher@demo.proficio.uz / Teacher123!');
+  console.log('student:     student@demo.proficio.uz / Student123! (tasdiqlangan)');
+  console.log('student:     student2@demo.proficio.uz / Student123!');
+  console.log('parent:      parent@demo.proficio.uz / Parent123!');
 }
 
 main()

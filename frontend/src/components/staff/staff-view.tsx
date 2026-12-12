@@ -28,7 +28,6 @@ import {
 } from "@/hooks/use-users";
 import { useMe } from "@/hooks/use-me";
 import type { EmailStatusFilter, Role, UserListItem } from "@/lib/types";
-import { formatPhone } from "@/lib/utils";
 
 type StaffRole = "teacher" | "admin" | "parent";
 
@@ -138,7 +137,7 @@ export function StaffView() {
               <Avatar name={u.name} />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium text-fg">{u.name}</p>
-                <p className="truncate text-sm text-fg-muted">{formatPhone(u.phone)}</p>
+                <p className="truncate text-sm text-fg-muted">{u.email}</p>
                 <p className="flex items-center gap-1 text-xs text-fg-subtle">
                   {u.emailVerified && (
                     <MailCheck className="size-3 shrink-0 text-success" aria-label={t("emailVerified")} />

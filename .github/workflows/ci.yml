@@ -34,6 +34,10 @@ jobs:
       STREAM_TOKEN_SECRET: ci-test-stream-secret-0123456789ab
       CORS_ORIGIN: http://localhost:3005
       SMOKE_BASE_URL: http://localhost:3001/v1
+      # Email is the login identity — seeded demo accounts are verified, so the
+      # gate must hold in CI exactly as in production.
+      AUTH_REQUIRE_VERIFIED_EMAIL: "true"
+      SEED_SUPER_ADMIN_EMAIL: superadmin@demo.proficio.uz
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -61,6 +65,8 @@ jobs:
         run: node scripts/ci-seed-demo-test.mjs
       - name: Build
         run: npm run build
+      - name: Unit tests
+        run: npm test
       - name: Smoke test (built app)
         run: |
           npm run start:prod &
@@ -100,5 +106,7 @@ jobs:
         run: npm ci
       - name: Lint
         run: npm run lint
+      - name: Unit tests
+        run: npm test
       - name: Build
         run: npm run build

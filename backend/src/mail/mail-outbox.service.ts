@@ -58,7 +58,6 @@ export class MailOutboxService {
       this.prisma.user.count({
         where: {
           isActive: true,
-          email: { not: null },
           emailVerifiedAt: { not: null },
           emailNewsOptIn: true,
         },
@@ -103,7 +102,6 @@ export class MailOutboxService {
     const recipients = await this.prisma.user.findMany({
       where: {
         isActive: true,
-        email: { not: null },
         emailVerifiedAt: { not: null },
         emailNewsOptIn: true,
       },

@@ -47,10 +47,35 @@ function forwardHeaders(req: NextRequest, accessToken?: string): Headers {
   return headers;
 }
 
+type RenewedSession = { accessToken: string; refreshToken?: string };
+
+/**
+ * Single-flight refresh: parallel so'rovlar (masalan access expiry paytida
+ * React Query partiyasi) bitta refresh tokenni bir vaqtda yuborishi mumkin —
+ * backend rotation qoidalari buni "token reuse" deb oilani bekor qilishi mumkin.
+ * Shu sababli bitta token uchun faqat bitta /auth/refresh so'rovi uchadi,
+ * qolganlari shu promise natijasini kutadi.
+ */
+const inflightRefresh = new Map<string, Promise<RenewedSession | null>>();
+
+async function refreshSessionSingleFlight(refreshToken: string): Promise<RenewedSession | null> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(refreshToken));
+  const key = Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  const existing = inflightRefresh.get(key);
+  if (existing) return existing;
+  const promise = refreshSession(refreshToken).finally(() => {
+    if (inflightRefresh.get(key) === promise) inflightRefresh.delete(key);
+  });
+  inflightRefresh.set(key, promise);
+  return promise;
+}
+
 /** Backenddan yangi tokenlar so'rash. Muvaffaqiyatsiz bo'lsa — null. */
 async function refreshSession(
   refreshToken: string,
-): Promise<{ accessToken: string; refreshToken?: string } | null> {
+): Promise<RenewedSession | null> {
   try {
     const res = await fetch(`${API_URL}/auth/refresh`, {
       method: "POST",
@@ -118,7 +143,7 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
   let sessionExpired = false;
 
   if (upstream.status === 401) {
-    renewed = refreshToken ? await refreshSession(refreshToken) : null;
+    renewed = refreshToken ? await refreshSessionSingleFlight(refreshToken) : null;
     if (renewed) {
       try {
         upstream = await send(renewed.accessToken);

@@ -16,8 +16,7 @@ const welcome = (center: string) =>
   `   💰 to'lov eslatmalari\n` +
   `   📝 test natijalari\n\n` +
   `<b>Akkauntingizni bog'lang:</b>\n` +
-  `1️⃣ Saytga kiring → profil → <b>"Telegramni ulash"</b>\n` +
-  `2️⃣ Yoki pastdagi tugma bilan telefon raqamingizni yuboring 👇`;
+  `Saytga kiring → profil → <b>"Telegramni ulash"</b> tugmasini bosing va ochilgan havolani oching 👇`;
 
 const HELP = `ℹ️ <b>Buyruqlar</b>\n${line}\n\n/start — akkauntni bog'lash\n/menu — menyuni ko'rsatish\n/status — bog'lanish holati\n/unlink — akkauntni uzish\n/help — shu yordam`;
 
@@ -113,11 +112,14 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
     const chatId = msg.chat.id;
 
     try {
-      // 1) Kontakt ulashildi (zaxira bog'lash yo'li)
+      // 1) Kontakt yuborildi — telefon orqali bog'lash bekor qilingan, token yo'li ishlatiladi
       if (msg.contact) {
-        const ownContact = msg.contact.user_id !== undefined && msg.contact.user_id === msg.from?.id;
-        await this.links.linkByContact(msg.contact.phone_number, chatId, ownContact);
-        await this.showMenuIfLinked(chatId);
+        if (!(await this.showMenuIfLinked(chatId))) {
+          await this.telegram.sendPlain(
+            chatId,
+            '❌ Telefon raqam orqali bog\'lash ishlamaydi.\nSaytga kiring → profil → "Telegramni ulash" tugmasidan foydalaning.',
+          );
+        }
         return;
       }
 
@@ -134,13 +136,13 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
         }
         // Tokensiz /start: allaqachon bog'langan bo'lsa — menyu, aks holda taklif
         if (await this.showMenuIfLinked(chatId)) return;
-        await this.telegram.sendWithContactRequest(chatId, welcome(this.centerName));
+        await this.telegram.sendPlain(chatId, welcome(this.centerName));
         return;
       }
 
       if (text.startsWith('/menu')) {
         if (!(await this.showMenuIfLinked(chatId))) {
-          await this.telegram.sendWithContactRequest(chatId, welcome(this.centerName));
+          await this.telegram.sendPlain(chatId, welcome(this.centerName));
         }
         return;
       }
@@ -165,7 +167,7 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
 
       // 4) Tushunarsiz xabar
       if (await this.showMenuIfLinked(chatId)) return;
-      await this.telegram.sendWithContactRequest(chatId, welcome(this.centerName));
+      await this.telegram.sendPlain(chatId, welcome(this.centerName));
     } catch (e) {
       this.logger.error(`Update ishlanmadi (chat ${chatId}): ${String(e)}`);
     }

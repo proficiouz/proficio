@@ -1,0 +1,299 @@
+import { createHash } from 'crypto';
+import * as bcrypt from 'bcryptjs';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { AppException } from '../common/app.exception';
+import { AuthService } from './auth.service';
+
+const PASSWORD = 'Test123!';
+let passwordHash: string;
+
+function makeUser(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'u1',
+    name: 'Ali',
+    email: 'ali@example.com',
+    emailVerifiedAt: new Date(),
+    pendingEmail: null,
+    passwordHash,
+    role: 'student',
+    isActive: true,
+    locale: 'uz',
+    emailSecurityAlerts: true,
+    emailNewsOptIn: false,
+    newsUnsubscribeToken: null,
+    lastLoginAlertAt: null,
+    telegramChatId: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    ...overrides,
+  };
+}
+
+function makeService(prismaMock: Record<string, unknown>) {
+  const jwt = { signAsync: vi.fn().mockResolvedValue('access-token') };
+  const config = { get: (_key: string) => undefined };
+  const settings = { getNumber: vi.fn().mockResolvedValue(100) };
+  const notifications = { notify: vi.fn().mockResolvedValue(undefined) };
+  const audit = { log: vi.fn().mockResolvedValue(undefined) };
+  const mail = {
+    sendTransactional: vi.fn().mockResolvedValue(undefined),
+    tokenLink: vi.fn((_locale: string, path: string, token: string) => `http://web/${path}?token=${token}`),
+    settings: { webUrl: 'http://web' },
+  };
+  const emailTokens = { issue: vi.fn().mockResolvedValue('raw-token') };
+  const service = new AuthService(
+    prismaMock as never,
+    jwt as never,
+    config as never,
+    settings as never,
+    notifications as never,
+    audit as never,
+    mail as never,
+    emailTokens as never,
+  );
+  return { service, jwt, mail, emailTokens, notifications };
+}
+
+function basePrisma() {
+  return {
+    user: {
+      findFirst: vi.fn(),
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn().mockResolvedValue({}),
+    },
+    refreshToken: {
+      create: vi.fn().mockResolvedValue({}),
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
+    loginEvent: {
+      count: vi.fn().mockResolvedValue(1),
+      create: vi.fn().mockResolvedValue({}),
+    },
+    $transaction: vi.fn(),
+  };
+}
+
+async function expectCode(promise: Promise<unknown>, code: string, status: number) {
+  try {
+    await promise;
+    throw new Error(`expected ${code} to be thrown`);
+  } catch (error) {
+    expect(error).toBeInstanceOf(AppException);
+    const e = error as AppException;
+    expect(e.getStatus()).toBe(status);
+    expect((e.getResponse() as { code: string }).code).toBe(code);
+  }
+}
+
+beforeAll(async () => {
+  passwordHash = await bcrypt.hash(PASSWORD, 4);
+});
+
+describe('AuthService.login (email identity)', () => {
+  it('looks up by normalized email and issues tokens', async () => {
+    const prisma = basePrisma();
+    prisma.user.findFirst.mockResolvedValue(makeUser());
+    const { service } = makeService(prisma);
+    const result = await service.login({ email: '  ALI@Example.com ', password: PASSWORD });
+    expect(prisma.user.findFirst).toHaveBeenCalledWith({
+      where: { email: { equals: 'ali@example.com', mode: 'insensitive' } },
+    });
+    expect(result.accessToken).toBe('access-token');
+    expect(result.user.email).toBe('ali@example.com');
+    expect(result.user).not.toHaveProperty('phone');
+  });
+
+  it('unknown email -> generic 401 (dummy-hash compare still runs)', async () => {
+    const prisma = basePrisma();
+    prisma.user.findFirst.mockResolvedValue(null);
+    const { service } = makeService(prisma);
+    await expectCode(service.login({ email: 'nobody@example.com', password: PASSWORD }), 'INVALID_CREDENTIALS', 401);
+  });
+
+  it('wrong password -> generic 401', async () => {
+    const prisma = basePrisma();
+    prisma.user.findFirst.mockResolvedValue(makeUser());
+    const { service } = makeService(prisma);
+    await expectCode(service.login({ email: 'ali@example.com', password: 'nope-nope' }), 'INVALID_CREDENTIALS', 401);
+  });
+
+  it('deactivated user -> 403 USER_DEACTIVATED', async () => {
+    const prisma = basePrisma();
+    prisma.user.findFirst.mockResolvedValue(makeUser({ isActive: false }));
+    const { service } = makeService(prisma);
+    await expectCode(service.login({ email: 'ali@example.com', password: PASSWORD }), 'USER_DEACTIVATED', 403);
+  });
+});
+
+describe('AuthService.forgotPassword (email only)', () => {
+  it('verified user receives a reset mail', async () => {
+    const prisma = basePrisma();
+    prisma.user.findFirst.mockResolvedValue(makeUser());
+    const { service, mail, emailTokens } = makeService(prisma);
+    await expect(service.forgotPassword({ email: 'ALI@example.com' })).resolves.toEqual({ sent: true });
+    expect(emailTokens.issue).toHaveBeenCalled();
+    expect(mail.sendTransactional).toHaveBeenCalledWith(expect.objectContaining({ template: 'reset-password' }));
+  });
+
+  it('unknown email -> same response, no mail', async () => {
+    const prisma = basePrisma();
+    prisma.user.findFirst.mockResolvedValue(null);
+    const { service, mail } = makeService(prisma);
+    await expect(service.forgotPassword({ email: 'ghost@example.com' })).resolves.toEqual({ sent: true });
+    expect(mail.sendTransactional).not.toHaveBeenCalled();
+  });
+
+  it('unverified user -> no mail (response unchanged)', async () => {
+    const prisma = basePrisma();
+    prisma.user.findFirst.mockResolvedValue(makeUser({ emailVerifiedAt: null }));
+    const { service, mail } = makeService(prisma);
+    await expect(service.forgotPassword({ email: 'ali@example.com' })).resolves.toEqual({ sent: true });
+    expect(mail.sendTransactional).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthService.refresh (atomic claim + reuse grace)', () => {
+  function refreshSetup(rowOverrides: Record<string, unknown>, claimCount = 1) {
+    const prisma = basePrisma();
+    const tx = {
+      refreshToken: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'rt1',
+          userId: 'u1',
+          familyId: 'fam1',
+          tokenHash: 'h',
+          expiresAt: new Date(Date.now() + 86_400_000),
+          revokedAt: null,
+          user: makeUser(),
+          ...rowOverrides,
+        }),
+        updateMany: vi.fn().mockResolvedValue({ count: claimCount }),
+        create: vi.fn().mockResolvedValue({}),
+      },
+    };
+    prisma.$transaction.mockImplementation(async (cb: (t: unknown) => Promise<unknown>) => cb(tx));
+    const made = makeService(prisma);
+    return { ...made, tx, prisma };
+  }
+
+  it('winner rotates: atomic claim then new token created', async () => {
+    const { service, tx } = refreshSetup({});
+    const result = await service.refresh({ refreshToken: 'old-token' });
+    expect(result.accessToken).toBe('access-token');
+    expect(tx.refreshToken.updateMany).toHaveBeenCalledWith({
+      where: { id: 'rt1', revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
+    expect(tx.refreshToken.create).toHaveBeenCalled();
+  });
+
+  it('claim race loser (count 0) -> 401, no new token, family untouched', async () => {
+    const { service, tx } = refreshSetup({}, 0);
+    await expectCode(service.refresh({ refreshToken: 'old-token' }), 'INVALID_REFRESH_TOKEN', 401);
+    expect(tx.refreshToken.create).not.toHaveBeenCalled();
+  });
+
+  it('recently revoked token (parallel request) -> 401 without family revoke', async () => {
+    const { service, tx } = refreshSetup({ revokedAt: new Date(Date.now() - 5_000) });
+    await expectCode(service.refresh({ refreshToken: 'old-token' }), 'INVALID_REFRESH_TOKEN', 401);
+    expect(tx.refreshToken.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('old revoked token reuse -> family revoked, SESSION_EXPIRED', async () => {
+    const { service, tx } = refreshSetup({ revokedAt: new Date(Date.now() - 120_000) });
+    await expectCode(service.refresh({ refreshToken: 'old-token' }), 'SESSION_EXPIRED', 401);
+    expect(tx.refreshToken.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'u1', familyId: 'fam1' },
+      data: { revokedAt: expect.any(Date) },
+    });
+  });
+});
+
+describe('AuthService.exchangeDesktopCode (atomic burn)', () => {
+  const verifier = 'test-verifier-value-0123456789abcd';
+  const challenge = createHash('sha256').update(verifier, 'utf8').digest('base64url');
+
+  function exchangeSetup(claimCount = 1, rowOverrides: Record<string, unknown> = {}) {
+    const prisma = basePrisma();
+    const tx = {
+      desktopAuthCode: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'dc1',
+          usedAt: null,
+          expiresAt: new Date(Date.now() + 300_000),
+          deviceId: 'device-1',
+          codeChallenge: challenge,
+          user: makeUser(),
+          ...rowOverrides,
+        }),
+        updateMany: vi.fn().mockResolvedValue({ count: claimCount }),
+      },
+    };
+    prisma.$transaction.mockImplementation(async (cb: (t: unknown) => Promise<unknown>) => cb(tx));
+    const made = makeService(prisma);
+    return { ...made, tx, prisma };
+  }
+
+  const dto = { code: 'one-time-code', verifier, deviceId: 'device-1' };
+
+  it('valid PKCE exchange burns the code atomically and issues tokens', async () => {
+    const { service, tx } = exchangeSetup(1);
+    const result = await service.exchangeDesktopCode(dto);
+    expect(result.accessToken).toBe('access-token');
+    expect(tx.desktopAuthCode.updateMany).toHaveBeenCalledWith({
+      where: { id: 'dc1', usedAt: null },
+      data: { usedAt: expect.any(Date) },
+    });
+  });
+
+  it('double exchange race: claim count 0 -> DESKTOP_CODE_USED', async () => {
+    const { service } = exchangeSetup(0);
+    await expectCode(service.exchangeDesktopCode(dto), 'DESKTOP_CODE_USED', 401);
+  });
+
+  it('already used code -> DESKTOP_CODE_USED without a second claim', async () => {
+    const { service, tx } = exchangeSetup(1, { usedAt: new Date() });
+    await expectCode(service.exchangeDesktopCode(dto), 'DESKTOP_CODE_USED', 401);
+    expect(tx.desktopAuthCode.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthService.register (email only, no phone)', () => {
+  it('creates the user with normalized email and issues tokens', async () => {
+    const prisma = basePrisma();
+    prisma.user.findFirst.mockResolvedValue(null); // assertEmailAvailable
+    const created = makeUser({ email: 'new@example.com' });
+    const tx = {
+      user: { create: vi.fn().mockResolvedValue(created) },
+      studentProfile: { findUnique: vi.fn().mockResolvedValue(null), create: vi.fn().mockResolvedValue({}) },
+      pointsLog: { create: vi.fn().mockResolvedValue({}) },
+    };
+    prisma.$transaction.mockImplementation(async (cb: (t: unknown) => Promise<unknown>) => cb(tx));
+    const { service } = makeService(prisma);
+    const result = await service.register({
+      name: 'Yangi Oquvchi',
+      email: '  NEW@Example.com ',
+      password: PASSWORD,
+      role: 'student',
+    });
+    expect(tx.user.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ email: 'new@example.com', role: 'student' }),
+    });
+    const createData = (tx.user.create.mock.calls[0] as [{ data: Record<string, unknown> }])[0].data;
+    expect(createData).not.toHaveProperty('phone');
+    expect(result.user.email).toBe('new@example.com');
+    expect(result.accessToken).toBe('access-token');
+  });
+
+  it('taken email -> 409 EMAIL_TAKEN (no phone path exists)', async () => {
+    const prisma = basePrisma();
+    prisma.user.findFirst.mockResolvedValue({ id: 'someone-else' });
+    const { service } = makeService(prisma);
+    await expectCode(
+      service.register({ name: 'Ali', email: 'taken@example.com', password: PASSWORD, role: 'student' }),
+      'EMAIL_TAKEN',
+      409,
+    );
+  });
+});

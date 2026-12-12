@@ -123,3 +123,16 @@ export function useSendUserVerification() {
     },
   });
 }
+
+/** POST /users/:id/verify-email — super_admin emailni qo'lda tasdiqlangan deb belgilaydi */
+export function useManualVerifyUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api.post<{ verified: true; email: string }>(`/users/${id}/verify-email`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["users"] });
+      qc.invalidateQueries({ queryKey: ["user"] });
+    },
+  });
+}

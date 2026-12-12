@@ -85,11 +85,11 @@ Brauzerda oching: **<http://localhost:3000>**
 
 | Rol | Telefon | Parol |
 |---|---|---|
-| super_admin | `+998900000001` | `Super123!` |
-| admin | `+998900000002` | `Admin123!` |
-| teacher | `+998900000003` | `Teacher123!` |
-| student | `+998900000010` | `Student123!` |
-| parent | `+998900000020` | `Parent123!` |
+| super_admin | `superadmin@demo.proficio.uz` | `Super123!` |
+| admin | `admin@demo.proficio.uz` | `Admin123!` |
+| teacher | `teacher@demo.proficio.uz` | `Teacher123!` |
+| student | `student@demo.proficio.uz` | `Student123!` |
+| parent | `parent@demo.proficio.uz` | `Parent123!` |
 
 > Bazada o'z ma'lumotingiz bo'lsa (seed emas), o'z login-parolingizni ishlating.
 

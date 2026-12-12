@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/feedback";
 import { useDebtors, useRemind } from "@/hooks/use-payments";
-import { formatMoney, formatPhone } from "@/lib/utils";
+import { formatMoney } from "@/lib/utils";
 
 export function DebtorsCard({ year, month }: { year: number; month: number }) {
   const t = useTranslations("payments");
@@ -59,7 +59,7 @@ export function DebtorsCard({ year, month }: { year: number; month: number }) {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-fg">{d.name}</p>
                   <p className="truncate text-xs text-fg-muted">
-                    {d.groupName ?? "—"} · {formatPhone(d.phone)}
+                    {d.groupName ?? "—"} · {d.email}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">

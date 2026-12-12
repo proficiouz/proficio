@@ -33,7 +33,7 @@ import {
 } from "@/hooks/use-mock";
 import { useMe } from "@/hooks/use-me";
 import type { MockExamListItem, MockSkill } from "@/lib/types";
-import { formatMoney, formatPhone } from "@/lib/utils";
+import { formatMoney } from "@/lib/utils";
 
 const SKILL_ICON: Record<MockSkill, typeof Headphones> = {
   listening: Headphones,
@@ -302,7 +302,7 @@ function PurchasesPanel() {
           <div className="min-w-0">
             <p className="truncate font-medium text-fg">{p.userName}</p>
             <p className="truncate text-xs text-fg-muted">
-              {formatPhone(p.userPhone)} · {p.examTitle}
+              {p.userEmail} · {p.examTitle}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">

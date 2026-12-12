@@ -24,23 +24,23 @@ export class ExportService {
     const rows = await this.prisma.studentProfile.findMany({
       where: { ...(groupId ? { groupId } : {}), user: { isActive: true } },
       include: {
-        user: { select: { name: true, phone: true, createdAt: true } },
+        user: { select: { name: true, email: true, createdAt: true } },
         group: { select: { name: true } },
-        parents: { include: { parent: { select: { name: true, phone: true } } } },
+        parents: { include: { parent: { select: { name: true, email: true } } } },
       },
       orderBy: { user: { name: 'asc' } },
     });
 
     return toCsv(
-      ['Ism', 'Telefon', 'Guruh', 'Ball', 'Tasdiqlangan', 'Ota-ona', 'Ota-ona tel', "Ro'yxatdan o'tgan"],
+      ['Ism', 'Email', 'Guruh', 'Ball', 'Tasdiqlangan', 'Ota-ona', 'Ota-ona email', "Ro'yxatdan o'tgan"],
       rows.map((s) => [
         s.user.name,
-        s.user.phone,
+        s.user.email,
         s.group?.name ?? '',
         s.currentPoints,
         s.isApproved ? 'Ha' : "Yo'q",
         s.parents.map((p) => p.parent.name).join(', '),
-        s.parents.map((p) => p.parent.phone).join(', '),
+        s.parents.map((p) => p.parent.email).join(', '),
         s.user.createdAt.toISOString().slice(0, 10),
       ]),
     );
@@ -51,7 +51,7 @@ export class ExportService {
       where: { year, ...(month ? { month } : {}) },
       include: {
         student: {
-          include: { user: { select: { name: true, phone: true } }, group: { select: { name: true } } },
+          include: { user: { select: { name: true, email: true } }, group: { select: { name: true } } },
         },
       },
       orderBy: [{ month: 'asc' }, { student: { user: { name: 'asc' } } }],
@@ -65,12 +65,12 @@ export class ExportService {
     const nameById = new Map(staff.map((u) => [u.id, u.name]));
 
     return toCsv(
-      ['Oy', 'Yil', 'Ism', 'Telefon', 'Guruh', 'Holat', 'Summa', 'Izoh', 'Kim belgiladi'],
+      ['Oy', 'Yil', 'Ism', 'Email', 'Guruh', 'Holat', 'Summa', 'Izoh', 'Kim belgiladi'],
       rows.map((p) => [
         p.month,
         p.year,
         p.student.user.name,
-        p.student.user.phone,
+        p.student.user.email,
         p.student.group?.name ?? '',
         STATE_UZ[p.state] ?? p.state,
         p.amount,

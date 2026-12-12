@@ -19,7 +19,7 @@ import {
   useUnlinkTelegram,
 } from "@/hooks/use-telegram";
 import { ApiError } from "@/lib/api-client";
-import { formatPhone, isSafeHref } from "@/lib/utils";
+import { isSafeHref } from "@/lib/utils";
 
 export function ProfileView() {
   const t = useTranslations("profile");
@@ -162,7 +162,7 @@ export function ProfileView() {
             )}
             {!editing && (
               <>
-                <p className="text-sm text-fg-muted">{formatPhone(me.user.phone)}</p>
+                <p className="text-sm text-fg-muted">{me.user.email}</p>
                 <div className="mt-1.5 flex items-center gap-2">
                   <Badge variant="brand">{tr(me.user.role)}</Badge>
                   <span className="text-xs text-fg-subtle">
@@ -176,7 +176,7 @@ export function ProfileView() {
               </>
             )}
             {editing && (
-              <p className="mt-2 text-sm text-fg-muted">{formatPhone(me.user.phone)}</p>
+              <p className="mt-2 text-sm text-fg-muted">{me.user.email}</p>
             )}
           </div>
         </CardContent>

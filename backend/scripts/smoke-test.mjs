@@ -17,7 +17,7 @@ import 'dotenv/config';
 
 const BASE = process.env.SMOKE_BASE_URL ?? 'http://localhost:3001/v1';
 // Super admin .env dan olinadi (demo seed ham o'sha qiymatlardan foydalanadi)
-const SUPER_PHONE = process.env.SEED_SUPER_ADMIN_PHONE ?? '+998900000001';
+const SUPER_EMAIL = process.env.SEED_SUPER_ADMIN_EMAIL ?? 'superadmin@demo.proficio.uz';
 const SUPER_PASSWORD = process.env.SEED_SUPER_ADMIN_PASSWORD ?? 'Super123!';
 let pass = 0, fail = 0;
 const fails = [];
@@ -41,9 +41,9 @@ function check(name, cond, extra) {
   else { fail++; fails.push(name); console.log(`  FAIL ${name}`, extra !== undefined ? JSON.stringify(extra) : ''); }
 }
 
-async function login(phone, password) {
-  const r = await call('POST', '/auth/login', { body: { phone, password } });
-  if (!r.json?.success) throw new Error(`login ${phone} failed: ${JSON.stringify(r.json)}`);
+async function login(email, password) {
+  const r = await call('POST', '/auth/login', { body: { email, password } });
+  if (!r.json?.success) throw new Error(`login ${email} failed: ${JSON.stringify(r.json)}`);
   return r.json.data;
 }
 
@@ -54,16 +54,20 @@ const YEAR = now.getFullYear();
 
 (async () => {
   console.log('\n== AUTH ==');
-  const superA = await login(SUPER_PHONE, SUPER_PASSWORD);
-  const admin = await login('+998900000002', 'Admin123!');
-  const teacher = await login('+998900000003', 'Teacher123!');
-  const student = await login('+998900000010', 'Student123!');
-  const student2 = await login('+998900000011', 'Student123!');
-  const parent = await login('+998900000020', 'Parent123!');
+  const superA = await login(SUPER_EMAIL, SUPER_PASSWORD);
+  const admin = await login('admin@demo.proficio.uz', 'Admin123!');
+  const teacher = await login('teacher@demo.proficio.uz', 'Teacher123!');
+  const student = await login('student@demo.proficio.uz', 'Student123!');
+  const student2 = await login('student2@demo.proficio.uz', 'Student123!');
+  const parent = await login('parent@demo.proficio.uz', 'Parent123!');
   check('login envelope + role', admin.user.role === 'admin' && !!admin.accessToken && !!admin.refreshToken);
 
-  const bad = await call('POST', '/auth/login', { body: { phone: '+998900000002', password: 'wrong' } });
+  const bad = await call('POST', '/auth/login', { body: { email: 'admin@demo.proficio.uz', password: 'wrong' } });
   check('bad login -> 401 INVALID_CREDENTIALS', bad.status === 401 && bad.json.success === false && bad.json.error.code === 'INVALID_CREDENTIALS', bad.json);
+
+  // Email identifikator: katta harflar ham ishlaydi (normalize + insensitive lookup)
+  const upper = await call('POST', '/auth/login', { body: { email: 'ADMIN@DEMO.PROFICIO.UZ', password: 'Admin123!' } });
+  check('katta harfli email bilan login', upper.json.success === true && upper.json.data.user.role === 'admin', upper.json);
 
   const me = await call('GET', '/auth/me', { token: student.accessToken });
   check('GET /auth/me', me.json.success && me.json.data.user.role === 'student' && me.json.data.profile.currentPoints === 100, me.json.data);
@@ -75,14 +79,22 @@ const YEAR = now.getFullYear();
   check('token yo\'q -> 401', noAuth.status === 401 && noAuth.json.error.code === 'UNAUTHORIZED', noAuth.json);
 
   const rnd = Date.now().toString().slice(-7);
-  const reg = await call('POST', '/auth/register', { body: { name: 'Yangi O\'quvchi', phone: `+9989${rnd}`, email: `smoke${rnd}a@example.com`, password: 'Test123!', role: 'student' } });
+  const reg = await call('POST', '/auth/register', { body: { name: 'Yangi O\'quvchi', email: `smoke${rnd}a@example.com`, password: 'Test123!', role: 'student' } });
   check('POST /auth/register student -> 100 ball', reg.json.success && reg.json.data.user.role === 'student', reg.json.error ?? reg.json.data?.user);
   const newMe = await call('GET', '/auth/me', { token: reg.json.data.accessToken });
   check('yangi student 100 ball oldi', newMe.json.data.profile.currentPoints === 100, newMe.json.data.profile);
-  const regAdmin = await call('POST', '/auth/register', { body: { name: 'Hacker', phone: `+9988${rnd}`, email: `smoke${rnd}b@example.com`, password: 'Test123!', role: 'admin' } });
+  // Tasdiqlanmagan email gate (AUTH_REQUIRE_VERIFIED_EMAIL=true bo'lsa):
+  // /auth/me ochiq, qolgan himoyalangan endpointlar 403 EMAIL_VERIFICATION_REQUIRED.
+  if (newMe.json.data.emailVerificationRequired) {
+    const gated = await call('GET', '/groups', { token: reg.json.data.accessToken });
+    check('tasdiqlanmagan email -> 403 EMAIL_VERIFICATION_REQUIRED', gated.status === 403 && gated.json.error.code === 'EMAIL_VERIFICATION_REQUIRED', gated.json);
+  } else {
+    check('verified-email gate yoqilmagan (env) — tekshiruv o\'tkazib yuborildi', true);
+  }
+  const regAdmin = await call('POST', '/auth/register', { body: { name: 'Hacker', email: `smoke${rnd}b@example.com`, password: 'Test123!', role: 'admin' } });
   check('register orqali admin bo\'lib bo\'lmaydi -> 400', regAdmin.status === 400 && regAdmin.json.error.code === 'VALIDATION_ERROR', regAdmin.json);
-  const dup = await call('POST', '/auth/register', { body: { name: 'Boshqa Odam', phone: `+9989${rnd}`, email: `smoke${rnd}c@example.com`, password: 'Test123!', role: 'student' } });
-  check('takroriy telefon -> 409 PHONE_TAKEN', dup.status === 409 && dup.json.error.code === 'PHONE_TAKEN', dup.json);
+  const dup = await call('POST', '/auth/register', { body: { name: 'Boshqa Odam', email: `smoke${rnd}a@example.com`, password: 'Test123!', role: 'student' } });
+  check('takroriy email -> 409 EMAIL_TAKEN', dup.status === 409 && dup.json.error.code === 'EMAIL_TAKEN', dup.json);
 
   console.log('\n== RBAC ==');
   const studentTriesUsers = await call('GET', '/users', { token: student.accessToken });
@@ -109,9 +121,9 @@ const YEAR = now.getFullYear();
   check('o\'quvchi guruhga qo\'shildi', gOther.json.data.students.some((s) => s.studentId === reg.json.data.user.id), gOther.json.data.students);
 
   // Begona o'qituvchi/guruh — RBAC scoping tekshiruvi uchun
-  const teacher2 = await call('POST', '/users', { token: admin.accessToken, body: { name: 'Ikkinchi Ustoz', phone: `+9987${rnd}`, email: `smoke${rnd}t@example.com`, password: 'Test123!', role: 'teacher' } });
+  const teacher2 = await call('POST', '/users', { token: admin.accessToken, body: { name: 'Ikkinchi Ustoz', email: `smoke${rnd}t@example.com`, password: 'Test123!', role: 'teacher' } });
   const group2 = await call('POST', '/groups', { token: admin.accessToken, body: { name: `Begona guruh ${rnd}`, teacherId: teacher2.json.data.id } });
-  const student3 = await call('POST', '/users', { token: admin.accessToken, body: { name: 'Begona O\'quvchi', phone: `+9986${rnd}`, email: `smoke${rnd}s@example.com`, password: 'Test123!', role: 'student', groupId: group2.json.data.id } });
+  const student3 = await call('POST', '/users', { token: admin.accessToken, body: { name: 'Begona O\'quvchi', email: `smoke${rnd}s@example.com`, password: 'Test123!', role: 'student', groupId: group2.json.data.id } });
   check('POST /users (admin xodim/o\'quvchi yaratadi)', teacher2.json.success && student3.json.success, student3.json.error);
 
   console.log('\n== ATTENDANCE ==');
@@ -493,7 +505,7 @@ const YEAR = now.getFullYear();
 
   const exStudents = await fetch(`${BASE}/stats/export/students`, { headers: { Authorization: `Bearer ${admin.accessToken}` } });
   const csvText = await exStudents.text();
-  check('CSV eksport: o\'quvchilar', exStudents.status === 200 && exStudents.headers.get('content-type')?.includes('csv') && csvText.includes('Ism;Telefon'), exStudents.status);
+  check('CSV eksport: o\'quvchilar', exStudents.status === 200 && exStudents.headers.get('content-type')?.includes('csv') && csvText.includes('Ism;Email'), exStudents.status);
   const exPayments = await fetch(`${BASE}/stats/export/payments?year=${YEAR}&month=${MONTH}`, { headers: { Authorization: `Bearer ${admin.accessToken}` } });
   check('CSV eksport: to\'lovlar', exPayments.status === 200 && (await exPayments.text()).includes("To'langan"), exPayments.status);
   const exAtt = await fetch(`${BASE}/stats/export/attendance?groupId=${groupId}`, { headers: { Authorization: `Bearer ${admin.accessToken}` } });
@@ -550,22 +562,22 @@ const YEAR = now.getFullYear();
     const st2 = await call('GET', '/telegram/status', { token: student.accessToken });
     check('ishlatilgan token qayta bog\'lamaydi', st2.json.data.linked === false, st2.json.data);
 
-    // Kontakt orqali bog'lash (o'z raqami)
+    // Kontakt orqali bog'lash olib tashlangan — kontakt yuborish hech kimni bog'lamaydi
     const CHAT2 = 5550002;
     await sendUpdate({ message_id: 4, from: { id: CHAT2 }, chat: { id: CHAT2, type: 'private' },
       contact: { phone_number: '998900000011', user_id: CHAT2 } });
     const st3 = await call('GET', '/telegram/status', { token: student2.accessToken });
-    check('kontakt orqali bog\'landi', st3.json.data.linked === true, st3.json.data);
+    check('kontakt yuborish bog\'lamaydi (token yo\'li qolgan)', st3.json.data.linked === false, st3.json.data);
 
-    // Begona kontakt (contact.user_id !== from.id) — bog'lanmaydi
+    // Begona kontakt ham bog'lanmaydi
     const CHAT3 = 5550003;
     await sendUpdate({ message_id: 5, from: { id: CHAT3 }, chat: { id: CHAT3, type: 'private' },
       contact: { phone_number: '998900000012', user_id: 111222 } });
-    const victim = await login('+998900000012', 'Student123!');
+    const victim = await login('student3@demo.proficio.uz', 'Student123!');
     const victimSt = await call('GET', '/telegram/status', { token: victim.accessToken });
     check('begona kontakt bog\'lamaydi', victimSt.json.data.linked === false, victimSt.json.data);
 
-    // Bazada yo'q raqam
+    // Bazada yo'q raqam — ham bog'lanmaydi (xatolik yo'q)
     await sendUpdate({ message_id: 6, from: { id: 5550004 }, chat: { id: 5550004, type: 'private' },
       contact: { phone_number: '998999999999', user_id: 5550004 } });
     check('notanish raqam bog\'lanmaydi (xatolik yo\'q)', true);
@@ -681,7 +693,7 @@ const YEAR = now.getFullYear();
   check('admin o\'chira olmaydi -> 403 (faqat super_admin)', del.status === 403, del.status);
   const del2 = await call('DELETE', `/users/${reg.json.data.user.id}`, { token: superA.accessToken });
   check('super_admin deaktivatsiya qiladi', del2.json.success, del2.json);
-  const deadLogin = await call('POST', '/auth/login', { body: { phone: `+9989${rnd}`, password: 'Test123!' } });
+  const deadLogin = await call('POST', '/auth/login', { body: { email: `smoke${rnd}a@example.com`, password: 'Test123!' } });
   check('deaktiv foydalanuvchi kira olmaydi -> 403 USER_DEACTIVATED', deadLogin.status === 403 && deadLogin.json.error.code === 'USER_DEACTIVATED', deadLogin.json);
   const deadToken = await call('GET', '/auth/me', { token: reg.json.data.accessToken });
   check('deaktivatsiyadan keyin eski token ishlamaydi', deadToken.status === 401 || deadToken.status === 403, deadToken.status);

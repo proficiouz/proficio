@@ -166,11 +166,11 @@ All `success` → `{success:true,data,meta?}`, errors → `{success:false,error:
 
 ### Demo accounts (after `npm run seed`)
 
-| Role | Phone | Password |
+| Role | Email | Password |
 |---|---|---|
-| teacher | `+998900000003` | `Teacher123!` |
-| student | `+998900000010` | `Student123!` |
-| parent | `+998900000020` | `Parent123!` |
+| teacher | `teacher@demo.proficio.uz` | `Teacher123!` |
+| student | `student@demo.proficio.uz` | `Student123!` |
+| parent | `parent@demo.proficio.uz` | `Parent123!` |
 
 ---
 

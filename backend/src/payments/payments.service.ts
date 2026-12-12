@@ -214,7 +214,7 @@ export class PaymentsService {
           : { groupId: { not: null } }),
       },
       include: {
-        user: { select: { id: true, name: true, phone: true } },
+        user: { select: { id: true, name: true, email: true } },
         group: { select: { name: true } },
       },
     });
@@ -230,7 +230,7 @@ export class PaymentsService {
         return {
           studentId: s.userId,
           name: s.user.name,
-          phone: s.user.phone,
+          email: s.user.email,
           groupName: s.group?.name ?? null,
           // Yozuv yo'q = Empty (hali qayd etilmagan) — `unpaid` (qayd etilgan qarzdorlik) bilan adashtirmaslik!
           state: p?.state ?? 'empty',
