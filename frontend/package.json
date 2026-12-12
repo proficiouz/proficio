@@ -48,7 +48,7 @@
     "ogl": "^1.0.11",
     "react": "19.2.4",
     "react-dom": "19.2.4",
-    "react-hook-form": "^7.81.0",
+    "react-hook-form": "^7.93.0",
     "recharts": "^3.10.1",
     "sanitize-html": "^2.17.7",
     "server-only": "^0.0.1",
