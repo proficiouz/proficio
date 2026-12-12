@@ -21,12 +21,16 @@ export class RolesGuard implements CanActivate {
     ]);
     if (!roles || roles.length === 0) return true;
 
-    const req = context.switchToHttp().getRequest<{ user?: AuthUser }>();
+    const req = context
+      .switchToHttp()
+      .getRequest<{ user?: AuthUser; tenantContext?: import('../tenancy/tenant-context').TenantContext }>();
     if (!req.user) throw new AppException('UNAUTHORIZED', 'Avval tizimga kiring', 401);
     if (roles.includes(req.user.role)) return true;
     // Acting mode (Phase 2 §6.7): a super_admin acting on a center counts as
-    // that center's admin for center-scoped operations.
-    const ctx = this.tenant.current();
+    // that center's admin for center-scoped operations. The guard-stashed
+    // request context is authoritative at this stage (ALS binding happens
+    // in the interceptor, after guards).
+    const ctx = req.tenantContext ?? this.tenant.current();
     if (
       req.user.role === 'super_admin' &&
       roles.includes('admin') &&

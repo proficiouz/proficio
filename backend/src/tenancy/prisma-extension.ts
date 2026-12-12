@@ -54,11 +54,23 @@ function crossCenterWrite(): AppException {
   return new AppException('CROSS_CENTER_WRITE', 'Cross-center write is not allowed', 403);
 }
 
+/**
+ * Merge a tenant filter into args.where.
+ * Disjoint keys are flattened ({id, centerId}) — required for Prisma's
+ * extendedWhereUnique validation on findUnique/update/delete, which rejects
+ * AND-wrapped wheres without a top-level unique field (verified against
+ * Prisma 5.22). Conflicting keys fall back to AND (semantically correct;
+ * only reachable in rare explicit-centerId call sites).
+ */
 function withWhere(args: Row, filter: Row): Row {
   const next = { ...args };
-  const hasWhere =
-    args.where && typeof args.where === 'object' && Object.keys(args.where).length > 0;
-  next.where = hasWhere ? { AND: [args.where, filter] } : filter;
+  const existing = args.where;
+  if (!existing || typeof existing !== 'object' || Object.keys(existing).length === 0) {
+    next.where = filter;
+    return next;
+  }
+  const conflict = Object.keys(filter).some((k) => k in existing);
+  next.where = conflict ? { AND: [existing, filter] } : { ...existing, ...filter };
   return next;
 }
 
@@ -163,16 +175,19 @@ export async function applyTenantScoping(info: TenantQueryInfo): Promise<any> {
         return query(forceCreateArgs(args, operation, null));
       }
       // center mode
+      // isDemo exists only on Test/MockExam — forcing it anywhere else would
+      // fail Prisma validation (unknown field).
+      const demoOpts = { forceIsDemoFalse: model === 'Test' || model === 'MockExam' };
       if (isRead(operation)) return query(withWhere(args, libraryReadCenter(ctx)));
       if (write && operation !== 'create' && operation !== 'createMany' && operation !== 'createManyAndReturn') {
         if (operation === 'upsert') {
           return query(
-            withWhere(forceCreateArgs(args, operation, ctx.centerId, { forceIsDemoFalse: true }), eqFilter(ctx.centerId)),
+            withWhere(forceCreateArgs(args, operation, ctx.centerId, demoOpts), eqFilter(ctx.centerId)),
           );
         }
         return query(withWhere(args, eqFilter(ctx.centerId)));
       }
-      return query(forceCreateArgs(args, operation, ctx.centerId, { forceIsDemoFalse: true }));
+      return query(forceCreateArgs(args, operation, ctx.centerId, demoOpts));
     }
 
     case 'LOG_NULLABLE': {
@@ -225,13 +240,27 @@ export async function applyTenantScoping(info: TenantQueryInfo): Promise<any> {
 
     case 'DERIVED': {
       const terminal = DERIVED_TERMINAL_CLASS[model];
-      if (ctx.mode === 'anonymous') throw new TenantContextMissingError();
+      if (ctx.mode === 'anonymous') {
+        // Library-subtree reads (e.g. question groupBy for the public demo
+        // list) are scoped to NULL-center parents; everything else throws.
+        if (terminal === 'LIBRARY_NULLABLE' && isRead(operation)) {
+          return query(withWhere(args, derivedFilter(model, { centerId: null })));
+        }
+        throw new TenantContextMissingError();
+      }
       if (ctx.mode === 'platform') {
+        // Creates attach to an already-scoped parent row (FK + service checks).
+        // This also covers the platform owner's own USER-derived rows
+        // (RefreshToken/LoginEvent issued at super_admin login).
+        if (operation === 'create' || operation === 'createMany' || operation === 'createManyAndReturn') {
+          return query(args);
+        }
+        if (terminal === 'USER') {
+          // Platform user's own derived rows only (centerId IS NULL users).
+          return query(withWhere(args, derivedFilter(model, { centerId: null })));
+        }
         if (terminal !== 'LIBRARY_NULLABLE') throw new CenterContextRequiredError();
         // platform library subtree (questions/sections of NULL exams): NULL only
-        if (operation === 'create' || operation === 'createMany' || operation === 'createManyAndReturn') {
-          return query(args); // creates attach to an already-scoped parent row (FK + service checks)
-        }
         return query(withWhere(args, derivedFilter(model, { centerId: null })));
       }
       // center mode

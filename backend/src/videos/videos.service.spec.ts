@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
+import { TenantService } from '../tenancy/tenant.service';
 import { VideosService } from './videos.service';
 
 function setup(user: { id: string; isActive: boolean } | null) {
@@ -22,7 +23,7 @@ function setup(user: { id: string; isActive: boolean } | null) {
     sign: vi.fn(),
   };
   const config = { get: (k: string) => (k === 'PUBLIC_URL' ? 'https://api.proficio.uz' : undefined) };
-  const service = new VideosService(prisma as never, storage as never, tokens as never, { log: vi.fn() } as never, config as never);
+  const service = new VideosService(prisma as never, storage as never, tokens as never, { log: vi.fn() } as never, config as never, new TenantService());
   return { service, prisma, storage };
 }
 

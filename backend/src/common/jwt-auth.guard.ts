@@ -39,6 +39,16 @@ export class JwtAuthGuard implements CanActivate {
     private readonly tenant: TenantService,
   ) {}
 
+  /**
+   * Stash the resolved context on the request (TenantContextInterceptor
+   * wraps the handler in it) and best-effort enterWith for anything running
+   * in the guard's own async chain (e.g. RolesGuard fallbacks).
+   */
+  private setContext(req: Request & { tenantContext?: TenantContext }, ctx: TenantContext): void {
+    req.tenantContext = ctx;
+    this.tenant.enter(ctx);
+  }
+
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
       context.getHandler(),
@@ -63,7 +73,7 @@ export class JwtAuthGuard implements CanActivate {
 
     if (!token) {
       if (isPublic || isOptional) {
-        this.tenant.enter({ mode: 'anonymous' });
+        this.setContext(req, { mode: 'anonymous' });
         return true;
       }
       throw new AppException('UNAUTHORIZED', 'Avval tizimga kiring', 401);
@@ -136,7 +146,7 @@ export class JwtAuthGuard implements CanActivate {
       if (!user || !user.isActive) throw new Error('inactive');
     } catch {
       if (isPublic || isOptional) {
-        this.tenant.enter({ mode: 'anonymous' });
+        this.setContext(req, { mode: 'anonymous' });
         return true;
       }
       throw new AppException('UNAUTHORIZED', 'Token yaroqsiz yoki muddati tugagan', 401);
@@ -157,7 +167,7 @@ export class JwtAuthGuard implements CanActivate {
     } else {
       ctx = { mode: 'platform' };
     }
-    this.tenant.enter(ctx);
+    this.setContext(req, ctx);
 
     req.user = {
       id: user.id,

@@ -26,6 +26,7 @@ import { StatsModule } from './stats/stats.module';
 import { GalleryModule } from './gallery/gallery.module';
 import { TeachersModule } from './teachers/teachers.module';
 import { TelegramModule } from './telegram/telegram.module';
+import { TenantContextInterceptor } from './tenancy/tenant-context.interceptor';
 import { TenancyModule } from './tenancy/tenancy.module';
 import { TestsModule } from './tests/tests.module';
 import { UsersModule } from './users/users.module';
@@ -67,6 +68,8 @@ import { VideosModule } from './videos/videos.module';
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    // Tenant context must wrap everything downstream (registered first).
+    { provide: APP_INTERCEPTOR, useClass: TenantContextInterceptor },
     { provide: APP_INTERCEPTOR, useClass: TransformInterceptor },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
   ],

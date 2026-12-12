@@ -31,6 +31,11 @@ export const SYSTEM_SCOPE_ALLOWLIST: SystemScopeAllowlistEntry[] = [
   },
   {
     file: 'auth/auth.service.ts',
+    reason: 'auth-me-platform',
+    note: 'Platform-mode own-account ops (me/updateMe/changePassword/notificationPrefs) strictly by guard-verified auth.id.',
+  },
+  {
+    file: 'auth/auth.service.ts',
     reason: 'auth-register-provision',
     note: 'TEMP-PHASE2: public registration still exists until Phase 3 removes it; provisions into Center #1 explicitly. Deleted with register in Phase 3.',
   },
@@ -83,6 +88,11 @@ export const SYSTEM_SCOPE_ALLOWLIST: SystemScopeAllowlistEntry[] = [
     file: 'users/users.service.ts',
     reason: 'users-username-check',
     note: 'Global username availability probe inside user creation (unique system-wide, I8); creation itself stays center-scoped.',
+  },
+  {
+    file: 'videos/videos.service.ts',
+    reason: 'video-stream-user-check',
+    note: 'Signed stream-token user re-check (H-5) on the public stream endpoint; streaming then runs in the token owner context.',
   },
   {
     file: 'game/game.service.ts',

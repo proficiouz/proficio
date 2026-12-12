@@ -41,14 +41,14 @@ describe('system mode passes through unscoped', () => {
 });
 
 describe('DIRECT_REQUIRED / USER in center mode', () => {
-  it('findMany filters by centerId and AND-merges with an existing where', async () => {
+  it('findMany filters by centerId merged flat with an existing where', async () => {
     const out: any = await runOp(center, 'Attendance', 'findMany', { where: { groupId: 'g1' } });
-    expect(out.where).toEqual({ AND: [{ groupId: 'g1' }, { centerId: C1 }] });
+    expect(out.where).toEqual({ groupId: 'g1', centerId: C1 });
   });
 
-  it('findUnique by id is scoped (extendedWhereUnique merge)', async () => {
+  it('findUnique by id is scoped (extendedWhereUnique flat merge)', async () => {
     const out: any = await runOp(center, 'Group', 'findUnique', { where: { id: 'g1' } });
-    expect(out.where).toEqual({ AND: [{ id: 'g1' }, { centerId: C1 }] });
+    expect(out.where).toEqual({ id: 'g1', centerId: C1 });
   });
 
   it('create forces centerId; foreign centerId throws', async () => {
@@ -75,7 +75,8 @@ describe('DIRECT_REQUIRED / USER in center mode', () => {
       create: { studentId: 's1' },
       update: { state: 'paid' },
     });
-    expect(out.where.AND[1]).toEqual({ centerId: C1 });
+    expect(out.where.centerId).toBe(C1);
+    expect(out.where.studentId_month_year).toEqual({ studentId: 's1', month: 1, year: 2026 });
     expect(out.create.centerId).toBe(C1);
   });
 
@@ -113,13 +114,19 @@ describe('LIBRARY_NULLABLE visibility', () => {
       where: { id: 't1' },
       data: { title: 'X' },
     });
-    expect(out.where).toEqual({ AND: [{ id: 't1' }, { centerId: C1 }] });
+    expect(out.where).toEqual({ id: 't1', centerId: C1 });
   });
 
   it('center create forces centerId and isDemo=false', async () => {
     const out: any = await runOp(center, 'MockExam', 'create', { data: { title: 'M', isDemo: true } });
     expect(out.data.centerId).toBe(C1);
     expect(out.data.isDemo).toBe(false);
+  });
+
+  it('VideoLesson/Article creates do not gain an isDemo field', async () => {
+    const out: any = await runOp(center, 'VideoLesson', 'create', { data: { title: 'V' } });
+    expect(out.data).toEqual({ title: 'V', centerId: C1 });
+    expect(out.data).not.toHaveProperty('isDemo');
   });
 
   it('platform reads/writes only NULL rows; create forces NULL', async () => {
@@ -225,5 +232,20 @@ describe('DERIVED relation-path filtering', () => {
   it('user-derived tokens filter through user.centerId', async () => {
     const out: any = await runOp(center, 'RefreshToken', 'findMany', {});
     expect(out.where).toEqual({ user: { centerId: C1 } });
+  });
+
+  it('anonymous LIBRARY-derived reads scope to NULL parents; writes throw', async () => {
+    const out: any = await runOp(anonymous, 'Question', 'groupBy', { by: ['testId'] });
+    expect(out.where).toEqual({ test: { centerId: null } });
+    await expect(runOp(anonymous, 'Answer', 'findMany')).rejects.toMatchObject({
+      code: 'TENANT_CONTEXT_MISSING',
+    });
+  });
+
+  it('platform USER-derived: own rows only (NULL-center users), creates pass', async () => {
+    const read: any = await runOp(platform, 'RefreshToken', 'findMany', {});
+    expect(read.where).toEqual({ user: { centerId: null } });
+    const created: any = await runOp(platform, 'RefreshToken', 'create', { data: { userId: 'super' } });
+    expect(created.data).toEqual({ userId: 'super' });
   });
 });

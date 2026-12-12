@@ -91,15 +91,31 @@ export class AuthService {
   }
 
   /**
-   * Public token flows (verify/reset): load the user in system scope, then
-   * bind their tenant context so following queries stay center-scoped.
+   * Public token flows (verify/reset): load the user in system scope.
+   * Callers then wrap their scoped work in runWithContext(contextForUser)
+   * — an explicit als.run boundary, unlike enterWith which does not
+   * reliably survive threadpool awaits (bcrypt) mid-handler.
    */
-  private async enterContextForUserId(userId: string): Promise<User | null> {
-    const user = await this.tenant.runAsSystem('auth-login-lookup', () =>
+  /**
+   * Platform-mode own-account operations (me/updateMe/changePassword/
+   * notificationPrefs): the platform super_admin has no center, so USER/
+   * DIRECT models throw 409 by design — but their OWN account must stay
+   * readable/writable. Runs system-scoped strictly by the guard-verified
+   * auth.id (allowlisted 'auth-me-platform').
+   */
+  private ownAccount<T>(fn: () => Promise<T>): Promise<T> {
+    if (this.tenant.current()?.mode === 'platform') {
+      return this.tenant.runAsSystem('auth-me-platform', fn);
+    }
+    return fn();
+  }
+
+  private async loadUserSystem(userId: string): Promise<User | null> {
+    // NOTE: callback must be an async function — a bare PrismaPromise return
+    // defers execution until awaited outside als.run and loses the context.
+    return this.tenant.runAsSystem('auth-login-lookup', async () =>
       this.prisma.user.findUnique({ where: { id: userId } }),
     );
-    if (user) this.tenant.enter(this.contextForUser(user));
-    return user;
   }
 
   // Kontraktdagi user obyekti: { id, name, email, role, createdAt }
@@ -207,7 +223,7 @@ export class AuthService {
     // insensitiv qidiruv ishlatamiz (unique maydon shu sababli findFirst).
     // System-scoped credential lookup (allowlisted): the account (and its
     // center) is resolved before any tenant context exists.
-    const user = await this.tenant.runAsSystem('auth-login-lookup', () =>
+    const user = await this.tenant.runAsSystem('auth-login-lookup', async () =>
       this.prisma.user.findFirst({
         where: { email: { equals: this.normalizeEmail(dto.email), mode: 'insensitive' } },
         include: { center: { select: { status: true } } },
@@ -228,11 +244,13 @@ export class AuthService {
     if (!(await bcrypt.compare(dto.password, user.passwordHash))) {
       throw new AppException('INVALID_CREDENTIALS', "Email yoki parol noto'g'ri", 401);
     }
-    // Authenticated: bind the DB-derived tenant context for scoped follow-ups.
-    this.tenant.enter(this.contextForUser(user));
-    void this.recordLogin(user, meta);
-    const tokens = await this.issueTokens(user);
-    return { user: this.toPublicUser(user), ...tokens };
+    // Authenticated: run scoped follow-ups inside the DB-derived context
+    // via an explicit als.run boundary (see loadUserSystem note).
+    return this.tenant.runWithContext(this.contextForUser(user), async () => {
+      void this.recordLogin(user, meta);
+      const tokens = await this.issueTokens(user);
+      return { user: this.toPublicUser(user), ...tokens };
+    });
   }
 
   async refresh(dto: RefreshDto) {
@@ -448,6 +466,10 @@ export class AuthService {
 
   /** Joriy foydalanuvchi profili — frontend sahifa yangilanganda ishlatadi */
   async me(auth: AuthUser) {
+    return this.ownAccount(() => this.meInternal(auth));
+  }
+
+  private async meInternal(auth: AuthUser) {
     const user = await this.prisma.user.findUnique({ where: { id: auth.id } });
     if (!user) throw new AppException('USER_NOT_FOUND', 'Foydalanuvchi topilmadi', 404);
 
@@ -519,6 +541,10 @@ export class AuthService {
 
   /** O'z ismini tahrirlash — barcha rollar uchun (profil sahifasi) */
   async updateMe(auth: AuthUser, dto: UpdateMeDto) {
+    return this.ownAccount(() => this.updateMeInternal(auth, dto));
+  }
+
+  private async updateMeInternal(auth: AuthUser, dto: UpdateMeDto) {
     const name = dto.name.trim().replace(/\s+/g, ' ');
     if (name.length < 2 || name.length > 100) {
       throw new AppException('VALIDATION_ERROR', 'Ism 2 dan 100 belgigacha bo‘lishi kerak', 400);
@@ -751,35 +777,37 @@ export class AuthService {
     if (!target) {
       throw new AppException('INVALID_EMAIL_TOKEN', "Havola noto'g'ri", 400);
     }
-    const user = await this.enterContextForUserId(token.userId);
+    const user = await this.loadUserSystem(token.userId);
     if (!user || !user.isActive) {
       throw new AppException('INVALID_EMAIL_TOKEN', "Havola noto'g'ri yoki eskirgan", 400);
     }
-    await this.assertEmailAvailable(target, user.id);
+    return this.tenant.runWithContext(this.contextForUser(user), async () => {
+      await this.assertEmailAvailable(target, user.id);
 
-    const oldEmail = user.emailVerifiedAt ? user.email : null;
-    try {
-      await this.prisma.$transaction(async (tx) => {
-        await tx.user.update({
-          where: { id: user.id },
-          data: { email: target, emailVerifiedAt: new Date(), pendingEmail: null },
+      const oldEmail = user.emailVerifiedAt ? user.email : null;
+      try {
+        await this.prisma.$transaction(async (tx) => {
+          await tx.user.update({
+            where: { id: user.id },
+            data: { email: target, emailVerifiedAt: new Date(), pendingEmail: null },
+          });
+          await tx.emailToken.updateMany({
+            where: { userId: user.id, usedAt: null },
+            data: { usedAt: new Date() },
+          });
         });
-        await tx.emailToken.updateMany({
-          where: { userId: user.id, usedAt: null },
-          data: { usedAt: new Date() },
-        });
-      });
-    } catch (error) {
-      if (this.isUniqueError(error)) {
-        throw new AppException('EMAIL_TAKEN', 'Bu email manzil band', 409);
+      } catch (error) {
+        if (this.isUniqueError(error)) {
+          throw new AppException('EMAIL_TAKEN', 'Bu email manzil band', 409);
+        }
+        throw error;
       }
-      throw error;
-    }
 
-    if (oldEmail) {
-      await this.sendEmailChangedNotice(user, oldEmail, target).catch(() => undefined);
-    }
-    return { verified: true, email: target };
+      if (oldEmail) {
+        await this.sendEmailChangedNotice(user, oldEmail, target).catch(() => undefined);
+      }
+      return { verified: true, email: target };
+    });
   }
 
   /**
@@ -831,21 +859,27 @@ export class AuthService {
 
   async resetPassword(dto: ResetPasswordDto) {
     const token = await this.emailTokens.consume(dto.token, ['reset_password']);
-    const user = await this.enterContextForUserId(token.userId);
+    const user = await this.loadUserSystem(token.userId);
     if (!user || !user.isActive) {
       throw new AppException('INVALID_EMAIL_TOKEN', "Havola noto'g'ri yoki eskirgan", 400);
     }
     const passwordHash = await bcrypt.hash(dto.password, 12);
-    await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),
-      this.prisma.refreshToken.deleteMany({ where: { userId: user.id } }),
-    ]);
-    await this.sendPasswordChanged(user).catch(() => undefined);
-    return { reset: true };
+    return this.tenant.runWithContext(this.contextForUser(user), async () => {
+      await this.prisma.$transaction([
+        this.prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),
+        this.prisma.refreshToken.deleteMany({ where: { userId: user.id } }),
+      ]);
+      await this.sendPasswordChanged(user).catch(() => undefined);
+      return { reset: true };
+    });
   }
 
   /** Login qilgan holatda parol almashtirish — barcha sessiyalar bekor qilinadi. */
   async changePassword(auth: AuthUser, dto: ChangePasswordDto) {
+    return this.ownAccount(() => this.changePasswordInternal(auth, dto));
+  }
+
+  private async changePasswordInternal(auth: AuthUser, dto: ChangePasswordDto) {
     const user = await this.prisma.user.findUnique({ where: { id: auth.id } });
     if (!user) throw new AppException('USER_NOT_FOUND', 'Foydalanuvchi topilmadi', 404);
     if (!(await bcrypt.compare(dto.currentPassword, user.passwordHash))) {
@@ -864,6 +898,10 @@ export class AuthService {
   }
 
   async notificationPrefs(auth: AuthUser, dto: NotificationPrefsDto) {
+    return this.ownAccount(() => this.notificationPrefsInternal(auth, dto));
+  }
+
+  private async notificationPrefsInternal(auth: AuthUser, dto: NotificationPrefsDto) {
     const user = await this.prisma.user.findUnique({ where: { id: auth.id } });
     if (!user) throw new AppException('USER_NOT_FOUND', 'Foydalanuvchi topilmadi', 404);
 

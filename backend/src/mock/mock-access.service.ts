@@ -188,6 +188,13 @@ export class MockAccessService {
   async confirmPurchase(admin: AuthUser, examId: string, userId: string) {
     const exam = await this.prisma.mockExam.findUnique({ where: { id: examId } });
     if (!exam) throw new AppException('MOCK_EXAM_NOT_FOUND', 'Mock imtihon topilmadi', 404);
+    // Phase 2: buyer must be a user of the caller's center (scoped load;
+    // a foreign userId is a generic 404, never a cross-center purchase row).
+    const buyer = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true },
+    });
+    if (!buyer) throw new AppException('USER_NOT_FOUND', 'Foydalanuvchi topilmadi', 404);
     const purchase = await this.prisma.mockPurchase.upsert({
       where: { userId_examId: { userId, examId } },
       update: { status: 'purchased', confirmedById: admin.id },

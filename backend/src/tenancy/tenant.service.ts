@@ -6,6 +6,11 @@ import { TenantContext, enterTenantContext, getTenantContext, runWithTenantConte
  * TenantContext API (prompt §6.2). `runAsSystem` is the ONLY way to run
  * unscoped; every call site must be allowlisted in
  * `system-scope.allowlist.ts` (enforced by a static test).
+ *
+ * IMPORTANT: callbacks must be `async` functions, never bare PrismaPromise
+ * returns — Prisma defers query execution until the promise is awaited, and
+ * a bare return awaits outside the als.run scope, losing the context
+ * (verified empirically: extension then sees the outer context).
  */
 @Injectable()
 export class TenantService {
@@ -30,6 +35,11 @@ export class TenantService {
   currentCenterId(): string | undefined {
     const ctx = this.current();
     return ctx?.mode === 'center' ? ctx.centerId : undefined;
+  }
+
+  /** Run inside a pre-built context (e.g. derived from a DB-loaded user). */
+  runWithContext<T>(ctx: TenantContext, fn: () => Promise<T>): Promise<T> {
+    return runWithTenantContext(ctx, fn);
   }
 
   runInCenter<T>(
