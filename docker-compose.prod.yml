@@ -30,8 +30,9 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3001
-      CORS_ORIGIN: https://proficio.trqsh.uz,https://apiproficio.trqsh.uz
-      PUBLIC_URL: https://apiproficio.trqsh.uz
+      # Canonical (D1) first, legacy origins kept for the transition period.
+      CORS_ORIGIN: https://proficio.uz,https://api.proficio.uz,https://proficio.trqsh.uz,https://apiproficio.trqsh.uz
+      PUBLIC_URL: https://api.proficio.uz
   frontend:
     # Loopback-only: tunnel route uses http://localhost:3000.
     ports: !override
@@ -54,8 +55,8 @@ services:
         max-file: "5"
     # Token provisioned once in Cloudflare Zero Trust (Network -> Tunnels).
     # Public hostnames are configured in the dashboard, NOT here:
-    #   proficio.trqsh.uz     -> http://localhost:3000
-    #   apiproficio.trqsh.uz  -> http://localhost:3001
+    #   proficio.uz           -> http://localhost:3000 (legacy: proficio.trqsh.uz)
+    #   api.proficio.uz       -> http://localhost:3001 (legacy: apiproficio.trqsh.uz)
     # Host networking: `localhost` in the dashboard routes is the VPS loopback,
     # where the web services above are published.
     network_mode: host

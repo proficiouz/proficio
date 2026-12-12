@@ -39,6 +39,35 @@ const label = (v: string): string => STATE_LABEL[v] ?? v;
 const money = (n: number): string => n.toLocaleString('uz-UZ') + " so'm";
 const dateUz = (d: Date): string => `${d.getDate()}-${UZ_MONTHS[d.getMonth()]}`;
 
+/**
+ * `menuFor` bilan bir xil rol to'plamlari (H-1). Faqat shu tugmalar
+ * shu rolga taklif qilinadi va faqat shular serverda ham bajariladi:
+ * today/debtors — admin/super_admin; groups/grading — teacher;
+ * children — parent; points/attendance/payment/results — student/parent;
+ * help — hammaga.
+ */
+export function buttonAllowedFor(role: Role, text: string): boolean {
+  switch (text) {
+    case BTN.today:
+    case BTN.debtors:
+      return role === 'admin' || role === 'super_admin';
+    case BTN.groups:
+    case BTN.grading:
+      return role === 'teacher';
+    case BTN.children:
+      return role === 'parent';
+    case BTN.points:
+    case BTN.attendance:
+    case BTN.payment:
+    case BTN.results:
+      return role === 'student' || role === 'parent';
+    case BTN.help:
+      return true;
+    default:
+      return false;
+  }
+}
+
 /** Rolga qarab doimiy klaviatura */
 export function menuFor(role: Role): { keyboard: { text: string }[][]; resize_keyboard: true } {
   const rows: string[][] =
@@ -76,13 +105,20 @@ export class TelegramMenuService {
     );
   }
 
-  /** Tugma bosildi — matn bo'yicha javob beramiz. true = tugma tanildi */
+  /**
+   * Tugma bosildi — matn bo'yicha javob beramiz. true = tugma tanildi.
+   * H-1: rol tekshiruvi serverda majburiy — `menuFor` faqat shu tugmalarni
+   * taklif qiladi, foydalanuvchi matnni qo'lda yuborsa ham boshqa rolning
+   * tugmasi (today/debtors, groups/grading, children) ishlay olmaydi.
+   * Ruxsat yo'q chaqiruv `false` qaytaradi; bot keyin o'z menyusini ko'rsatadi.
+   */
   async handleButton(chatId: number, text: string): Promise<boolean> {
     const user = await this.prisma.user.findFirst({
       where: { telegramChatId: String(chatId), isActive: true },
       select: { id: true, name: true, role: true },
     });
     if (!user) return false;
+    if (!buttonAllowedFor(user.role, text)) return false;
 
     switch (text) {
       case BTN.points:

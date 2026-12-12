@@ -35,7 +35,13 @@ export class VideosService {
   }
 
   private thumbnailUrl(video: VideoLesson): string | null {
-    return video.thumbnailKey ? `${this.publicUrl()}/v1/videos/${video.id}/thumbnail` : null;
+    // H-5: muqova endi autentifikatsiyalangan endpointda. URL web proxy
+    // orqali beriladi — `<img>` Bearer yubora olmaydi, lekin
+    // `/api/backend/*` proxy pf_at cookie dan Bearer qo'shadi. Oldingi
+    // absolute PUBLIC_URL shakli proxyni chetlab o'tib, endpointni ochiq
+    // qoldirishga majbur qilardi (discrepancy: prompt proxy orqali deb
+    // hisoblagan, aslida URL absolute edi).
+    return video.thumbnailKey ? `/api/backend/videos/${video.id}/thumbnail` : null;
   }
 
   private async getVideo(id: string): Promise<VideoLesson> {
@@ -190,7 +196,18 @@ export class VideosService {
 
   /** GET /videos/stream?token= — Range qo'llab-quvvatlaydigan oqim */
   async stream(token: string, req: Request, res: Response): Promise<void> {
-    const { videoId } = this.tokens.verify(token);
+    const { videoId, userId } = this.tokens.verify(token);
+    // H-5: token egasi hali mavjud va faol foydalanuvchi bo'lishi shart —
+    // aks holda sizgan havola foydalanuvchi o'chirilgach/bloklangach ham
+    // muddati tugaguncha ishlardi. Xarid holati qayta tekshirilmaydi (Phase 0
+    // minimal doirasi: mavjudlik + isActive).
+    const tokenUser = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, isActive: true },
+    });
+    if (!tokenUser || !tokenUser.isActive) {
+      throw new AppException('STREAM_TOKEN_INVALID', 'Stream havolasi yaroqsiz', 403);
+    }
     const video = await this.getVideo(videoId);
     if (!this.storage.exists(video.fileKey)) {
       throw new AppException('FILE_NOT_FOUND', 'Video fayl topilmadi', 404);
@@ -235,7 +252,7 @@ export class VideosService {
     }
   }
 
-  /** GET /videos/:id/thumbnail — muqova rasmi (ochiq) */
+  /** GET /videos/:id/thumbnail — muqova rasmi (H-5: autentifikatsiyalangan; `<img>` web proxy orqali Bearer oladi) */
   async thumbnail(videoId: string, res: Response): Promise<void> {
     const video = await this.getVideo(videoId);
     if (!video.thumbnailKey || !this.storage.exists(video.thumbnailKey)) {
@@ -254,7 +271,8 @@ export class VideosService {
             : 'image/jpeg';
     res.writeHead(200, {
       'Content-Type': contentType,
-      'Cache-Control': 'public, max-age=86400',
+      // H-5: endpoint autentifikatsiyalangan — shared keshga yozilmasin
+      'Cache-Control': 'private, max-age=3600',
     });
     this.storage.createReadStream(video.thumbnailKey).pipe(res);
   }

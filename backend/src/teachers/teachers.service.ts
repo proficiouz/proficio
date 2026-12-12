@@ -153,6 +153,11 @@ export class TeachersService {
   /** GET /teachers/:id/photo — o'qituvchi rasmi (ochiq, keshlanadi) */
   async photo(id: string, res: Response): Promise<void> {
     const teacher = await this.getOrThrow(id);
+    // H-6: nofaol (yashirilgan) o'qituvchi rasmi berilmaydi — ro'yxatdan
+    // olib tashlangan bo'lsa, to'g'ridan-to'g'ri havola ham 404 bo'lsin.
+    if (!teacher.isActive) {
+      throw new AppException('TEACHER_NOT_FOUND', "O'qituvchi topilmadi", 404);
+    }
     if (!teacher.photoKey || !this.storage.exists(teacher.photoKey)) {
       throw new AppException('FILE_NOT_FOUND', 'Rasm topilmadi', 404);
     }

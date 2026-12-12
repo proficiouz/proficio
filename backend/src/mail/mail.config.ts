@@ -49,13 +49,16 @@ export class MailConfig {
   constructor(config: ConfigService) {
     const isProd = config.get<string>('NODE_ENV') === 'production';
     const driver = parseDriver(config.get<string>('MAIL_DRIVER'), isProd);
-    const configuredFrom = (config.get<string>('MAIL_FROM') ?? '').trim() || 'no-reply@proficio.trqsh.uz';
+    // Phase 0 domain consolidation (D1): canonical proficio.uz / api.proficio.uz.
+    // Legacy *.trqsh.uz hosts remain accepted via CORS/redirects during transition
+    // (human tasks H1–H4) — env vars still override these defaults in production.
+    const configuredFrom = (config.get<string>('MAIL_FROM') ?? '').trim() || 'no-reply@proficio.uz';
     // Send-only: javob qabul qilinmaydi, shuning uchun Reply-To sukut bo'yicha yo'q.
     const replyTo = (config.get<string>('MAIL_REPLY_TO') ?? '').trim() || null;
     const webUrl = (config.get<string>('WEB_URL') ?? '').trim().replace(/\/+$/, '') ||
-      (isProd ? 'https://proficio.trqsh.uz' : 'http://localhost:3000');
+      (isProd ? 'https://proficio.uz' : 'http://localhost:3000');
     const publicUrl = (config.get<string>('PUBLIC_URL') ?? '').trim().replace(/\/+$/, '') ||
-      (isProd ? 'https://apiproficio.trqsh.uz' : 'http://localhost:3001');
+      (isProd ? 'https://api.proficio.uz' : 'http://localhost:3001');
 
     const fromAddress = configuredFrom.match(/<([^>]+)>/)?.[1] ?? configuredFrom;
     if (!EMAIL_RE.test(fromAddress) || /[\r\n]/.test(configuredFrom)) {

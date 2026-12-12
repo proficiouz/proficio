@@ -47,7 +47,8 @@ async function login(email, password) {
   return r.json.data;
 }
 
-const today = new Date().toISOString().slice(0, 10);
+// Server day boundary is Asia/Tashkent (main.ts TZ) — UTC date differs late evening.
+const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Tashkent' });
 const now = new Date();
 const MONTH = now.getMonth() + 1;
 const YEAR = now.getFullYear();
@@ -192,9 +193,12 @@ const YEAR = now.getFullYear();
   const otherStudentPoints = await call('GET', `/points/${student2.user.id}`, { token: student.accessToken });
   check('student boshqa student ballini ko\'ra olmaydi -> 403', otherStudentPoints.status === 403, otherStudentPoints.json);
 
-  const board = await call('GET', '/points/leaderboard');
-  check('GET /points/leaderboard ochiq + rank', board.json.success && board.json.data[0].rank === 1 && 'points' in board.json.data[0] && 'name' in board.json.data[0], board.json.data[0]);
-  const boardG = await call('GET', `/points/leaderboard?groupId=${groupId}`);
+  // H-4 (Phase 0): leaderboard endi autentifikatsiyalangan — anon 401, token bilan 200
+  const boardAnon = await call('GET', '/points/leaderboard');
+  check('GET /points/leaderboard anon -> 401 (H-4)', boardAnon.status === 401, boardAnon.json);
+  const board = await call('GET', '/points/leaderboard', { token: student.accessToken });
+  check('GET /points/leaderboard auth + rank', board.json.success && board.json.data[0].rank === 1 && 'points' in board.json.data[0] && 'name' in board.json.data[0], board.json.data[0]);
+  const boardG = await call('GET', `/points/leaderboard?groupId=${groupId}`, { token: student.accessToken });
   check('leaderboard?groupId filtri', boardG.json.success && boardG.json.data.length >= 1, boardG.json.data?.length);
 
   console.log('\n== PAYMENTS ==');
@@ -420,8 +424,13 @@ const YEAR = now.getFullYear();
   const badToken = await fetch(`${BASE}/videos/stream?token=soxta.token`);
   check('soxta stream token -> 403', badToken.status === 403, badToken.status);
 
-  const thumb = await fetch(`${BASE}/videos/${videoId}/thumbnail`);
-  check('GET /videos/:id/thumbnail (ochiq)', thumb.status === 200);
+  // H-5 (Phase 0): thumbnail endi autentifikatsiyalangan — anon 401, Bearer bilan 200.
+  // (Webda `<img>` shu URL ni `/api/backend` proxy orqali oladi, proxy Bearer qo'shadi.)
+  const thumbAnon = await fetch(`${BASE}/videos/${videoId}/thumbnail`);
+  check('GET /videos/:id/thumbnail anon -> 401 (H-5)', thumbAnon.status === 401, thumbAnon.status);
+  await thumbAnon.arrayBuffer();
+  const thumb = await fetch(`${BASE}/videos/${videoId}/thumbnail`, { headers: { Authorization: `Bearer ${student.accessToken}` } });
+  check('GET /videos/:id/thumbnail auth -> 200', thumb.status === 200, thumb.status);
   await thumb.arrayBuffer();
 
   console.log('\n== ARTICLES ==');
