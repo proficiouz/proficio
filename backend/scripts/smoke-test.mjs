@@ -423,8 +423,13 @@ const YEAR = now.getFullYear();
   const badToken = await fetch(`${BASE}/videos/stream?token=soxta.token`);
   check('soxta stream token -> 403', badToken.status === 403, badToken.status);
 
-  const thumb = await fetch(`${BASE}/videos/${videoId}/thumbnail`);
-  check('GET /videos/:id/thumbnail (ochiq)', thumb.status === 200);
+  // H-5 (Phase 0): thumbnail endi autentifikatsiyalangan — anon 401, Bearer bilan 200.
+  // (Webda `<img>` shu URL ni `/api/backend` proxy orqali oladi, proxy Bearer qo'shadi.)
+  const thumbAnon = await fetch(`${BASE}/videos/${videoId}/thumbnail`);
+  check('GET /videos/:id/thumbnail anon -> 401 (H-5)', thumbAnon.status === 401, thumbAnon.status);
+  await thumbAnon.arrayBuffer();
+  const thumb = await fetch(`${BASE}/videos/${videoId}/thumbnail`, { headers: { Authorization: `Bearer ${student.accessToken}` } });
+  check('GET /videos/:id/thumbnail auth -> 200', thumb.status === 200, thumb.status);
   await thumb.arrayBuffer();
 
   console.log('\n== ARTICLES ==');
