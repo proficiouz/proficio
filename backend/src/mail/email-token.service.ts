@@ -3,6 +3,7 @@ import { EmailToken, EmailTokenType } from '@prisma/client';
 import { createHash, randomBytes } from 'crypto';
 import { AppException } from '../common/app.exception';
 import { PrismaService } from '../prisma/prisma.service';
+import { TenantService } from '../tenancy/tenant.service';
 
 /** Tasdiqlash / email almashtirish tokeni — 24 soat. */
 export const EMAIL_VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
@@ -23,9 +24,25 @@ export function generateEmailToken(): string {
  */
 @Injectable()
 export class EmailTokenService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tenant: TenantService,
+  ) {}
 
+  /** System-scoped (allowlisted): token issuance is reached from public/
+   *  pre-context flows (forgot-password, registration) as well as HTTP ones. */
   async issue(
+    userId: string,
+    type: EmailTokenType,
+    email: string | null,
+    ttlMs: number,
+  ): Promise<string> {
+    return this.tenant.runAsSystem('email-token-issue', () =>
+      this.issueInternal(userId, type, email, ttlMs),
+    );
+  }
+
+  private async issueInternal(
     userId: string,
     type: EmailTokenType,
     email: string | null,
@@ -53,7 +70,15 @@ export class EmailTokenService {
    * Tokenni bir marta iste'mol qiladi. Parallel so'rovlarda faqat bittasi
    * muvaffaqiyatli bo'ladi (`updateMany ... usedAt: null`).
    */
+  /** System-scoped (allowlisted): lookup/claim by token hash happens before
+   *  any tenant context exists (public verify/reset links). */
   async consume(raw: string, allowed: EmailTokenType[]): Promise<EmailToken> {
+    return this.tenant.runAsSystem('email-token-consume', () =>
+      this.consumeInternal(raw, allowed),
+    );
+  }
+
+  private async consumeInternal(raw: string, allowed: EmailTokenType[]): Promise<EmailToken> {
     if (!raw || typeof raw !== 'string' || raw.length > 512) {
       throw new AppException('INVALID_EMAIL_TOKEN', "Havola noto'g'ri yoki eskirgan", 400);
     }

@@ -26,6 +26,11 @@ export const SYSTEM_SCOPE_ALLOWLIST: SystemScopeAllowlistEntry[] = [
   },
   {
     file: 'auth/auth.service.ts',
+    reason: 'auth-email-availability',
+    note: 'Global email/pendingEmail availability check (unique system-wide, I8).',
+  },
+  {
+    file: 'auth/auth.service.ts',
     reason: 'auth-register-provision',
     note: 'TEMP-PHASE2: public registration still exists until Phase 3 removes it; provisions into Center #1 explicitly. Deleted with register in Phase 3.',
   },
@@ -43,6 +48,11 @@ export const SYSTEM_SCOPE_ALLOWLIST: SystemScopeAllowlistEntry[] = [
     file: 'mail/email-token.service.ts',
     reason: 'email-token-consume',
     note: 'Consume a one-time email token by hash (public verify/reset flows).',
+  },
+  {
+    file: 'mail/email-token.service.ts',
+    reason: 'email-token-issue',
+    note: 'Issue/invalidate one-time tokens; reached from public forgot-password and registration flows.',
   },
   {
     file: 'auth/auth.service.ts',

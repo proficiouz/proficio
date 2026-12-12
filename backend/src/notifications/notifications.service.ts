@@ -2,6 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { NotificationType } from '@prisma/client';
 import { AppException } from '../common/app.exception';
 import { PrismaService } from '../prisma/prisma.service';
+import { TenantService } from '../tenancy/tenant.service';
+import { CenterContextRequiredError, TenantContextMissingError } from '../tenancy/tenant.errors';
 import { TelegramService } from '../telegram/telegram.service';
 import { BroadcastDto } from './dto/broadcast.dto';
 
@@ -16,6 +18,7 @@ export class NotificationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly telegram: TelegramService,
+    private readonly tenant: TenantService,
   ) {}
 
   async notify(userId: string, type: NotificationType, text: string): Promise<void> {
@@ -39,11 +42,41 @@ export class NotificationsService {
   async notifyMany(userIds: string[], type: NotificationType, text: string): Promise<void> {
     const unique = [...new Set(userIds)].filter(Boolean);
     if (unique.length === 0) return;
-    await this.prisma.notification.createMany({
-      data: unique.map((userId) => ({ userId, type, text })),
-    });
+    const centerByUser = await this.resolveNotificationCenters(unique);
+    const data = unique
+      .filter((userId) => centerByUser.has(userId))
+      .map((userId) => ({ userId, type, text, centerId: centerByUser.get(userId) as string }));
+    if (data.length > 0) {
+      await this.prisma.notification.createMany({ data });
+    }
     // Telegram fonda — xatolik asosiy oqimni to'xtatmaydi
     void this.sendTelegrams(unique, type, text);
+  }
+
+  /**
+   * Notification.centerId is required (DIRECT_REQUIRED): center contexts
+   * stamp their own center; system contexts resolve each recipient's center
+   * and skip center-less (super_admin) recipients with a warning — a bare
+   * createMany would fail the whole batch on the NOT NULL column.
+   */
+  private async resolveNotificationCenters(userIds: string[]): Promise<Map<string, string>> {
+    const ctx = this.tenant.current();
+    if (!ctx) throw new TenantContextMissingError();
+    if (ctx.mode === 'center') {
+      return new Map(userIds.map((id) => [id, ctx.centerId]));
+    }
+    if (ctx.mode === 'platform') throw new CenterContextRequiredError();
+    if (ctx.mode === 'anonymous') throw new TenantContextMissingError();
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: userIds } },
+      select: { id: true, centerId: true },
+    });
+    const map = new Map<string, string>();
+    for (const u of users) {
+      if (u.centerId) map.set(u.id, u.centerId);
+      else this.logger.warn(`Notification skipped for center-less user ${u.id} (system context)`);
+    }
+    return map;
   }
 
   /**

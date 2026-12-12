@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AppException } from '../common/app.exception';
+import { TenantService } from '../tenancy/tenant.service';
 import {
   EmailTokenService,
   generateEmailToken,
@@ -32,7 +33,7 @@ describe('EmailTokenService', () => {
 
   it('stores only the SHA-256 hash when issuing', async () => {
     const prisma = makePrisma();
-    const service = new EmailTokenService(prisma as never);
+    const service = new EmailTokenService(prisma as never, new TenantService());
     const raw = await service.issue('u1', 'verify_email', 'a@b.uz', 60_000);
 
     expect(raw).toBeTruthy();
@@ -62,7 +63,7 @@ describe('EmailTokenService', () => {
     };
     prisma.emailToken.findUnique.mockResolvedValue(row);
     prisma.emailToken.updateMany.mockResolvedValue({ count: 1 });
-    const service = new EmailTokenService(prisma as never);
+    const service = new EmailTokenService(prisma as never, new TenantService());
 
     await expect(service.consume('raw', ['verify_email'])).resolves.toEqual(row);
     expect(prisma.emailToken.updateMany).toHaveBeenCalledWith({
@@ -89,7 +90,7 @@ describe('EmailTokenService', () => {
       email: null,
       createdAt: new Date(),
     };
-    const service = new EmailTokenService(prisma as never);
+    const service = new EmailTokenService(prisma as never, new TenantService());
 
     prisma.emailToken.findUnique.mockResolvedValue({
       ...base,
@@ -128,7 +129,7 @@ describe('EmailTokenService', () => {
       usedAt: null,
       createdAt: new Date(),
     });
-    const service = new EmailTokenService(prisma as never);
+    const service = new EmailTokenService(prisma as never, new TenantService());
     try {
       await service.consume('raw', ['verify_email']);
       throw new Error('should have thrown');

@@ -14,6 +14,8 @@ import {
 } from '../common/request-meta';
 import { AuthUser } from '../common/types';
 import { uniqueUsernameFromEmail } from '../common/username.util';
+import { TenantContext } from '../tenancy/tenant-context';
+import { TenantService } from '../tenancy/tenant.service';
 import { AuditService } from '../audit/audit.service';
 import {
   EMAIL_VERIFY_TTL_MS,
@@ -76,7 +78,29 @@ export class AuthService {
     private readonly audit: AuditService,
     private readonly mail: MailService,
     private readonly emailTokens: EmailTokenService,
+    private readonly tenant: TenantService,
   ) {}
+
+  /** TEMP-PHASE2: public registration (removed in Phase 3) provisions into Center #1. */
+  private static readonly TEMP_REGISTER_CENTER_ID = '00000000-0000-4000-8000-000000000001';
+
+  private contextForUser(user: { centerId: string | null }): TenantContext {
+    return user.centerId
+      ? { mode: 'center', centerId: user.centerId, actorIsPlatform: false }
+      : { mode: 'platform' };
+  }
+
+  /**
+   * Public token flows (verify/reset): load the user in system scope, then
+   * bind their tenant context so following queries stay center-scoped.
+   */
+  private async enterContextForUserId(userId: string): Promise<User | null> {
+    const user = await this.tenant.runAsSystem('auth-login-lookup', () =>
+      this.prisma.user.findUnique({ where: { id: userId } }),
+    );
+    if (user) this.tenant.enter(this.contextForUser(user));
+    return user;
+  }
 
   // Kontraktdagi user obyekti: { id, name, email, role, createdAt }
   private toPublicUser(user: User) {
@@ -108,6 +132,12 @@ export class AuthService {
   }
 
   async register(dto: RegisterDto) {
+    // TEMP-PHASE2 (allowlisted): public registration provisions pre-context
+    // into Center #1 explicitly. Phase 3 removes this endpoint entirely.
+    return this.tenant.runAsSystem('auth-register-provision', () => this.registerInternal(dto));
+  }
+
+  private async registerInternal(dto: RegisterDto) {
     const email = this.normalizeEmail(dto.email);
     await this.assertEmailAvailable(email);
     const passwordHash = await bcrypt.hash(dto.password, 12);
@@ -122,19 +152,32 @@ export class AuthService {
         email,
       );
       const created = await tx.user.create({
-        data: { name: dto.name, email, username, passwordHash, role: dto.role },
+        data: {
+          name: dto.name,
+          email,
+          username,
+          centerId: AuthService.TEMP_REGISTER_CENTER_ID,
+          passwordHash,
+          role: dto.role,
+        },
       });
       if (dto.role === 'student') {
         // Biznes-qoida: har bir yangi o'quvchiga avtomatik boshlang'ich ball
         await tx.studentProfile.create({
           data: {
             userId: created.id,
+            centerId: created.centerId ?? AuthService.TEMP_REGISTER_CENTER_ID,
             currentPoints: initialPoints,
             linkCode: await this.uniqueLinkCode(tx),
           },
         });
         await tx.pointsLog.create({
-          data: { studentId: created.id, change: initialPoints, reason: "Boshlang'ich ball" },
+          data: {
+            studentId: created.id,
+            centerId: created.centerId ?? AuthService.TEMP_REGISTER_CENTER_ID,
+            change: initialPoints,
+            reason: "Boshlang'ich ball",
+          },
         });
       }
       return created;
@@ -162,9 +205,14 @@ export class AuthService {
     // Email — asosiy identifikator. Saqlangan manzillar normalizeEmail bilan
     // kichik harflarda yoziladi; eski aralash-harfli yozuvlar uchun ham
     // insensitiv qidiruv ishlatamiz (unique maydon shu sababli findFirst).
-    const user = await this.prisma.user.findFirst({
-      where: { email: { equals: this.normalizeEmail(dto.email), mode: 'insensitive' } },
-    });
+    // System-scoped credential lookup (allowlisted): the account (and its
+    // center) is resolved before any tenant context exists.
+    const user = await this.tenant.runAsSystem('auth-login-lookup', () =>
+      this.prisma.user.findFirst({
+        where: { email: { equals: this.normalizeEmail(dto.email), mode: 'insensitive' } },
+        include: { center: { select: { status: true } } },
+      }),
+    );
     if (!user) {
       await bcrypt.compare(dto.password, DUMMY_PASSWORD_HASH);
       throw new AppException('INVALID_CREDENTIALS', "Email yoki parol noto'g'ri", 401);
@@ -173,21 +221,36 @@ export class AuthService {
       await bcrypt.compare(dto.password, user.passwordHash);
       throw new AppException('USER_DEACTIVATED', 'Akkaunt bloklangan. Administratsiyaga murojaat qiling', 403);
     }
+    if (user.center?.status === 'suspended') {
+      await bcrypt.compare(dto.password, user.passwordHash);
+      throw new AppException('CENTER_SUSPENDED', 'Bu markaz to\'xtatilgan', 403);
+    }
     if (!(await bcrypt.compare(dto.password, user.passwordHash))) {
       throw new AppException('INVALID_CREDENTIALS', "Email yoki parol noto'g'ri", 401);
     }
+    // Authenticated: bind the DB-derived tenant context for scoped follow-ups.
+    this.tenant.enter(this.contextForUser(user));
     void this.recordLogin(user, meta);
     const tokens = await this.issueTokens(user);
     return { user: this.toPublicUser(user), ...tokens };
   }
 
   async refresh(dto: RefreshDto) {
+    // System-scoped rotation (allowlisted): token-hash lookup precedes any
+    // tenant context; suspended centers are rejected inside the transaction.
+    return this.tenant.runAsSystem('auth-refresh-lookup', () => this.refreshInternal(dto));
+  }
+
+  private async refreshInternal(dto: RefreshDto) {
     const outcome = await this.prisma.$transaction(async (tx) => {
       const row = await tx.refreshToken.findUnique({
         where: { tokenHash: this.hashToken(dto.refreshToken) },
-        include: { user: true },
+        include: { user: { include: { center: true } } },
       });
       if (!row || row.expiresAt < new Date() || !row.user.isActive) return { kind: 'invalid' as const };
+      if (row.user.center?.status === 'suspended') {
+        throw new AppException('CENTER_SUSPENDED', 'Bu markaz to\'xtatilgan', 403);
+      }
       const now = new Date();
       if (row.revokedAt) {
         // Yaqinda (parallel so'rov) bekor qilingan token — oila bekor qilinmaydi:
@@ -287,10 +350,18 @@ export class AuthService {
    * qayta ishlatib bo'lmaydi — topilsa darhol `usedAt` qo'yiladi).
    */
   async exchangeDesktopCode(dto: DesktopExchangeDto) {
+    // System-scoped (allowlisted): PKCE exchange by hashed code is a public
+    // credential flow that precedes any tenant context.
+    return this.tenant.runAsSystem('auth-desktop-exchange', () =>
+      this.exchangeDesktopCodeInternal(dto),
+    );
+  }
+
+  private async exchangeDesktopCodeInternal(dto: DesktopExchangeDto) {
     const outcome = await this.prisma.$transaction(async (tx) => {
       const row = await tx.desktopAuthCode.findUnique({
         where: { codeHash: this.hashToken(dto.code) },
-        include: { user: true },
+        include: { user: { include: { center: true } } },
       });
       if (!row) return { kind: 'invalid' as const };
       if (row.usedAt) return { kind: 'used' as const };
@@ -307,6 +378,7 @@ export class AuthService {
         return { kind: 'verifier' as const };
       }
       if (!row.user.isActive) return { kind: 'deactivated' as const };
+      if (row.user.center?.status === 'suspended') return { kind: 'suspended' as const };
       if (row.user.role !== 'student') return { kind: 'role' as const };
       return { kind: 'ok' as const, user: row.user };
     });
@@ -323,6 +395,8 @@ export class AuthService {
         throw new AppException('INVALID_VERIFIER', 'Xavfsizlik tekshiruvi o\u2018tmadi', 401);
       case 'deactivated':
         throw new AppException('USER_DEACTIVATED', 'Akkaunt bloklangan. Administratsiyaga murojaat qiling', 403);
+      case 'suspended':
+        throw new AppException('CENTER_SUSPENDED', 'Bu markaz to\'xtatilgan', 403);
       case 'role':
         throw new AppException('NOT_A_STUDENT', 'Desktop ilova faqat o\u2018quvchilar uchun', 403);
     }
@@ -494,8 +568,18 @@ export class AuthService {
     }
   }
 
-  /** Boshqa foydalanuvchining joriy yoki kutilayotgan manzili bandligini tekshiradi. */
+  /**
+   * Boshqa foydalanuvchining joriy yoki kutilayotgan manzili bandligini tekshiradi.
+   * System-scoped (allowlisted): email uniqueness is system-wide (I8), so the
+   * check must see every center, not just the caller's.
+   */
   private async assertEmailAvailable(email: string, excludeUserId?: string): Promise<void> {
+    return this.tenant.runAsSystem('auth-email-availability', () =>
+      this.assertEmailAvailableInternal(email, excludeUserId),
+    );
+  }
+
+  private async assertEmailAvailableInternal(email: string, excludeUserId?: string): Promise<void> {
     const exists = await this.prisma.user.findFirst({
       where: {
         ...(excludeUserId ? { id: { not: excludeUserId } } : {}),
@@ -667,7 +751,7 @@ export class AuthService {
     if (!target) {
       throw new AppException('INVALID_EMAIL_TOKEN', "Havola noto'g'ri", 400);
     }
-    const user = await this.prisma.user.findUnique({ where: { id: token.userId } });
+    const user = await this.enterContextForUserId(token.userId);
     if (!user || !user.isActive) {
       throw new AppException('INVALID_EMAIL_TOKEN', "Havola noto'g'ri yoki eskirgan", 400);
     }
@@ -704,17 +788,21 @@ export class AuthService {
    */
   async forgotPassword(dto: ForgotPasswordDto) {
     try {
+      // System-scoped (allowlisted) lookup+send; suspended centers fail
+      // silently into the same {sent:true} response (no existence leak).
+      await this.tenant.runAsSystem('auth-forgot-password-lookup', async () => {
       const user = await this.prisma.user.findFirst({
         where: {
           email: { equals: this.normalizeEmail(dto.email), mode: 'insensitive' },
           emailVerifiedAt: { not: null },
           isActive: true,
         },
+        include: { center: { select: { status: true } } },
       });
 
       // Phase 1: email is nullable in the schema; the query matched a non-null
       // address, and the explicit guard keeps the send type-safe if that changes.
-      if (user?.isActive && user.emailVerifiedAt && user.email) {
+      if (user?.isActive && user.emailVerifiedAt && user.email && user.center?.status !== 'suspended') {
         const locale = this.mailLocale(user);
         const raw = await this.emailTokens.issue(
           user.id,
@@ -734,6 +822,7 @@ export class AuthService {
           },
         });
       }
+      });
     } catch (error) {
       this.logger.warn(`Parol tiklash xati yuborilmadi: ${String(error)}`);
     }
@@ -742,7 +831,7 @@ export class AuthService {
 
   async resetPassword(dto: ResetPasswordDto) {
     const token = await this.emailTokens.consume(dto.token, ['reset_password']);
-    const user = await this.prisma.user.findUnique({ where: { id: token.userId } });
+    const user = await this.enterContextForUserId(token.userId);
     if (!user || !user.isActive) {
       throw new AppException('INVALID_EMAIL_TOKEN', "Havola noto'g'ri yoki eskirgan", 400);
     }

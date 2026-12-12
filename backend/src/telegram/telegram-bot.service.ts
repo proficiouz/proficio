@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
+import { TenantService } from '../tenancy/tenant.service';
 import { TelegramLinkService } from './telegram-link.service';
 import { TelegramMenuService } from './telegram-menu.service';
 import { escapeTelegramHtml, TelegramService, TgUpdate } from './telegram.service';
@@ -39,6 +40,7 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
     private readonly menu: TelegramMenuService,
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
+    private readonly tenant: TenantService,
   ) {}
 
   private get centerName(): string {
@@ -105,8 +107,19 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** Webhook va polling — ikkalasi ham shu yerga keladi */
+  /**
+   * Webhook va polling — ikkalasi ham shu yerga keladi.
+   * TEMP-PHASE2: whole update handling runs system-scoped (allowlisted
+   * chat->user resolution); Phase 5 §9.2 scopes handling per center.
+   * Menu role checks (H-1) still apply inside.
+   */
   async handleUpdate(update: TgUpdate): Promise<void> {
+    return this.tenant.runAsSystem('telegram-chat-resolution', () =>
+      this.handleUpdateInternal(update),
+    );
+  }
+
+  private async handleUpdateInternal(update: TgUpdate): Promise<void> {
     const msg = update.message;
     if (!msg) return;
     const chatId = msg.chat.id;
