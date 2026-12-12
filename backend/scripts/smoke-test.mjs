@@ -22,12 +22,16 @@ const SUPER_PASSWORD = process.env.SEED_SUPER_ADMIN_PASSWORD ?? 'Super123!';
 let pass = 0, fail = 0;
 const fails = [];
 
-async function call(method, path, { token, body } = {}) {
+// Phase 1 migration-fixed Center #1 id (used for super_admin acting-mode calls)
+const CENTER_ONE_ID = '00000000-0000-4000-8000-000000000001';
+
+async function call(method, path, { token, body, headers } = {}) {
   const res = await fetch(BASE + path, {
     method,
     headers: {
       ...(body ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(headers ?? {}),
     },
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -254,7 +258,8 @@ const YEAR = now.getFullYear();
     teacherDebtors.json.data?.map((d) => `${d.name}:${d.state}`));
 
   // Bloklangan o'quvchi: status belgilash rad etiladi, tarix o'chirilmaydi
-  const blockStudent = await call('DELETE', `/users/${student.user.id}`, { token: superA.accessToken });
+  // Phase 2: deactivate gate is center admin (was super_admin-only)
+  const blockStudent = await call('DELETE', `/users/${student.user.id}`, { token: admin.accessToken });
   check('o\'quvchini bloklash', blockStudent.json?.success === true, blockStudent.json);
   const blockedPay = await call('PUT', '/payments/bulk', {
     token: admin.accessToken,
@@ -467,19 +472,27 @@ const YEAR = now.getFullYear();
   console.log('\n== SETTINGS / AUDIT ==');
   const settings = await call('GET', '/settings', { token: admin.accessToken });
   check('GET /settings', settings.json.success && settings.json.data.teacherPointLimit === 20 && settings.json.data.initialPoints === 100, settings.json.data);
-  const setPatchAdmin = await call('PATCH', '/settings', { token: admin.accessToken, body: { teacherPointLimit: 30 } });
-  check('admin sozlamani o\'zgartira olmaydi -> 403', setPatchAdmin.status === 403);
-  const setPatch = await call('PATCH', '/settings', { token: superA.accessToken, body: { teacherPointLimit: 25 } });
-  check('super_admin sozlamani o\'zgartiradi', setPatch.json.success && setPatch.json.data.teacherPointLimit === 25, setPatch.json.data);
+  // Phase 2 (§6.5): PATCH /settings gate is center admin (acting super also passes)
+  const setPatchAdmin = await call('PATCH', '/settings', { token: admin.accessToken, body: { teacherPointLimit: 25 } });
+  check('admin sozlamani o\'zgartiradi (Phase 2)', setPatchAdmin.json.success && setPatchAdmin.json.data.teacherPointLimit === 25, setPatchAdmin.json.data);
+  const setPatchStudent = await call('PATCH', '/settings', { token: student.accessToken, body: { teacherPointLimit: 30 } });
+  check('student sozlamani o\'zgartira olmaydi -> 403', setPatchStudent.status === 403);
   const nowAllowed = await call('POST', `/points/${student.user.id}/adjust`, { token: teacher.accessToken, body: { change: 25, reason: 'Yangi limit' } });
   check('yangi limit darhol kuchga kiradi (+25)', nowAllowed.json.success, nowAllowed.json);
-  await call('PATCH', '/settings', { token: superA.accessToken, body: { teacherPointLimit: 20 } });
+  await call('PATCH', '/settings', { token: admin.accessToken, body: { teacherPointLimit: 20 } });
 
+  // Phase 2: audit gate is admin (own center) / super (platform or acting)
   const auditAdmin = await call('GET', '/audit-logs', { token: admin.accessToken });
-  check('audit-logs admin uchun yopiq -> 403', auditAdmin.status === 403);
-  const audit = await call('GET', '/audit-logs?page=1&limit=5', { token: superA.accessToken });
-  check('GET /audit-logs faqat super_admin', audit.json.success && audit.json.data.length >= 1 && audit.json.meta.total >= 1, audit.json.meta);
-  const actions = new Set((await call('GET', '/audit-logs?limit=100', { token: superA.accessToken })).json.data.map((a) => a.action));
+  check('audit-logs admin o\'z markazi uchun ochiq (Phase 2)', auditAdmin.json.success && auditAdmin.json.data.length >= 1, auditAdmin.json.meta);
+  const auditTeacher = await call('GET', '/audit-logs', { token: teacher.accessToken });
+  check('audit-logs teacher uchun yopiq -> 403', auditTeacher.status === 403);
+  // Platform mode reads only platform (NULL-center) events — in this DB all
+  // seeded/action audit rows belong to Center #1, so the platform list is empty.
+  const auditPlatform = await call('GET', '/audit-logs?page=1&limit=5', { token: superA.accessToken });
+  check('audit-logs platform super -> only platform events (empty)', auditPlatform.json.success && auditPlatform.json.meta.total === 0, auditPlatform.json);
+  const audit = await call('GET', '/audit-logs?page=1&limit=5', { token: superA.accessToken, headers: { 'x-acting-center': CENTER_ONE_ID } });
+  check('GET /audit-logs acting super_admin', audit.json.success && audit.json.data.length >= 1 && audit.json.meta.total >= 1, audit.json.meta);
+  const actions = new Set((await call('GET', '/audit-logs?limit=100', { token: superA.accessToken, headers: { 'x-acting-center': CENTER_ONE_ID } })).json.data.map((a) => a.action));
   check('audit: points/payment/attendance/video yozilgan', ['points.adjust', 'payment.set', 'attendance.bulk_update', 'video.confirm_purchase', 'settings.update'].every((a) => actions.has(a)), [...actions]);
 
   console.log('\n== ADMIN PANEL: STATISTIKA / EKSPORT / E\'LON ==');
@@ -494,7 +507,7 @@ const YEAR = now.getFullYear();
   const dashTeacher = await call('GET', '/stats/dashboard', { token: teacher.accessToken });
   check('teacher dashboardga kira olmaydi -> 403', dashTeacher.status === 403, dashTeacher.status);
 
-  const feeSet = await call('PATCH', '/settings', { token: superA.accessToken, body: { monthlyFee: 450000 } });
+  const feeSet = await call('PATCH', '/settings', { token: admin.accessToken, body: { monthlyFee: 450000 } });
   check('monthlyFee sozlamasi', feeSet.json.success && feeSet.json.data.monthlyFee === 450000, feeSet.json.data);
 
   const bcAll = await call('POST', '/notifications/broadcast', { token: admin.accessToken, body: { audience: 'all', text: 'Ertaga dars bo\'lmaydi.' } });
@@ -687,20 +700,23 @@ const YEAR = now.getFullYear();
     // Teacher ownership: o'zganing imtihonini teacher tahrirlay olmaydi -> 403.
     const ownBlock = await call('PATCH', `/mock/exams/${mkId}`, { token: teacher.accessToken, body: { title: 'Hijack' } });
     check("teacher boshqaning examini edit -> 403 MOCK_NOT_OWNER", ownBlock.status === 403, ownBlock.status);
-    // Tozalash (faqat super_admin o'chira oladi).
+    // Tozalash: delete gate super_admin; center-owned exams need acting mode (Phase 2).
     if (cloneId) {
-      const delClone = await call('DELETE', `/mock/exams/${cloneId}`, { token: superA.accessToken });
+      const delClone = await call('DELETE', `/mock/exams/${cloneId}`, { token: superA.accessToken, headers: { 'x-acting-center': CENTER_ONE_ID } });
       check('DELETE clone (super_admin)', delClone.json?.success === true, delClone.status);
     }
-    const delMk = await call('DELETE', `/mock/exams/${mkId}`, { token: superA.accessToken });
+    const delMk = await call('DELETE', `/mock/exams/${mkId}`, { token: superA.accessToken, headers: { 'x-acting-center': CENTER_ONE_ID } });
     check('DELETE smoke exam (super_admin)', delMk.json?.success === true, delMk.status);
   }
 
   console.log('\n== DEACTIVATE / LOGOUT ==');
+  // Phase 2: deactivate gate is center admin; students still cannot
+  const delStudent = await call('DELETE', `/users/${reg.json.data.user.id}`, { token: student2.accessToken });
+  check('student o\'chira olmaydi -> 403', delStudent.status === 403, delStudent.status);
   const del = await call('DELETE', `/users/${reg.json.data.user.id}`, { token: admin.accessToken });
-  check('admin o\'chira olmaydi -> 403 (faqat super_admin)', del.status === 403, del.status);
-  const del2 = await call('DELETE', `/users/${reg.json.data.user.id}`, { token: superA.accessToken });
-  check('super_admin deaktivatsiya qiladi', del2.json.success, del2.json);
+  check('admin deaktivatsiya qiladi (Phase 2)', del.json.success, del.json);
+  const del2 = await call('DELETE', `/users/${reg.json.data.user.id}`, { token: superA.accessToken, headers: { 'x-acting-center': CENTER_ONE_ID } });
+  check('acting super_admin ham deaktivatsiya qiladi', del2.json.success, del2.json);
   const deadLogin = await call('POST', '/auth/login', { body: { email: `smoke${rnd}a@example.com`, password: 'Test123!' } });
   check('deaktiv foydalanuvchi kira olmaydi -> 403 USER_DEACTIVATED', deadLogin.status === 403 && deadLogin.json.error.code === 'USER_DEACTIVATED', deadLogin.json);
   const deadToken = await call('GET', '/auth/me', { token: reg.json.data.accessToken });
