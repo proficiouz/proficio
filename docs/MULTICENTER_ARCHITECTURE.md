@@ -105,6 +105,37 @@ Still temporary until later phases: register in system scope (Phase 3
 removes), game rollover + telegram handling system-scoped (Phase 5),
 settings system-mode Center #1 fallback (Phase 5 per-center crons).
 
+## Phase 3 — identity
+
+`IdentityService` (`backend/src/auth/identity.service.ts`) is the single
+owner of identity primitives: global username/email availability probes
+(system-scoped, I8), Uzbek-Cyrillic transliteration username generation
+(`<centerSlug>.<first><lastInitial>` + collision suffixes), and temporary
+passwords (10 chars, unambiguous alphabet). Login accepts `identifier`
+(username or email, case-insensitive) with the deprecated `email` alias
+kept for installed pf-tauri builds; a per-identifier+IP in-memory failure
+limiter (10/15min, identical for unknown identifiers) sits beside the
+per-IP throttle. `toPublicUser` carries username, mustChangePassword,
+center {id,name,slug,logoUrl} and per-user emailVerificationRequired
+(requires an unverified email to exist).
+
+Public registration is deleted (endpoint, DTO, page, form, Next route,
+links). Staff provision accounts: `POST /users` (optional email/username/
+password; generated temporary password returned once; teacher limited to
+own-group students and linked parents; `provisionStudentProfile` shared),
+`POST /users/:id/reset-password`, staff parent↔student linking endpoints,
+and `POST /users/bulk` (dry-run per-row report first, all-or-nothing
+commit, parentKey siblings share one parent account, groups resolved or
+created by name inside the caller's center). Frontend: identifier login,
+forced `/change-password` page with api-client 403 interception
+(EmailGate excludes that route to avoid redirect loops), and the user
+dialog (auto-previewed username, generated password + regenerate,
+optional email, parent student picker).
+
+Known limits: the login limiter is in-memory (single-process backend;
+shared store needed when scaling out); the deprecated `email` login alias
+retires with old pf-tauri builds (§10, separate repo/PR after this merges).
+
 ## Open items carried forward
 
 - `recordAudioPlay`: omitting `?attemptId=` at the controller still bypasses
