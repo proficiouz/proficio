@@ -5,6 +5,7 @@ import { AuditService } from '../audit/audit.service';
 import { AppException } from '../common/app.exception';
 import { AuthUser } from '../common/types';
 import { PrismaService } from '../prisma/prisma.service';
+import { requireCenterId } from '../tenancy/tenant-context';
 import { sanitizeMockContent } from './mock-content';
 import { canonicalChecksum, validateImportPackage, type ImportReport } from './mock-import-validate';
 
@@ -89,6 +90,7 @@ export class MockExamImportService {
     const checksum = createHash('sha256').update(`${file.filename}:${file.size}`).digest('hex');
     const staged = await this.prisma.mockStagedMedia.create({
       data: {
+        centerId: requireCenterId(),
         ownerId: actor.id,
         storageKey: `mock/${file.filename}`,
         fileName: file.originalname.slice(0, 255),

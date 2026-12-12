@@ -131,6 +131,7 @@ export class UsersService {
         }
         await tx.studentProfile.create({
           data: {
+            centerId: created.centerId ?? this.tenant.requireCenterId(),
             userId: created.id,
             groupId: dto.groupId ?? null,
             currentPoints: initialPoints,
@@ -138,7 +139,12 @@ export class UsersService {
           },
         });
         await tx.pointsLog.create({
-          data: { studentId: created.id, change: initialPoints, reason: "Boshlang'ich ball" },
+          data: {
+            centerId: created.centerId ?? this.tenant.requireCenterId(),
+            studentId: created.id,
+            change: initialPoints,
+            reason: "Boshlang'ich ball",
+          },
         });
       }
       return created;

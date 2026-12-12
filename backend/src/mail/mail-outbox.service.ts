@@ -116,6 +116,7 @@ export class MailOutboxService {
     const excerpt = toExcerpt(article.body);
     const campaign = await this.prisma.newsEmailCampaign.create({
       data: {
+        centerId: this.tenant.requireCenterId(),
         articleId: article.id,
         createdById: actorId,
         status: 'queued',
@@ -141,6 +142,7 @@ export class MailOutboxService {
         unsubscribeToken,
       };
       messages.push({
+        centerId: campaign.centerId,
         userId: user.id,
         campaignId: campaign.id,
         toEmail: user.email,

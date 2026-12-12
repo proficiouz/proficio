@@ -5,6 +5,7 @@ import { AccessService } from '../common/access.service';
 import { AppException } from '../common/app.exception';
 import { AuthUser } from '../common/types';
 import { PrismaService } from '../prisma/prisma.service';
+import { requireCenterId } from '../tenancy/tenant-context';
 import { AddStudentDto, CreateGroupDto, UpdateGroupDto } from './dto/groups.dto';
 
 @Injectable()
@@ -26,6 +27,7 @@ export class GroupsService {
     if (dto.teacherId) await this.assertTeacher(dto.teacherId);
     const group = await this.prisma.group.create({
       data: {
+        centerId: requireCenterId(),
         name: dto.name,
         teacherId: dto.teacherId ?? null,
         schedule: dto.schedule ? (dto.schedule as unknown as Prisma.InputJsonValue) : undefined,

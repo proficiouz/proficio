@@ -165,8 +165,7 @@ model User {
   id             String   @id @default(uuid())
   name           String
   /// Multi-center (Phase 1): NULL iff role = super_admin (DB CHECK).
-  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10)
-  centerId       String?  @default("00000000-0000-4000-8000-000000000001")
+  centerId       String? 
   center         Center?  @relation(fields: [centerId], references: [id], onDelete: Restrict)
   /// Globally unique login. Phase 1: generated from email local part (prompt §5.7);
   /// Phase 3 replaces generation with <centerSlug>.<name> via IdentityService.
@@ -341,8 +340,7 @@ model EmailMessage {
 /// Admin "Emailga yuborish" bosganda yaratiladigan yangilik kampaniyasi.
 model NewsEmailCampaign {
   id              String             @id @default(uuid())
-  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
-  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  centerId String  
   center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   articleId       String
   createdById     String?
@@ -365,8 +363,7 @@ model NewsEmailCampaign {
 // StudentProfile kaliti = User.id — API dagi studentId har doim user id degani
 model StudentProfile {
   userId        String   @id
-  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
-  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  centerId String  
   center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   isApproved    Boolean  @default(false) // "Tasdiqlangan o'quv markaz o'quvchisi"
   groupId       String?
@@ -399,8 +396,7 @@ model StudentProfile {
 /// currentPoints keyingi oyga o'tmaydi — o'rniga shu yerga arxivlanadi.
 model MonthlyPointsArchive {
   id        String   @id @default(uuid())
-  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
-  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  centerId String  
   center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   studentId String
   year      Int
@@ -417,8 +413,7 @@ model MonthlyPointsArchive {
 }
 
 model ParentStudent {
-  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
-  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  centerId String  
   center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   parentUserId String
   studentId    String
@@ -436,8 +431,7 @@ model ParentStudent {
 
 model Group {
   id        String   @id @default(uuid())
-  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
-  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  centerId String  
   center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   name      String
   teacherId String?
@@ -455,8 +449,7 @@ model Group {
 
 model Attendance {
   id         String          @id @default(uuid())
-  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
-  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  centerId String  
   center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   studentId  String
   groupId    String
@@ -478,8 +471,7 @@ model Attendance {
 
 model Payment {
   id         String        @id @default(uuid())
-  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
-  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  centerId String  
   center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   studentId  String
   month      Int // 1..12
@@ -503,8 +495,7 @@ model Payment {
 
 model PointsLog {
   id        String   @id @default(uuid())
-  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
-  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  centerId String  
   center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   studentId String
   change    Int
@@ -565,8 +556,7 @@ model Question {
 
 model TestAttempt {
   id             String        @id @default(uuid())
-  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
-  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  centerId String  
   center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   studentId      String
   testId         String
@@ -644,8 +634,7 @@ model VideoLesson {
 
 model VideoPurchase {
   id            String         @id @default(uuid())
-  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
-  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  centerId String  
   center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   userId        String
   videoId       String
@@ -740,8 +729,7 @@ model GalleryImage {
 
 model Notification {
   id        String           @id @default(uuid())
-  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
-  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  centerId String  
   center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   userId    String
   type      NotificationType
@@ -779,8 +767,7 @@ model AuditLog {
 
 model Setting {
   id       String @id @default(uuid())
-  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
-  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  centerId String  
   center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   key      String
   value    Json
@@ -932,8 +919,7 @@ model MockImportReviewIssue {
 /// Import media binding uchun staged upload — egasi tekshiriladi, muddati o'tgach o'chadi.
 model MockStagedMedia {
   id            String    @id @default(uuid())
-  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
-  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  centerId String  
   center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   ownerId       String // yuklagan staff (User.id)
   storageKey    String    @unique // mock/ ichidagi opaque kalit
@@ -955,8 +941,7 @@ model MockStagedMedia {
 /// Mock imtihonni sotib olish (video xaridi kabi: qo'lda tasdiqlanadi)
 model MockPurchase {
   id            String         @id @default(uuid())
-  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
-  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  centerId String  
   center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   userId        String
   examId        String
@@ -1040,8 +1025,7 @@ model MockQuestion {
 
 model MockAttempt {
   id             String            @id @default(uuid())
-  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
-  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  centerId String  
   center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   examId         String
   studentId      String

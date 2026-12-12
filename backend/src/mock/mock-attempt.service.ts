@@ -4,6 +4,7 @@ import { MockAnswer, MockAttempt, Prisma } from '@prisma/client';
 import { AppException } from '../common/app.exception';
 import { AuthUser } from '../common/types';
 import { PrismaService } from '../prisma/prisma.service';
+import { requireCenterId } from '../tenancy/tenant-context';
 import { StorageService } from '../videos/storage.service';
 import {
   BulkAnswersDto,
@@ -123,6 +124,7 @@ export class MockAttemptService {
     try {
       attempt = await this.prisma.mockAttempt.create({
         data: {
+          centerId: requireCenterId(),
           examId,
           studentId: student.id,
           mode,
@@ -193,6 +195,7 @@ export class MockAttemptService {
     try {
       attempt = await this.prisma.mockAttempt.create({
         data: {
+          centerId: requireCenterId(),
           examId,
           studentId: student.id,
           mode: 'timed',

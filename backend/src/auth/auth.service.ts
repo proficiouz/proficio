@@ -431,7 +431,7 @@ export class AuthService {
         parentUserId_studentId: { parentUserId: parent.id, studentId: profile.userId },
       },
       update: {},
-      create: { parentUserId: parent.id, studentId: profile.userId },
+      create: { parentUserId: parent.id, studentId: profile.userId, centerId: profile.centerId },
     });
     return {
       child: {

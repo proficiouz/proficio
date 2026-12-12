@@ -67,7 +67,8 @@ describe('schema coverage (Phase 1 skeleton, §11.2)', () => {
 
   it('DIRECT_REQUIRED models have a required centerId', () => {
     for (const name of TENANCY.DIRECT_REQUIRED) {
-      expect(models.get(name), name).toMatch(/^\s*centerId\s+String\s+@default/m);
+      // Required String (not String?, no TEMP default since §6.10)
+      expect(models.get(name), name).toMatch(/^\s*centerId\s+String\s*$/m);
     }
   });
 

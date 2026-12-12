@@ -7,6 +7,7 @@ import { AppException } from '../common/app.exception';
 import { Paginated } from '../common/pagination';
 import { AuthUser } from '../common/types';
 import { PrismaService } from '../prisma/prisma.service';
+import { requireCenterId } from '../tenancy/tenant-context';
 import { getTenantContext } from '../tenancy/tenant-context';
 import { DemoSubmitDto, CreateQuestionDto, CreateTestDto, ImportQuestionsDto, QueryTestsDto, SubmitAnswerDto, FlagCheatDto, SaveMarksDto, UpdateQuestionDto, UpdateTestDto } from './dto/tests.dto';
 import { deleteTestAudio, streamTestAudio, testAudioExists } from './tests-storage';
@@ -556,6 +557,7 @@ export class TestsService {
 
     const attempt = await this.prisma.testAttempt.create({
       data: {
+        centerId: requireCenterId(),
         studentId: student.id,
         testId,
         questionOrder: chosen.map((q) => q.id),

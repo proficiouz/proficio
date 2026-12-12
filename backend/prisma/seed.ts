@@ -62,13 +62,14 @@ async function ensureStudentProfile(userId: string, groupId: string | null, isAp
   const existing = await prisma.studentProfile.findUnique({ where: { userId } });
   if (existing) return existing;
   const profile = await prisma.studentProfile.create({
-    data: { userId, groupId, isApproved, currentPoints: initialPoints, linkCode: linkCode() },
+    data: { centerId: CENTER_ONE_ID, userId, groupId, isApproved, currentPoints: initialPoints, linkCode: linkCode() },
   });
   await prisma.pointsLog.create({
-    data: { studentId: userId, change: initialPoints, reason: "Boshlang'ich ball" },
+    data: { centerId: CENTER_ONE_ID, studentId: userId, change: initialPoints, reason: "Boshlang'ich ball" },
   });
   await prisma.notification.create({
     data: {
+      centerId: CENTER_ONE_ID,
       userId,
       type: 'points',
       text: `Xush kelibsiz! Sizga boshlang'ich ${initialPoints} ball berildi.`,
@@ -115,6 +116,7 @@ async function main() {
   if (!group) {
     group = await prisma.group.create({
       data: {
+        centerId: CENTER_ONE_ID,
         name: 'IELTS Foundation A',
         teacherId: teacher.id,
         schedule: [
@@ -140,7 +142,7 @@ async function main() {
   await prisma.parentStudent.upsert({
     where: { parentUserId_studentId: { parentUserId: parent.id, studentId: student1.id } },
     update: {},
-    create: { parentUserId: parent.id, studentId: student1.id },
+    create: { centerId: CENTER_ONE_ID, parentUserId: parent.id, studentId: student1.id },
   });
 
   // --- Joriy oy uchun to'lovlar ---
@@ -156,7 +158,7 @@ async function main() {
     await prisma.payment.upsert({
       where: { studentId_month_year: { studentId: p.studentId, month, year } },
       update: {},
-      create: { studentId: p.studentId, month, year, state: p.state, amount: p.amount, note: p.note, markedById: admin.id },
+      create: { centerId: CENTER_ONE_ID, studentId: p.studentId, month, year, state: p.state, amount: p.amount, note: p.note, markedById: admin.id },
     });
   }
 
@@ -171,7 +173,7 @@ async function main() {
     await prisma.attendance.upsert({
       where: { studentId_groupId_date: { studentId: a.studentId, groupId: group.id, date: today } },
       update: {},
-      create: { studentId: a.studentId, groupId: group.id, date: today, state: a.state, markedById: teacher.id },
+      create: { centerId: CENTER_ONE_ID, studentId: a.studentId, groupId: group.id, date: today, state: a.state, markedById: teacher.id },
     });
   }
 

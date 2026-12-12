@@ -1,6 +1,11 @@
 import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
+import { TenantService } from '../tenancy/tenant.service';
 import { MockAttemptService } from './mock-attempt.service';
+
+const tenant = new TenantService();
+const inCenter = <T>(fn: () => Promise<T>) =>
+  tenant.runInCenter('00000000-0000-4000-8000-000000000001', fn);
 
 function setup(profile: string) {
   const exam = {
@@ -40,20 +45,20 @@ function setup(profile: string) {
 describe('attempt full_test flow gating', () => {
   it('rejects full_test on practice exams (no forced full-test timing)', async () => {
     const { service, student } = setup('practice');
-    await expect(service.start(student, 'exam-1', { flow: 'full_test' } as never))
+    await expect(inCenter(() => service.start(student, 'exam-1', { flow: 'full_test' } as never)))
       .rejects.toMatchObject({ code: 'MOCK_FULL_TEST_UNAVAILABLE', status: 400 });
   });
 
   it('starts full_test on full_mock exams', async () => {
     const { service, student } = setup('full_mock');
-    const res = await service.start(student, 'exam-1', { flow: 'full_test' } as never);
+    const res = await inCenter(() => service.start(student, 'exam-1', { flow: 'full_test' } as never));
     expect(res.flowMode).toBe('full_test');
     expect(res.attemptId).toBe('attempt-1');
   });
 
   it('starts single-skill practice on practice exams', async () => {
     const { service, student } = setup('practice');
-    const res = await service.start(student, 'exam-1', { mode: 'practice' } as never);
+    const res = await inCenter(() => service.start(student, 'exam-1', { mode: 'practice' } as never));
     expect(res.flowMode).toBe('single_skill');
   });
 });

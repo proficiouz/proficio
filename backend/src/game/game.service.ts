@@ -101,7 +101,7 @@ export class GameService implements OnModuleInit {
     const current = GameService.periodKey();
     const student = await client.studentProfile.findUnique({
       where: { userId: studentUserId },
-      select: { userId: true, pointsPeriod: true, currentPoints: true, gameQualified: true },
+      select: { userId: true, centerId: true, pointsPeriod: true, currentPoints: true, gameQualified: true },
     });
     if (!student || student.pointsPeriod === current) return false;
 
@@ -123,6 +123,7 @@ export class GameService implements OnModuleInit {
       where: { studentId_year_month: { studentId: student.userId, year, month } },
       update: { points: student.currentPoints, qualified: student.gameQualified },
       create: {
+        centerId: student.centerId,
         studentId: student.userId,
         year,
         month,

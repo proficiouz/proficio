@@ -6,6 +6,7 @@ import { Paginated } from '../common/pagination';
 import { AuthUser } from '../common/types';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { requireCenterId } from '../tenancy/tenant-context';
 import { ListPurchasesQueryDto } from './dto/mock.dto';
 
 export type MockAccess = 'granted' | 'pending' | 'locked';
@@ -109,6 +110,7 @@ export class MockAccessService {
       where: { userId_examId: { userId: student.id, examId } },
       update: {},
       create: {
+        centerId: requireCenterId(),
         userId: student.id,
         examId,
         status: 'pending_confirmation',
@@ -190,6 +192,7 @@ export class MockAccessService {
       where: { userId_examId: { userId, examId } },
       update: { status: 'purchased', confirmedById: admin.id },
       create: {
+        centerId: requireCenterId(),
         userId,
         examId,
         status: 'purchased',

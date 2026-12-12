@@ -8,6 +8,7 @@ import { AppException } from '../common/app.exception';
 import { Paginated } from '../common/pagination';
 import { AuthUser } from '../common/types';
 import { PrismaService } from '../prisma/prisma.service';
+import { requireCenterId } from '../tenancy/tenant-context';
 import { ConfirmPurchaseDto, CreateVideoDto, QueryPurchasesDto, UpdateVideoDto } from './dto/videos.dto';
 import { StorageService } from './storage.service';
 import { StreamTokenService } from './stream-token.service';
@@ -302,7 +303,7 @@ export class VideosService {
       // Row umuman yo'q bo'lsa yaratamiz; allaqachon 'purchased' bo'lsa — no-op
       await this.prisma.videoPurchase.upsert({
         where: { userId_videoId: { userId: user.id, videoId } },
-        create: { userId: user.id, videoId, status: 'pending_confirmation', method: 'manual' },
+        create: { centerId: requireCenterId(), userId: user.id, videoId, status: 'pending_confirmation', method: 'manual' },
         update: {},
       });
     }
@@ -319,6 +320,7 @@ export class VideosService {
       where: { userId_videoId: { userId: dto.userId, videoId } },
       update: { status: 'purchased', confirmedById: actor.id },
       create: {
+        centerId: requireCenterId(),
         userId: dto.userId,
         videoId,
         status: 'purchased',

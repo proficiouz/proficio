@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { CenterContextRequiredError, TenantContextMissingError } from './tenant.errors';
 
 /**
  * Tenant context (prompt §6.2). Exactly one context per request/job:
@@ -20,6 +21,19 @@ export const tenantStorage = new AsyncLocalStorage<TenantContext>();
 
 export function getTenantContext(): TenantContext | undefined {
   return tenantStorage.getStore();
+}
+
+/**
+ * Center id of the current center context (throws typed errors otherwise).
+ * Convenience for services that only need the id for explicit create data;
+ * see TenantService.requireCenterId for the injectable twin.
+ */
+export function requireCenterId(): string {
+  const ctx = getTenantContext();
+  if (!ctx) throw new TenantContextMissingError();
+  if (ctx.mode === 'center') return ctx.centerId;
+  if (ctx.mode === 'platform') throw new CenterContextRequiredError();
+  throw new TenantContextMissingError();
 }
 
 /** Run `fn` inside an explicit context (crons, credential lookups, tests). */

@@ -93,6 +93,7 @@ export class PointsService {
       });
       await tx.pointsLog.create({
         data: {
+          centerId: profile.centerId,
           studentId: studentUserId,
           change: dto.change,
           reason: dto.reason,
