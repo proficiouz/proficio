@@ -7,6 +7,7 @@ import { toCsv } from '../common/csv.util';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SETTING_KEYS, SettingsService } from '../settings/settings.service';
+import { TenantService } from '../tenancy/tenant.service';
 
 /**
  * Oylik o'yin tizimi.
@@ -29,6 +30,7 @@ export class GameService implements OnModuleInit {
     private readonly settings: SettingsService,
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
+    private readonly tenant: TenantService,
   ) {}
 
   /** Joriy (yoki berilgan) sananing davr kaliti: "YYYY-MM" */
@@ -63,8 +65,14 @@ export class GameService implements OnModuleInit {
   /**
    * pointsPeriod joriy oydan farq qiladigan barcha o'quvchilarni arxivlab reset qiladi.
    * Idempotent — bir necha marta chaqirilsa ham xavfsiz (upsert + shartli update).
+   * TEMP-PHASE2: cron/init entry runs system-scoped (allowlisted) until
+   * Phase 5 §9.1 makes rollover per-center.
    */
   async rolloverStale(): Promise<number> {
+    return this.tenant.runAsSystem('game-rollover', () => this.rolloverStaleInternal());
+  }
+
+  private async rolloverStaleInternal(): Promise<number> {
     const current = GameService.periodKey();
     const stale = await this.prisma.studentProfile.findMany({
       where: { OR: [{ pointsPeriod: { not: current } }, { pointsPeriod: null }] },
@@ -93,7 +101,7 @@ export class GameService implements OnModuleInit {
     const current = GameService.periodKey();
     const student = await client.studentProfile.findUnique({
       where: { userId: studentUserId },
-      select: { userId: true, pointsPeriod: true, currentPoints: true, gameQualified: true },
+      select: { userId: true, centerId: true, pointsPeriod: true, currentPoints: true, gameQualified: true },
     });
     if (!student || student.pointsPeriod === current) return false;
 
@@ -115,6 +123,7 @@ export class GameService implements OnModuleInit {
       where: { studentId_year_month: { studentId: student.userId, year, month } },
       update: { points: student.currentPoints, qualified: student.gameQualified },
       create: {
+        centerId: student.centerId,
         studentId: student.userId,
         year,
         month,

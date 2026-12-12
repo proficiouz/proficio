@@ -7,6 +7,8 @@ import { AppException } from '../common/app.exception';
 import { Paginated } from '../common/pagination';
 import { AuthUser } from '../common/types';
 import { PrismaService } from '../prisma/prisma.service';
+import { requireCenterId } from '../tenancy/tenant-context';
+import { getTenantContext } from '../tenancy/tenant-context';
 import { DemoSubmitDto, CreateQuestionDto, CreateTestDto, ImportQuestionsDto, QueryTestsDto, SubmitAnswerDto, FlagCheatDto, SaveMarksDto, UpdateQuestionDto, UpdateTestDto } from './dto/tests.dto';
 import { deleteTestAudio, streamTestAudio, testAudioExists } from './tests-storage';
 import { parseTestImport } from './test-import-parser';
@@ -23,7 +25,19 @@ export class TestsService {
 
   // ---------------- Savollar bazasi CRUD (admin) ----------------
 
+  /** A9 (§6.6): isDemo=true is allowed only on platform-library rows. */
+  private assertDemoAllowed(isDemo?: boolean): void {
+    if (isDemo && getTenantContext()?.mode === 'center') {
+      throw new AppException(
+        'DEMO_LIBRARY_ONLY',
+        'Demo testlar faqat platforma kutubxonasida yaratilishi mumkin',
+        400,
+      );
+    }
+  }
+
   async createTest(actor: AuthUser, dto: CreateTestDto) {
+    this.assertDemoAllowed(dto.isDemo);
     const test = await this.prisma.test.create({
       data: {
         type: dto.type,
@@ -47,6 +61,7 @@ export class TestsService {
   }
 
   async updateTest(actor: AuthUser, id: string, dto: UpdateTestDto) {
+    this.assertDemoAllowed(dto.isDemo);
     const test = await this.prisma.test.findUnique({ where: { id } });
     if (!test) throw new AppException('TEST_NOT_FOUND', 'Test topilmadi', 404);
     const updated = await this.prisma.test.update({
@@ -542,6 +557,7 @@ export class TestsService {
 
     const attempt = await this.prisma.testAttempt.create({
       data: {
+        centerId: requireCenterId(),
         studentId: student.id,
         testId,
         questionOrder: chosen.map((q) => q.id),

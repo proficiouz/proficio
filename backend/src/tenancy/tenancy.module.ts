@@ -1,9 +1,15 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
+import { TenantService } from './tenant.service';
 
 /**
- * Phase 0 scaffold — intentionally empty.
- * The tenant core (context, Prisma extension, allowlist, manifests) is
- * implemented in Phase 2; see README.md in this folder.
+ * Tenant core (Phase 2, prompt §6): TenantService + context storage.
+ * Global so JwtAuthGuard (AppModule APP_GUARD) and every feature module can
+ * inject TenantService without wiring changes. The Prisma extension itself
+ * reads the storage singleton directly (see prisma-extension.ts).
  */
-@Module({})
+@Global()
+@Module({
+  providers: [TenantService],
+  exports: [TenantService],
+})
 export class TenancyModule {}

@@ -38,6 +38,9 @@ jobs:
       # gate must hold in CI exactly as in production.
       AUTH_REQUIRE_VERIFIED_EMAIL: "true"
       SEED_SUPER_ADMIN_EMAIL: superadmin@demo.proficio.uz
+      # Phase 2 (§11.5): enables the tenancy isolation integration suite in
+      # the unit-test step (it creates/drops its own tenancy_isolation_tmp DB).
+      TENANCY_INTEGRATION_DB_URL: postgresql://postgres:postgres@localhost:5432/education_center?schema=public
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

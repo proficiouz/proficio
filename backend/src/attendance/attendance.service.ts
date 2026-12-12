@@ -6,6 +6,7 @@ import { AppException } from '../common/app.exception';
 import { AuthUser } from '../common/types';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { requireCenterId } from '../tenancy/tenant-context';
 import {
   AttendanceRecordDto,
   AttendanceStatsQueryDto,
@@ -115,6 +116,7 @@ export class AttendanceService {
           },
           update: { state: r.state, markedById: actor.id },
           create: {
+            centerId: requireCenterId(),
             studentId: r.studentId,
             groupId: dto.groupId,
             date,

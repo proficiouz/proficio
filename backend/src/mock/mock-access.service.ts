@@ -6,6 +6,7 @@ import { Paginated } from '../common/pagination';
 import { AuthUser } from '../common/types';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { requireCenterId } from '../tenancy/tenant-context';
 import { ListPurchasesQueryDto } from './dto/mock.dto';
 
 export type MockAccess = 'granted' | 'pending' | 'locked';
@@ -109,6 +110,7 @@ export class MockAccessService {
       where: { userId_examId: { userId: student.id, examId } },
       update: {},
       create: {
+        centerId: requireCenterId(),
         userId: student.id,
         examId,
         status: 'pending_confirmation',
@@ -186,10 +188,18 @@ export class MockAccessService {
   async confirmPurchase(admin: AuthUser, examId: string, userId: string) {
     const exam = await this.prisma.mockExam.findUnique({ where: { id: examId } });
     if (!exam) throw new AppException('MOCK_EXAM_NOT_FOUND', 'Mock imtihon topilmadi', 404);
+    // Phase 2: buyer must be a user of the caller's center (scoped load;
+    // a foreign userId is a generic 404, never a cross-center purchase row).
+    const buyer = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true },
+    });
+    if (!buyer) throw new AppException('USER_NOT_FOUND', 'Foydalanuvchi topilmadi', 404);
     const purchase = await this.prisma.mockPurchase.upsert({
       where: { userId_examId: { userId, examId } },
       update: { status: 'purchased', confirmedById: admin.id },
       create: {
+        centerId: requireCenterId(),
         userId,
         examId,
         status: 'purchased',

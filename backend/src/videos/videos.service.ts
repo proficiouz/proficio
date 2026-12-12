@@ -8,6 +8,8 @@ import { AppException } from '../common/app.exception';
 import { Paginated } from '../common/pagination';
 import { AuthUser } from '../common/types';
 import { PrismaService } from '../prisma/prisma.service';
+import { TenantService } from '../tenancy/tenant.service';
+import { requireCenterId } from '../tenancy/tenant-context';
 import { ConfirmPurchaseDto, CreateVideoDto, QueryPurchasesDto, UpdateVideoDto } from './dto/videos.dto';
 import { StorageService } from './storage.service';
 import { StreamTokenService } from './stream-token.service';
@@ -25,6 +27,7 @@ export class VideosService {
     private readonly tokens: StreamTokenService,
     private readonly audit: AuditService,
     private readonly config: ConfigService,
+    private readonly tenant: TenantService,
   ) {}
 
   private publicUrl(): string {
@@ -201,13 +204,28 @@ export class VideosService {
     // aks holda sizgan havola foydalanuvchi o'chirilgach/bloklangach ham
     // muddati tugaguncha ishlardi. Xarid holati qayta tekshirilmaydi (Phase 0
     // minimal doirasi: mavjudlik + isActive).
-    const tokenUser = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { id: true, isActive: true },
-    });
+    // Phase 2: the endpoint is public (token-only), so the user lookup is
+    // system-scoped (allowlisted) and streaming then runs in the token
+    // owner's tenant context — otherwise center-owned videos would be
+    // invisible to the anonymous library filter.
+    const tokenUser = await this.tenant.runAsSystem('video-stream-user-check', async () =>
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, isActive: true, centerId: true },
+      }),
+    );
     if (!tokenUser || !tokenUser.isActive) {
       throw new AppException('STREAM_TOKEN_INVALID', 'Stream havolasi yaroqsiz', 403);
     }
+    return this.tenant.runWithContext(
+      tokenUser.centerId
+        ? { mode: 'center', centerId: tokenUser.centerId, actorIsPlatform: false }
+        : { mode: 'platform' },
+      () => this.streamInternal(videoId, req, res),
+    );
+  }
+
+  private async streamInternal(videoId: string, req: Request, res: Response): Promise<void> {
     const video = await this.getVideo(videoId);
     if (!this.storage.exists(video.fileKey)) {
       throw new AppException('FILE_NOT_FOUND', 'Video fayl topilmadi', 404);
@@ -302,7 +320,7 @@ export class VideosService {
       // Row umuman yo'q bo'lsa yaratamiz; allaqachon 'purchased' bo'lsa — no-op
       await this.prisma.videoPurchase.upsert({
         where: { userId_videoId: { userId: user.id, videoId } },
-        create: { userId: user.id, videoId, status: 'pending_confirmation', method: 'manual' },
+        create: { centerId: requireCenterId(), userId: user.id, videoId, status: 'pending_confirmation', method: 'manual' },
         update: {},
       });
     }
@@ -319,6 +337,7 @@ export class VideosService {
       where: { userId_videoId: { userId: dto.userId, videoId } },
       update: { status: 'purchased', confirmedById: actor.id },
       create: {
+        centerId: requireCenterId(),
         userId: dto.userId,
         videoId,
         status: 'purchased',

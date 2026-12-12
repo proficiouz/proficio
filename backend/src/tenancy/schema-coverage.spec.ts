@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MODEL_TENANCY_CLASS, TENANCY } from './tenancy.config';
+import { DERIVED_TERMINAL_CLASS, MODEL_TENANCY_CLASS, TENANCY } from './tenancy.config';
 
 /**
  * Phase 1 skeleton of the §11.2 schema-coverage test.
@@ -67,7 +67,8 @@ describe('schema coverage (Phase 1 skeleton, §11.2)', () => {
 
   it('DIRECT_REQUIRED models have a required centerId', () => {
     for (const name of TENANCY.DIRECT_REQUIRED) {
-      expect(models.get(name), name).toMatch(/^\s*centerId\s+String\s+@default/m);
+      // Required String (not String?, no TEMP default since §6.10)
+      expect(models.get(name), name).toMatch(/^\s*centerId\s+String\s*$/m);
     }
   });
 
@@ -80,6 +81,77 @@ describe('schema coverage (Phase 1 skeleton, §11.2)', () => {
   it('PLATFORM_ONLY and DERIVED models have no own centerId', () => {
     for (const name of [...TENANCY.PLATFORM_ONLY, ...Object.keys(TENANCY.DERIVED)]) {
       expect(models.get(name), name).not.toMatch(/^\s*centerId\s/m);
+    }
+  });
+});
+
+/** FK-side relations per model: field name -> target model (from @relation lines). */
+function parseRelations(): Map<string, Map<string, string>> {
+  const out = new Map<string, Map<string, string>>();
+  for (const [name, block] of models) {
+    const fields = new Map<string, string>();
+    for (const line of block.split('\n')) {
+      const m = line.match(/^\s*(\w+)\s+(\w+)\??\s+@relation\b/);
+      if (m) fields.set(m[1], m[2]);
+    }
+    out.set(name, fields);
+  }
+  return out;
+}
+
+describe('schema coverage — DERIVED paths and triggers (Phase 2 §11.2)', () => {
+  it('every DERIVED path resolves through real relations to its terminal class', () => {
+    const relations = parseRelations();
+    for (const [model, path] of Object.entries(TENANCY.DERIVED)) {
+      let current = model;
+      for (const segment of path.split('.')) {
+        const target = relations.get(current)?.get(segment);
+        expect(target, `${model}.${path}: missing relation ${segment} on ${current}`).toBeDefined();
+        current = target as string;
+      }
+      expect(MODEL_TENANCY_CLASS[current], `${model} terminal`).toBe(DERIVED_TERMINAL_CLASS[model]);
+    }
+  });
+
+  it('all 20 Appendix A.2 same-center triggers exist in the Phase 1 migration', () => {
+    const sql = readFileSync(
+      join(
+        process.cwd(),
+        'prisma/migrations/20261214000002_multicenter_constraints/migration.sql',
+      ),
+      'utf8',
+    );
+    expect(sql.match(/CREATE TRIGGER/g)?.length).toBe(20);
+    const expected: Array<[string, string, string, string, string, string]> = [
+      // trigger, child, fk col, parent table, parent pk, lib
+      ['trg_studentprofile_user_same_center', 'StudentProfile', 'userId', 'User', 'id', 'false'],
+      ['trg_studentprofile_group_same_center', 'StudentProfile', 'groupId', 'Group', 'id', 'false'],
+      ['trg_group_teacher_same_center', 'Group', 'teacherId', 'User', 'id', 'false'],
+      ['trg_parentstudent_parent_same_center', 'ParentStudent', 'parentUserId', 'User', 'id', 'false'],
+      ['trg_parentstudent_student_same_center', 'ParentStudent', 'studentId', 'StudentProfile', 'userId', 'false'],
+      ['trg_attendance_student_same_center', 'Attendance', 'studentId', 'StudentProfile', 'userId', 'false'],
+      ['trg_attendance_group_same_center', 'Attendance', 'groupId', 'Group', 'id', 'false'],
+      ['trg_payment_student_same_center', 'Payment', 'studentId', 'StudentProfile', 'userId', 'false'],
+      ['trg_pointslog_student_same_center', 'PointsLog', 'studentId', 'StudentProfile', 'userId', 'false'],
+      ['trg_monthlyarchive_student_same_center', 'MonthlyPointsArchive', 'studentId', 'StudentProfile', 'userId', 'false'],
+      ['trg_testattempt_student_same_center', 'TestAttempt', 'studentId', 'StudentProfile', 'userId', 'false'],
+      ['trg_mockattempt_student_same_center', 'MockAttempt', 'studentId', 'StudentProfile', 'userId', 'false'],
+      ['trg_videopurchase_user_same_center', 'VideoPurchase', 'userId', 'User', 'id', 'false'],
+      ['trg_mockpurchase_user_same_center', 'MockPurchase', 'userId', 'User', 'id', 'false'],
+      // lib=true: documented Notification exception for super_admin recipients
+      ['trg_notification_user_same_center', 'Notification', 'userId', 'User', 'id', 'true'],
+      ['trg_testattempt_test_same_center', 'TestAttempt', 'testId', 'Test', 'id', 'true'],
+      ['trg_mockattempt_exam_same_center', 'MockAttempt', 'examId', 'MockExam', 'id', 'true'],
+      ['trg_videopurchase_video_same_center', 'VideoPurchase', 'videoId', 'VideoLesson', 'id', 'true'],
+      ['trg_mockpurchase_exam_same_center', 'MockPurchase', 'examId', 'MockExam', 'id', 'true'],
+      ['trg_newsemailcampaign_article_same_center', 'NewsEmailCampaign', 'articleId', 'Article', 'id', 'true'],
+    ];
+    for (const [name, child, col, parent, pk, lib] of expected) {
+      expect(sql, name).toContain(`CREATE TRIGGER "${name}"`);
+      expect(sql, `${name} child`).toContain(`ON "${child}"`);
+      expect(sql, `${name} args`).toContain(
+        `pf_assert_same_center('${col}', '${parent}', '${pk}', '${lib}')`,
+      );
     }
   });
 });

@@ -181,6 +181,9 @@ export class MockGradingService {
   async deleteAttempt(admin: AuthUser, attemptId: string) {
     const attempt = await this.prisma.mockAttempt.findUnique({ where: { id: attemptId } });
     if (!attempt) throw new AppException('MOCK_ATTEMPT_NOT_FOUND', 'Urinish topilmadi', 404);
+    // Phase 2: explicit same-center student visibility (extension already
+    // scopes the load above; this keeps the check obvious at the call site).
+    await this.access.assertCanViewStudent(admin, attempt.studentId);
     await this.prisma.$transaction([
       this.prisma.mockAnswer.deleteMany({ where: { attemptId } }),
       this.prisma.mockCheatEvent.deleteMany({ where: { attemptId } }),

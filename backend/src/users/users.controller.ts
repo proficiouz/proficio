@@ -53,19 +53,19 @@ export class UsersController {
   }
 
   /**
-   * Emailni qo'lda tasdiqlangan deb belgilash — faqat super_admin.
+   * Emailni qo'lda tasdiqlangan deb belgilash — center admin (acting super ham).
    * Faqat tasdiqlash xati yetib bormagan foydalanuvchi uchun
    * (manzil egasi shaxsan tekshirilgach). Har harakat auditga yoziladi.
    */
   @Post(':id/verify-email')
-  @Roles('super_admin')
+  @Roles('admin', 'super_admin')
   verifyEmail(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.users.manualVerifyEmail(user, id);
   }
 
-  /** Foydalanuvchini deaktivatsiya qilish (yumshoq o'chirish) — faqat super admin */
+  /** Foydalanuvchini deaktivatsiya qilish (yumshoq o'chirish) — center admin */
   @Delete(':id')
-  @Roles('super_admin')
+  @Roles('admin', 'super_admin')
   deactivate(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.users.deactivate(user, id);
   }

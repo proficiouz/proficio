@@ -24,9 +24,9 @@ export class SettingsController {
     return this.settings.all();
   }
 
-  /** Sozlamalarni o'zgartirish — faqat Super Admin */
+  /** Sozlamalarni o'zgartirish — center admin (acting super ham, guard orqali) */
   @Patch()
-  @Roles('super_admin')
+  @Roles('admin')
   async update(@CurrentUser() user: AuthUser, @Body() dto: UpdateSettingsDto) {
     const old = await this.settings.all();
     if (dto.teacherPointLimit !== undefined) {
@@ -63,9 +63,9 @@ export class SettingsController {
     return { ...tables, customized };
   }
 
-  /** Band jadvallarini yangilash — faqat Super Admin (equating uchun) */
+  /** Band jadvallarini yangilash — center admin (equating uchun) */
   @Put('ielts-bands')
-  @Roles('super_admin')
+  @Roles('admin')
   async updateBands(@CurrentUser() user: AuthUser, @Body() dto: UpdateIeltsBandsDto) {
     const old = await this.settings.getBandTables();
     const apply = (input: unknown, key: string) => {
@@ -94,9 +94,9 @@ export class SettingsController {
     return fresh;
   }
 
-  /** Band jadvallarini standartga qaytarish — faqat Super Admin */
+  /** Band jadvallarini standartga qaytarish — center admin */
   @Delete('ielts-bands')
-  @Roles('super_admin')
+  @Roles('admin')
   async resetBands(@CurrentUser() user: AuthUser) {
     const old = await this.settings.getBandTables();
     await Promise.all([

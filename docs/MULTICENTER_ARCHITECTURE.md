@@ -71,6 +71,40 @@ remain insertable under broadcast-all while `Notification.centerId` is
 NOT NULL. Phase 2 center-scoped audiences make this inert. See the Phase 1
 report.
 
+## Phase 2 — tenant core
+
+`backend/src/tenancy/`: ALS tenant context (`center`/`platform`/`anonymous`/
+`system`) built by `JwtAuthGuard` from the DB user only (+ validated acting
+header for super_admin), bound for handlers by `TenantContextInterceptor`
+(`als.run` around `next.handle()` — guard `enterWith` alone does not survive
+Nest's handler invocation). `PrismaService` returns the `$extends`ed client:
+every model query is auto-scoped per `tenancy.config.ts` and fails closed
+without a context; system mode is the only unscoped path and every
+`runAsSystem` site must match `system-scope.allowlist.ts` (static test).
+Callbacks passed to `runAsSystem`/`runInCenter` MUST be `async` functions —
+a bare PrismaPromise return defers execution outside `als.run` and loses
+the context (verified empirically; see tenant.service.ts).
+
+Guard also enforces suspended-center 403, must-change-password 403
+(`@AllowMustChangePassword` on me/password/logout), and the verified-email
+gate only when an email exists. Settings are per-center (cache keys
+`${centerId}:${key}`); platform mode resolves to 409
+`CENTER_CONTEXT_REQUIRED`. TEMP defaults removed (§6.10 migration +
+explicit centerId at all 24 create sites the compiler enumerated).
+
+Refinements vs the §6.3 table, all forced by working flows and covered by
+tests: DERIVED library-subtree reads are NULL-scoped in platform/anonymous
+modes (public demo lists, platform authoring); USER-terminal DERIVED rows
+in platform mode filter to NULL-center users (super_admin's own
+tokens/login events); video streaming re-checks visibility in the token
+owner's context. Route tenancy for all 173 routes is classified in
+`route-tenancy.manifest.ts` (route-coverage test); isolation is proven by
+the env-gated real-Postgres suite (`isolation.integration.spec.ts`, 16 tests).
+
+Still temporary until later phases: register in system scope (Phase 3
+removes), game rollover + telegram handling system-scoped (Phase 5),
+settings system-mode Center #1 fallback (Phase 5 per-center crons).
+
 ## Open items carried forward
 
 - `recordAudioPlay`: omitting `?attemptId=` at the controller still bypasses

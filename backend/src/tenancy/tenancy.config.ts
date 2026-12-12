@@ -61,6 +61,30 @@ export type TenancyClass =
   | 'GLOBAL'
   | 'DERIVED';
 
+/**
+ * Terminal class of each DERIVED model's relation path (the scoped ancestor
+ * the path ends at). USER-path models behave like DIRECT_REQUIRED for
+ * filtering (`centerId = ctx` through the user relation).
+ */
+export const DERIVED_TERMINAL_CLASS: Record<string, 'DIRECT_REQUIRED' | 'USER' | 'LIBRARY_NULLABLE'> = {
+  TelegramLinkToken: 'USER',
+  RefreshToken: 'USER',
+  DesktopAuthCode: 'USER',
+  EmailToken: 'USER',
+  LoginEvent: 'USER',
+  Question: 'LIBRARY_NULLABLE',
+  AntiCheatEvent: 'DIRECT_REQUIRED',
+  Answer: 'DIRECT_REQUIRED',
+  MockExamImport: 'LIBRARY_NULLABLE',
+  MockImportSourceMap: 'LIBRARY_NULLABLE',
+  MockImportReviewIssue: 'LIBRARY_NULLABLE',
+  MockSection: 'LIBRARY_NULLABLE',
+  MockQuestionGroup: 'LIBRARY_NULLABLE',
+  MockQuestion: 'LIBRARY_NULLABLE',
+  MockAnswer: 'DIRECT_REQUIRED',
+  MockCheatEvent: 'DIRECT_REQUIRED',
+};
+
 /** model name -> its tenancy class (exactly one per model, invariant I12) */
 export const MODEL_TENANCY_CLASS: Record<string, TenancyClass> = (() => {
   const out: Record<string, TenancyClass> = {};

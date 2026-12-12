@@ -6,6 +6,7 @@ import { Paginated } from '../common/pagination';
 import { AuthUser } from '../common/types';
 import { MailOutboxService } from '../mail/mail-outbox.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { getTenantContext } from '../tenancy/tenant-context';
 import {
   CreateArticleDto,
   QueryArticlesDto,
@@ -125,13 +126,26 @@ export class ArticlesService {
     return { deleted: true };
   }
 
+  /**
+   * Centers may only email their OWN articles (platform library articles
+   * cannot be emailed by centers, §6.6); platform mode only NULL rows.
+   * The extension makes foreign articles invisible on read; this explicit
+   * ownership check turns a visible library article into a generic 404.
+   */
+  private assertCanEmailArticle(article: { centerId: string | null }): void {
+    const ctx = getTenantContext();
+    const ownable = ctx?.mode === 'center' ? article.centerId === ctx.centerId : article.centerId === null;
+    if (!ownable) throw new AppException('ARTICLE_NOT_FOUND', 'Maqola topilmadi', 404);
+  }
+
   /** "Emailga yuborish" oynasi uchun qabul qiluvchilar soni va oxirgi kampaniya. */
   async emailAudience(id: string) {
     const article = await this.prisma.article.findUnique({
       where: { id },
-      select: { id: true, title: true },
+      select: { id: true, title: true, centerId: true },
     });
     if (!article) throw new AppException('ARTICLE_NOT_FOUND', 'Maqola topilmadi', 404);
+    this.assertCanEmailArticle(article);
     return this.outbox.audience(id);
   }
 
@@ -139,6 +153,7 @@ export class ArticlesService {
   async sendEmail(actor: AuthUser, id: string, dto: SendArticleEmailDto) {
     const article = await this.prisma.article.findUnique({ where: { id } });
     if (!article) throw new AppException('ARTICLE_NOT_FOUND', 'Maqola topilmadi', 404);
+    this.assertCanEmailArticle(article);
     const campaign = await this.outbox.queueNewsCampaign(
       { id: article.id, title: article.title, body: article.body },
       actor.id,

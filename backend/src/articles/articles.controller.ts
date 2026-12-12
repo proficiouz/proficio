@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { CurrentUser, Public, Roles } from '../common/decorators';
+import { CurrentUser, OptionalAuth, Roles } from '../common/decorators';
 import { AuthUser } from '../common/types';
 import { ArticlesService } from './articles.service';
 import {
@@ -15,15 +15,18 @@ import {
 export class ArticlesController {
   constructor(private readonly articles: ArticlesService) {}
 
-  /** Yangiliklar/maqolalar — rasmiy sayt uchun ochiq */
-  @Public()
+  /**
+   * Yangiliklar/maqolalar — Phase 2: OptionalAuth + library visibility
+   * (anonymous sees platform NULL rows only; center users also own rows).
+   */
+  @OptionalAuth()
   @Get()
   list(@Query() q: QueryArticlesDto) {
     return this.articles.list(q);
   }
 
-  /** Bitta maqola — ochiq */
-  @Public()
+  /** Bitta maqola — OptionalAuth (library visibility) */
+  @OptionalAuth()
   @Get(':id')
   getOne(@Param('id') id: string) {
     return this.articles.getOne(id);

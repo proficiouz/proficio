@@ -4,6 +4,7 @@ import { EmailMessage, NewsEmailCampaign, Prisma } from '@prisma/client';
 import { randomBytes } from 'crypto';
 import { AppException } from '../common/app.exception';
 import { PrismaService } from '../prisma/prisma.service';
+import { TenantService } from '../tenancy/tenant.service';
 import { EmailTokenService } from './email-token.service';
 import { MailConfig } from './mail.config';
 import { MailService } from './mail.service';
@@ -48,6 +49,7 @@ export class MailOutboxService {
     private readonly mail: MailService,
     private readonly config: MailConfig,
     private readonly tokens: EmailTokenService,
+    private readonly tenant: TenantService,
   ) {}
 
   async audience(articleId: string): Promise<{
@@ -114,6 +116,7 @@ export class MailOutboxService {
     const excerpt = toExcerpt(article.body);
     const campaign = await this.prisma.newsEmailCampaign.create({
       data: {
+        centerId: this.tenant.requireCenterId(),
         articleId: article.id,
         createdById: actorId,
         status: 'queued',
@@ -139,6 +142,7 @@ export class MailOutboxService {
         unsubscribeToken,
       };
       messages.push({
+        centerId: campaign.centerId,
         userId: user.id,
         campaignId: campaign.id,
         toEmail: user.email,
@@ -173,9 +177,46 @@ export class MailOutboxService {
     throw new AppException('TOKEN_GENERATION_FAILED', 'Token yaratib bo‘lmadi', 500);
   }
 
-  /** Navbatni har 10 soniyada qayta ishlaydi (bitta jarayon). */
+  /**
+   * One-click unsubscribe by token (moved from MailController in Phase 2).
+   * System-scoped lookup (allowlisted): the token identifies the user before
+   * any tenant context exists; the update then acts on that user only.
+   */
+  async unsubscribe(rawToken?: string): Promise<{ unsubscribed: true }> {
+    return this.tenant.runAsSystem('mail-unsubscribe-lookup', () =>
+      this.unsubscribeInternal(rawToken),
+    );
+  }
+
+  private async unsubscribeInternal(rawToken?: string): Promise<{ unsubscribed: true }> {
+    const token = (rawToken ?? '').trim();
+    if (!token || token.length > 256) {
+      throw new AppException('INVALID_UNSUBSCRIBE_TOKEN', "Havola noto'g'ri", 400);
+    }
+    const user = await this.prisma.user.findUnique({
+      where: { newsUnsubscribeToken: token },
+      select: { id: true, emailNewsOptIn: true },
+    });
+    if (!user) {
+      throw new AppException('INVALID_UNSUBSCRIBE_TOKEN', "Havola noto'g'ri yoki eskirgan", 400);
+    }
+    if (user.emailNewsOptIn) {
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: { emailNewsOptIn: false, newsOptOutAt: new Date() },
+      });
+    }
+    return { unsubscribed: true };
+  }
+
+  /** Navbatni har 10 soniyada qayta ishlaydi (bitta jarayon). System-scoped
+   *  (allowlisted): the outbox worker is global by design (§6.2/§9.1). */
   @Cron('*/10 * * * * *')
   async processQueue(): Promise<void> {
+    return this.tenant.runAsSystem('mail-outbox-worker', () => this.processQueueInternal());
+  }
+
+  private async processQueueInternal(): Promise<void> {
     if (this.running) return;
     if (this.config.driver === 'disabled') return;
     this.running = true;
@@ -348,9 +389,14 @@ export class MailOutboxService {
     });
   }
 
-  /** Kunlik tozalash: eski tokenlar, login tarixi va email jurnali. */
+  /** Kunlik tozalash: eski tokenlar, login tarixi va email jurnali.
+   *  System-scoped (allowlisted) like the outbox worker. */
   @Cron('30 3 * * *', { timeZone: 'Asia/Tashkent' })
   async cleanup(): Promise<void> {
+    return this.tenant.runAsSystem('mail-outbox-worker', () => this.cleanupInternal());
+  }
+
+  private async cleanupInternal(): Promise<void> {
     const now = Date.now();
     const day = 24 * 60 * 60 * 1000;
     await this.tokens.deleteExpired(7 * day).catch(() => undefined);

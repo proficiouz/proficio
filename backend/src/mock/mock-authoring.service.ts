@@ -6,6 +6,7 @@ import { AuditService } from '../audit/audit.service';
 import { AppException } from '../common/app.exception';
 import { AuthUser } from '../common/types';
 import { PrismaService } from '../prisma/prisma.service';
+import { getTenantContext } from '../tenancy/tenant-context';
 import { StorageService } from '../videos/storage.service';
 import {
   AddQuestionsDto,
@@ -73,7 +74,19 @@ export class MockAuthoringService {
 
   // ─────────────────────────── Exam ───────────────────────────
 
+  /** A9 (§6.6): isDemo=true is allowed only on platform-library exams. */
+  private assertDemoAllowed(isDemo?: boolean): void {
+    if (isDemo && getTenantContext()?.mode === 'center') {
+      throw new AppException(
+        'DEMO_LIBRARY_ONLY',
+        'Demo imtihonlar faqat platforma kutubxonasida yaratilishi mumkin',
+        400,
+      );
+    }
+  }
+
   async createExam(actor: AuthUser, dto: CreateMockExamDto) {
+    this.assertDemoAllowed(dto.isDemo);
     const exam = await this.prisma.mockExam.create({
       data: {
         type: dto.type,
@@ -99,6 +112,7 @@ export class MockAuthoringService {
   }
 
   async updateExam(actor: AuthUser, id: string, dto: UpdateMockExamDto) {
+    this.assertDemoAllowed(dto.isDemo);
     await this.examOrThrow(id);
     await this.assertCanAuthor(actor, id);
     if (dto.isPublished === true) {
@@ -134,6 +148,7 @@ export class MockAuthoringService {
   }
 
   async deleteExam(actor: AuthUser, id: string) {
+    await this.assertCanAuthor(actor, id);
     const exam = await this.prisma.mockExam.findUnique({
       where: { id },
       include: { sections: { include: { groups: true } } },
@@ -969,6 +984,9 @@ export class MockAuthoringService {
 
   /** Publish-readiness checklist — nashr oldidan kamchiliklarni ko'rsatadi (bloklamaydi). */
   async readiness(actor: AuthUser, id: string) {
+    // NOTE: no assertCanAuthor here — readiness is a read-only QA check and
+    // updateExam already asserts authorship before calling it for publish.
+    // Visibility (own-center/library) is enforced by the extension on load.
     const exam = await this.prisma.mockExam.findUnique({
       where: { id },
       include: {

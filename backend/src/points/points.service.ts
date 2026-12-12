@@ -93,6 +93,7 @@ export class PointsService {
       });
       await tx.pointsLog.create({
         data: {
+          centerId: profile.centerId,
           studentId: studentUserId,
           change: dto.change,
           reason: dto.reason,
@@ -132,6 +133,14 @@ export class PointsService {
 
   /** GET /points/leaderboard — guruh yoki butun markaz bo'yicha reyting */
   async leaderboard(q: LeaderboardQueryDto) {
+    // Phase 2: a foreign groupId is a generic 404, not an empty board.
+    if (q.groupId) {
+      const group = await this.prisma.group.findFirst({
+        where: { id: q.groupId },
+        select: { id: true },
+      });
+      if (!group) throw new AppException('GROUP_NOT_FOUND', 'Guruh topilmadi', 404);
+    }
     const rows = await this.prisma.studentProfile.findMany({
       where: { user: { isActive: true }, ...(q.groupId ? { groupId: q.groupId } : {}) },
       orderBy: [{ currentPoints: 'desc' }, { createdAt: 'asc' }],

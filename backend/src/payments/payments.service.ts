@@ -6,6 +6,7 @@ import { AppException } from '../common/app.exception';
 import { AuthUser } from '../common/types';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { requireCenterId } from '../tenancy/tenant-context';
 import { BulkPaymentsDto, DebtorsQueryDto, QueryPaymentsDto, RemindDto } from './dto/payments.dto';
 
 export const UZ_MONTHS = [
@@ -148,6 +149,7 @@ export class PaymentsService {
             markedById: actor.id,
           },
           create: {
+            centerId: requireCenterId(),
             studentId: r.studentId,
             month: r.month,
             year: dto.year,

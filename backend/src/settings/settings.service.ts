@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { TenantService } from '../tenancy/tenant.service';
+import { CenterContextRequiredError, TenantContextMissingError } from '../tenancy/tenant.errors';
 import {
   BandTables,
   DEFAULT_BAND_TABLES,
@@ -16,7 +18,7 @@ export const SETTING_KEYS = {
   monthlyFee: 'monthlyFee',
   /** Oylik o'yinga qo'shilish uchun kerakli chegara ball (shu ballga yetgan o'yinga tushadi) */
   gameThreshold: 'gameThreshold',
-  /** IELTS Listening xom→band jadvali [[minRaw, band], ...] — super_admin tahrirlaydi */
+  /** IELTS Listening xom→band jadvali [[minRaw, band], ...] — center admin tahrirlaydi */
   ieltsBandListening: 'ieltsBandListening',
   /** IELTS Reading Academic xom→band jadvali */
   ieltsBandReadingAcademic: 'ieltsBandReadingAcademic',
@@ -40,39 +42,58 @@ const NUMERIC_SETTING_KEYS: ReadonlyArray<string> = [
 ];
 
 /**
- * TEMP-PHASE1 (prompt §5.7): settings live in per-center rows since the
- * Phase 1 schema change, but tenant context arrives only in Phase 2 — until
- * then every read/write targets Center #1 (the pre-multi-center single
- * tenant, backfilled by the migration). Phase 2 replaces this constant with
- * the context centerId and per-center cache keys (§6.5).
+ * TEMP-PHASE2: system-scope callers (game rollover cron, still global until
+ * Phase 5 §9.1 per-center crons) read Center #1 settings. HTTP center
+ * contexts always resolve their own center below.
  */
-const TEMP_CENTER_ONE_ID = '00000000-0000-4000-8000-000000000001';
+const TEMP_SYSTEM_CENTER_ID = '00000000-0000-4000-8000-000000000001';
 
 @Injectable()
 export class SettingsService {
+  // Per-center cache keys `${centerId}:${key}` — a key-only cache would leak
+  // one center's values into another (prompt §6.5, invariant I7).
   private cache = new Map<string, number>();
   private jsonCache = new Map<string, unknown>();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tenant: TenantService,
+  ) {}
+
+  private resolveCenterId(): string {
+    const ctx = this.tenant.current();
+    if (!ctx) throw new TenantContextMissingError();
+    if (ctx.mode === 'center') return ctx.centerId;
+    if (ctx.mode === 'platform') throw new CenterContextRequiredError();
+    if (ctx.mode === 'anonymous') throw new TenantContextMissingError();
+    return TEMP_SYSTEM_CENTER_ID;
+  }
+
+  private cacheKey(centerId: string, key: string): string {
+    return `${centerId}:${key}`;
+  }
 
   async getNumber(key: string): Promise<number> {
-    const cached = this.cache.get(key);
+    const centerId = this.resolveCenterId();
+    const cacheKey = this.cacheKey(centerId, key);
+    const cached = this.cache.get(cacheKey);
     if (cached !== undefined) return cached;
     const row = await this.prisma.setting.findUnique({
-      where: { centerId_key: { centerId: TEMP_CENTER_ONE_ID, key } },
+      where: { centerId_key: { centerId, key } },
     });
     const value = row ? Number(row.value) : (SETTING_DEFAULTS[key] ?? 0);
-    this.cache.set(key, value);
+    this.cache.set(cacheKey, value);
     return value;
   }
 
   async setNumber(key: string, value: number): Promise<void> {
+    const centerId = this.resolveCenterId();
     await this.prisma.setting.upsert({
-      where: { centerId_key: { centerId: TEMP_CENTER_ONE_ID, key } },
+      where: { centerId_key: { centerId, key } },
       update: { value },
-      create: { centerId: TEMP_CENTER_ONE_ID, key, value },
+      create: { centerId, key, value },
     });
-    this.cache.set(key, value);
+    this.cache.set(this.cacheKey(centerId, key), value);
   }
 
   async all(): Promise<Record<string, number>> {
@@ -85,36 +106,41 @@ export class SettingsService {
 
   /** JSON sozlama (band jadvallari kabi) — yozuv bo'lmasa fallback qaytadi. */
   async getJson<T>(key: string, fallback: T): Promise<T> {
-    const cached = this.jsonCache.get(key);
+    const centerId = this.resolveCenterId();
+    const cacheKey = this.cacheKey(centerId, key);
+    const cached = this.jsonCache.get(cacheKey);
     if (cached !== undefined) return structuredClone(cached) as T;
     const row = await this.prisma.setting.findUnique({
-      where: { centerId_key: { centerId: TEMP_CENTER_ONE_ID, key } },
+      where: { centerId_key: { centerId, key } },
     });
     if (!row || row.value === null || row.value === undefined) {
       return structuredClone(fallback);
     }
-    this.jsonCache.set(key, row.value);
+    this.jsonCache.set(cacheKey, row.value);
     return structuredClone(row.value) as T;
   }
 
   async setJson(key: string, value: unknown): Promise<void> {
+    const centerId = this.resolveCenterId();
     const clone = structuredClone(value) as Prisma.InputJsonValue;
     await this.prisma.setting.upsert({
-      where: { centerId_key: { centerId: TEMP_CENTER_ONE_ID, key } },
+      where: { centerId_key: { centerId, key } },
       update: { value: clone },
-      create: { centerId: TEMP_CENTER_ONE_ID, key, value: clone },
+      create: { centerId, key, value: clone },
     });
-    this.jsonCache.set(key, clone);
+    this.jsonCache.set(this.cacheKey(centerId, key), clone);
   }
 
   async deleteKey(key: string): Promise<void> {
-    await this.prisma.setting.deleteMany({ where: { centerId: TEMP_CENTER_ONE_ID, key } });
-    this.jsonCache.delete(key);
-    this.cache.delete(key);
+    const centerId = this.resolveCenterId();
+    await this.prisma.setting.deleteMany({ where: { centerId, key } });
+    const cacheKey = this.cacheKey(centerId, key);
+    this.jsonCache.delete(cacheKey);
+    this.cache.delete(cacheKey);
   }
 
   /**
-   * IELTS xom→band jadvallari (admin tahrirlaydigan). DB da buzilgan yozuv
+   * IELTS xom→band jadvallari (center admin tahrirlaydi). DB da buzilgan yozuv
    * bo'lsa — o'sha jadval uchun standart fallback ishlatiladi (scoring
    * hech qachon crash bo'lmaydi).
    */
@@ -140,9 +166,10 @@ export class SettingsService {
 
   /** Qaysi jadvallar standartdan farqli (admin tahrirlagan) — UI belgisi uchun. */
   async bandTablesCustomized(): Promise<Record<keyof BandTables, boolean>> {
+    const centerId = this.resolveCenterId();
     const rows = await this.prisma.setting.findMany({
       where: {
-        centerId: TEMP_CENTER_ONE_ID,
+        centerId,
         key: {
           in: [
             SETTING_KEYS.ieltsBandListening,

@@ -2,7 +2,13 @@ import { Body, Controller, Get, HttpCode, Patch, Post, Req } from '@nestjs/commo
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Request } from 'express';
-import { AllowUnverifiedEmail, CurrentUser, Public, Roles } from '../common/decorators';
+import {
+  AllowMustChangePassword,
+  AllowUnverifiedEmail,
+  CurrentUser,
+  Public,
+  Roles,
+} from '../common/decorators';
 import { getRequestMeta } from '../common/request-meta';
 import { AuthUser } from '../common/types';
 import { AuthService } from './auth.service';
@@ -97,6 +103,7 @@ export class AuthController {
   /** Joriy foydalanuvchi profili */
   @ApiBearerAuth()
   @AllowUnverifiedEmail()
+  @AllowMustChangePassword()
   @Get('me')
   me(@CurrentUser() user: AuthUser) {
     return this.auth.me(user);
@@ -131,6 +138,7 @@ export class AuthController {
 
   /** Parolni almashtirish — barcha sessiyalar bekor qilinadi. */
   @ApiBearerAuth()
+  @AllowMustChangePassword()
   @Patch('me/password')
   @Throttle({ default: { limit: 5, ttl: 3_600_000 } })
   changePassword(@CurrentUser() user: AuthUser, @Body() dto: ChangePasswordDto) {
@@ -165,6 +173,7 @@ export class AuthController {
   /** Chiqish — refresh tokenni bekor qilish */
   @ApiBearerAuth()
   @AllowUnverifiedEmail()
+  @AllowMustChangePassword()
   @Post('logout')
   @HttpCode(200)
   logout(@CurrentUser() user: AuthUser, @Body() dto: LogoutDto) {

@@ -7,6 +7,7 @@ import { AppException } from '../common/app.exception';
 import { Paginated } from '../common/pagination';
 import { AuthUser } from '../common/types';
 import { uniqueUsernameFromEmail } from '../common/username.util';
+import { TenantService } from '../tenancy/tenant.service';
 import { AuthService } from '../auth/auth.service';
 import {
   EMAIL_VERIFY_TTL_MS,
@@ -32,6 +33,7 @@ export class UsersService {
     private readonly settings: SettingsService,
     private readonly mail: MailService,
     private readonly emailTokens: EmailTokenService,
+    private readonly tenant: TenantService,
   ) {}
 
   private shape(u: UserWithProfile, includeLinkCode: boolean) {
@@ -60,8 +62,9 @@ export class UsersService {
     const where: Prisma.UserWhereInput = {
       ...(q.role ? { role: q.role } : {}),
       ...(q.groupId ? { studentProfile: { groupId: q.groupId } } : {}),
-      // Email endi majburiy — 'missing' holati bo'sh natija beradi (eski filtr bilan moslik uchun saqlangan).
-      ...(q.emailStatus === 'missing' ? { id: '__none__' } : {}),
+      // Phase 2: email is nullable in the schema (optional identity lands in
+      // Phase 3), so 'missing' is a real filter again.
+      ...(q.emailStatus === 'missing' ? { email: null } : {}),
       ...(q.emailStatus === 'unverified' ? { emailVerifiedAt: null } : {}),
       ...(q.emailStatus === 'verified' ? { emailVerifiedAt: { not: null } } : {}),
       ...(q.search
@@ -109,10 +112,14 @@ export class UsersService {
 
     const user = await this.prisma.$transaction(async (tx) => {
       // TEMP-PHASE1 (§5.7): username from email local part (Phase 3 identity replaces).
-      const username = await uniqueUsernameFromEmail(
-        async (candidate) =>
-          Boolean(await tx.user.findUnique({ where: { username: candidate }, select: { id: true } })),
-        email,
+      // Username uniqueness is system-wide (I8): the availability probe runs
+      // system-scoped even though creation itself is center-scoped (allowlisted).
+      const username = await this.tenant.runAsSystem('users-username-check', () =>
+        uniqueUsernameFromEmail(
+          async (candidate) =>
+            Boolean(await tx.user.findUnique({ where: { username: candidate }, select: { id: true } })),
+          email,
+        ),
       );
       const created = await tx.user.create({
         data: { name: dto.name, email, username, passwordHash, role: dto.role },
@@ -124,6 +131,7 @@ export class UsersService {
         }
         await tx.studentProfile.create({
           data: {
+            centerId: created.centerId ?? this.tenant.requireCenterId(),
             userId: created.id,
             groupId: dto.groupId ?? null,
             currentPoints: initialPoints,
@@ -131,7 +139,12 @@ export class UsersService {
           },
         });
         await tx.pointsLog.create({
-          data: { studentId: created.id, change: initialPoints, reason: "Boshlang'ich ball" },
+          data: {
+            centerId: created.centerId ?? this.tenant.requireCenterId(),
+            studentId: created.id,
+            change: initialPoints,
+            reason: "Boshlang'ich ball",
+          },
         });
       }
       return created;
@@ -329,13 +342,12 @@ export class UsersService {
   /** Admin qamrov hisoboti: nechta faol foydalanuvchida tasdiqlangan email bor. */
   async emailCoverage() {
     const base = { isActive: true } as const;
-    const [total, unverified, verified] = await Promise.all([
+    const [total, missing, unverified, verified] = await Promise.all([
       this.prisma.user.count({ where: base }),
+      this.prisma.user.count({ where: { ...base, email: null } }),
       this.prisma.user.count({ where: { ...base, emailVerifiedAt: null } }),
       this.prisma.user.count({ where: { ...base, emailVerifiedAt: { not: null } } }),
     ]);
-    // Email majburiy bo'lgani uchun "missing" endi imkonsiz (hisobot shakli saqlangan).
-    const missing = 0;
     return {
       total,
       missing,
@@ -401,7 +413,14 @@ export class UsersService {
     return (value ?? '').trim().toLowerCase();
   }
 
+  /** Global uniqueness check (I8): system-scoped, see auth.service twin. */
   private async assertEmailAvailable(email: string, excludeUserId?: string): Promise<void> {
+    return this.tenant.runAsSystem('users-email-availability', () =>
+      this.assertEmailAvailableInternal(email, excludeUserId),
+    );
+  }
+
+  private async assertEmailAvailableInternal(email: string, excludeUserId?: string): Promise<void> {
     const exists = await this.prisma.user.findFirst({
       where: {
         ...(excludeUserId ? { id: { not: excludeUserId } } : {}),

@@ -32,9 +32,9 @@ export class TeachersController {
     return this.teachers.listPublic();
   }
 
-  /** Boshqaruv uchun to'liq ro'yxat (yashirilganlar ham) */
+  /** Boshqaruv uchun to'liq ro'yxat (yashirilganlar ham) — platform only (A1) */
   @ApiBearerAuth()
-  @Roles('admin', 'super_admin')
+  @Roles('super_admin')
   @Get('all')
   listAll() {
     return this.teachers.listAll();
@@ -47,10 +47,10 @@ export class TeachersController {
     return this.teachers.photo(id, res);
   }
 
-  /** O'qituvchi qo'shish (multipart/form-data: name, specialty, …, photo?) */
+  /** O'qituvchi qo'shish (platform only, A1) */
   @ApiBearerAuth()
   @ApiConsumes('multipart/form-data')
-  @Roles('admin', 'super_admin')
+  @Roles('super_admin')
   @Post()
   @UseInterceptors(FileInterceptor('photo', teacherPhotoMulterOptions()))
   create(
@@ -61,10 +61,10 @@ export class TeachersController {
     return this.teachers.create(user, dto, photo);
   }
 
-  /** O'qituvchini tahrirlash (rasm ham yangilanishi mumkin) */
+  /** O'qituvchini tahrirlash (platform only, A1) */
   @ApiBearerAuth()
   @ApiConsumes('multipart/form-data')
-  @Roles('admin', 'super_admin')
+  @Roles('super_admin')
   @Patch(':id')
   @UseInterceptors(FileInterceptor('photo', teacherPhotoMulterOptions()))
   update(

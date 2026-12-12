@@ -2,6 +2,7 @@ import { createHash } from 'crypto';
 import * as bcrypt from 'bcryptjs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppException } from '../common/app.exception';
+import { TenantService } from '../tenancy/tenant.service';
 import { AuthService } from './auth.service';
 
 const PASSWORD = 'Test123!';
@@ -50,6 +51,7 @@ function makeService(prismaMock: Record<string, unknown>) {
     audit as never,
     mail as never,
     emailTokens as never,
+    new TenantService(),
   );
   return { service, jwt, mail, emailTokens, notifications };
 }
@@ -96,8 +98,10 @@ describe('AuthService.login (email identity)', () => {
     prisma.user.findFirst.mockResolvedValue(makeUser());
     const { service } = makeService(prisma);
     const result = await service.login({ email: '  ALI@Example.com ', password: PASSWORD });
+    // Phase 2: login lookup also loads center status (suspension check)
     expect(prisma.user.findFirst).toHaveBeenCalledWith({
       where: { email: { equals: 'ali@example.com', mode: 'insensitive' } },
+      include: { center: { select: { status: true } } },
     });
     expect(result.accessToken).toBe('access-token');
     expect(result.user.email).toBe('ali@example.com');
