@@ -159,7 +159,7 @@ export function SiteHeader() {
                     type="button"
                     onClick={() => {
                       setOpen(false);
-                      router.push("/register");
+                      router.push("/login");
                     }}
                     className="rounded-full border-2 border-fg bg-orange px-4 py-1.5 text-sm font-bold text-orange-fg active:scale-95"
                   >

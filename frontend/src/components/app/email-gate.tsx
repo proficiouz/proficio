@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useTranslations } from "next-intl";
-import { useRouter } from "@/i18n/navigation";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import { Loader2 } from "lucide-react";
 import { useMe } from "@/hooks/use-me";
 
@@ -14,10 +14,14 @@ import { useMe } from "@/hooks/use-me";
 export function EmailGate({ children }: { children: React.ReactNode }) {
   const t = useTranslations("email");
   const router = useRouter();
+  const pathname = usePathname();
   const { data: me, isLoading } = useMe();
 
+  // Forced password change must stay reachable even when the email gate also
+  // applies — otherwise gate <-> must-change redirects loop forever.
+  const onChangePassword = pathname?.endsWith("/change-password") ?? false;
   const shouldRedirect = Boolean(
-    !isLoading && me?.emailVerificationRequired && !me.user.emailVerified,
+    !onChangePassword && !isLoading && me?.emailVerificationRequired && !me.user.emailVerified,
   );
 
   React.useEffect(() => {

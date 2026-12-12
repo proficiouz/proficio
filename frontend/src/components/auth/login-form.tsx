@@ -16,11 +16,8 @@ import { routing } from "@/i18n/routing";
 
 function makeSchema(t: (k: string) => string) {
   return z.object({
-    email: z
-      .string()
-      .min(1, t("emailRequired"))
-      .email(t("emailInvalid"))
-      .max(254, t("emailInvalid")),
+    // Phase 3: username or email — no email-format gate on the identifier.
+    identifier: z.string().trim().min(3, t("identifierRequired")).max(254, t("identifierRequired")),
     password: z.string().min(1, t("passwordRequired")),
   });
 }
@@ -45,10 +42,7 @@ export function LoginForm() {
   async function onSubmit(values: Values) {
     setServerError(null);
     try {
-      const user = await authApi.login(
-        values.email.trim().toLowerCase(),
-        values.password,
-      );
+      const user = await authApi.login(values.identifier.trim(), values.password);
       toast.success(t("welcomeBack"));
 
       // Cookie'lar o'rnatildi — to'liq yangilanish bilan o'tamiz, shunda
@@ -83,15 +77,14 @@ export function LoginForm() {
         </div>
       )}
 
-      <Field label={t("email")} error={errors.email?.message} htmlFor="email">
+      <Field label={t("identifier")} error={errors.identifier?.message} htmlFor="identifier">
         <Input
-          id="email"
-          type="email"
-          inputMode="email"
-          autoComplete="email"
-          placeholder={t("emailPlaceholder")}
-          aria-invalid={!!errors.email}
-          {...register("email")}
+          id="identifier"
+          type="text"
+          autoComplete="username"
+          placeholder={t("identifierPlaceholder")}
+          aria-invalid={!!errors.identifier}
+          {...register("identifier")}
         />
       </Field>
 
@@ -155,15 +148,7 @@ export function LoginForm() {
         )}
       </Button>
 
-      <p className="text-center text-sm text-fg-muted">
-        {t("noAccount")}{" "}
-        <Link
-          href="/register"
-          className="font-medium text-brand hover:underline"
-        >
-          {t("registerButton")}
-        </Link>
-      </p>
+      <p className="text-center text-sm text-fg-muted">{t("accountNote")}</p>
     </form>
   );
 }

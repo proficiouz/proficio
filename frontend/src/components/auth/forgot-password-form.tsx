@@ -14,15 +14,15 @@ export function ForgotPasswordForm() {
   const t = useTranslations("email");
   const tc = useTranslations("common");
   const forgot = useForgotPassword();
-  const [email, setEmail] = React.useState("");
+  const [identifier, setIdentifier] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
   const [sent, setSent] = React.useState(false);
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    const value = email.trim();
-    if (!value || !value.includes("@")) {
+    const value = identifier.trim();
+    if (value.length < 3) {
       setError(t("invalidEmail"));
       return;
     }
@@ -66,14 +66,14 @@ export function ForgotPasswordForm() {
         </div>
       )}
 
-      <Field label={t("email")} htmlFor="forgot-email">
+      <Field label={t("identifier")} htmlFor="forgot-email">
         <Input
           id="forgot-email"
-          type="email"
+          type="text"
           autoComplete="username"
-          placeholder={t("emailPlaceholder")}
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          placeholder={t("identifierPlaceholder")}
+          value={identifier}
+          onChange={(e) => setIdentifier(e.target.value)}
           disabled={forgot.isPending}
           autoFocus
         />

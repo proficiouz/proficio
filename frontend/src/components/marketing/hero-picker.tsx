@@ -11,9 +11,9 @@ import { cn } from "@/lib/utils";
 
 const LEVELS = ["A1", "A2", "B1", "B2", "C1"] as const;
 const GOALS = [
-  { key: "general", href: "/register" },
-  { key: "ielts", href: "/register" },
-  { key: "multilevel", href: "/register" },
+  { key: "general", href: "/login" },
+  { key: "ielts", href: "/login" },
+  { key: "multilevel", href: "/login" },
 ] as const;
 
 type GoalKey = (typeof GOALS)[number]["key"];
@@ -164,7 +164,7 @@ export function HeroPicker() {
             </Link>
             {!isLoggedIn && (
               <Link
-                href="/register"
+                href="/login"
                 className="pill-button bg-highlight text-fg"
               >
                 {t(`heroLevels.cta.${goal}`)}

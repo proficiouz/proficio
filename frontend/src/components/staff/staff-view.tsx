@@ -53,9 +53,9 @@ export function StaffView() {
   const [editUser, setEditUser] = React.useState<UserListItem | null>(null);
 
   const users = listQ.data ?? [];
-  const roleOptions: ("teacher" | "admin" | "parent")[] = isSuper
-    ? ["teacher", "admin", "parent"]
-    : ["teacher", "parent"];
+  // Phase 3: center admins may also create other admins (A2, audited);
+  // teachers create students/parents from group views (Phase 4 entry points).
+  const roleOptions: ("teacher" | "admin" | "parent")[] = ["teacher", "admin", "parent"];
 
   function onDeactivate(u: UserListItem) {
     if (!confirm(t("deactivateConfirm"))) return;

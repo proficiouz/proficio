@@ -20,10 +20,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { RefreshCw } from "lucide-react";
+import { useMe } from "@/hooks/use-me";
 import {
   useCreateUser,
   useManualVerifyUser,
   useSendUserVerification,
+  useStudents,
   useUpdateUser,
 } from "@/hooks/use-users";
 import { ApiError } from "@/lib/api-client";
@@ -70,6 +73,47 @@ export function UserFormDialog({
   );
 }
 
+const TEMP_PASSWORD_ALPHABET =
+  "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+
+/** Client-side temporary password (same alphabet as the backend generator). */
+function generateTempPassword(): string {
+  for (;;) {
+    const bytes = new Uint8Array(10);
+    crypto.getRandomValues(bytes);
+    let out = "";
+    for (const b of bytes) out += TEMP_PASSWORD_ALPHABET[b % TEMP_PASSWORD_ALPHABET.length];
+    if (/[A-Za-z]/.test(out) && /[0-9]/.test(out)) return out;
+  }
+}
+
+const PREVIEW_MAP: Record<string, string> = {
+  а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "yo", ж: "j", з: "z",
+  и: "i", й: "y", к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r",
+  с: "s", т: "t", у: "u", ф: "f", х: "x", ц: "s", ч: "ch", ш: "sh", щ: "shch",
+  ъ: "", ы: "y", ь: "", э: "e", ю: "yu", я: "ya", ў: "o", қ: "q", ғ: "g", ҳ: "h",
+};
+
+/** Preview of the server-generated username: <slug>.<first><lastInitial>. */
+function previewUsername(fullName: string, slug: string): string {
+  const tokens = fullName
+    .replace(/[‘’'`ʻʼ]/g, "")
+    .toLowerCase()
+    .split("")
+    .map((ch) => PREVIEW_MAP[ch] ?? ch)
+    .join("")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .split(" ")
+    .filter(Boolean);
+  const first = tokens[0] ?? "user";
+  const lastInitial = tokens.length > 1 ? tokens[tokens.length - 1][0] : "";
+  const prefix = `${slug}.`;
+  return `${prefix}${first.slice(0, Math.max(1, 32 - prefix.length - lastInitial.length))}${lastInitial}`;
+}
+
 function UserFormFields({
   editUser,
   roleOptions,
@@ -93,9 +137,20 @@ function UserFormFields({
   const manualVerify = useManualVerifyUser();
   const pending = create.isPending || update.isPending;
 
+  const { data: me } = useMe();
+  const centerSlug = me?.user.center?.slug ?? "proficio";
+  const studentsQ = useStudents("");
   const [name, setName] = React.useState(editUser?.name ?? "");
   const [email, setEmail] = React.useState(editUser?.email ?? "");
-  const [password, setPassword] = React.useState("");
+  const [usernameOverride, setUsernameOverride] = React.useState<string | null>(null);
+  const [studentIds, setStudentIds] = React.useState<string[]>([]);
+  const [password, setPassword] = React.useState(() =>
+    editUser ? "" : generateTempPassword(),
+  );
+
+  // Auto-preview until the admin types a custom username.
+  const username =
+    usernameOverride ?? (isEdit ? "" : previewUsername(name, centerSlug));
   const [role, setRole] = React.useState<CreatableRole>(
     editUser ? (editUser.role === "super_admin" ? "admin" : editUser.role) : (roleOptions[0] ?? "student"),
   );
@@ -111,7 +166,7 @@ function UserFormFields({
     setError(null);
     if (name.trim().length < 2) return setError(tc("unknownError"));
     const normalizedEmail = email.trim().toLowerCase();
-    if (!isEdit && !normalizedEmail) return setError(t("emailRequired"));
+    // Phase 3: email is optional on create.
     if (normalizedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       return setError(t("emailInvalid"));
     }
@@ -141,12 +196,17 @@ function UserFormFields({
       );
     } else {
       if (password.length < 8) return setError(t("passwordShort"));
+      if (role === "parent" && studentIds.length === 0) {
+        return setError(t("studentRequired"));
+      }
       const input: CreateUserInput = {
         name: name.trim(),
-        email: normalizedEmail,
+        ...(normalizedEmail ? { email: normalizedEmail } : {}),
+        ...(username.trim() ? { username: username.trim().toLowerCase() } : {}),
         password,
         role,
         ...(role === "student" && groupId !== "none" ? { groupId } : {}),
+        ...(role === "parent" && studentIds.length > 0 ? { studentIds } : {}),
       };
       create.mutate(input, onSettled);
     }
@@ -188,9 +248,20 @@ function UserFormFields({
           <Input id="uname" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </Field>
 
+        {!isEdit && (
+          <Field label={t("username")} hint={t("usernameHint")} htmlFor="uusername">
+            <Input
+              id="uusername"
+              value={username}
+              onChange={(e) => setUsernameOverride(e.target.value)}
+              autoComplete="off"
+            />
+          </Field>
+        )}
+
         <Field
-          label={isEdit ? t("emailOptional") : t("email")}
-          hint={isEdit ? t("emailOptionalHint") : t("emailHint")}
+          label={t("emailOptional")}
+          hint={t("emailOptionalHint")}
           htmlFor="uemail"
         >
           <Input
@@ -257,16 +328,59 @@ function UserFormFields({
           </div>
         )}
 
-        <Field label={isEdit ? t("passwordReset") : t("password")} htmlFor="upass">
-          <Input
-            id="upass"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="new-password"
-            placeholder={isEdit ? "••••••" : tc("save")}
-          />
+        <Field
+          label={isEdit ? t("passwordReset") : t("password")}
+          hint={isEdit ? undefined : t("passwordGeneratedHint")}
+          htmlFor="upass"
+        >
+          <div className="flex gap-2">
+            <Input
+              id="upass"
+              type={isEdit ? "password" : "text"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="new-password"
+              placeholder={isEdit ? "••••••" : tc("save")}
+              className="font-mono"
+            />
+            {!isEdit && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setPassword(generateTempPassword())}
+                aria-label={t("regeneratePassword")}
+                title={t("regeneratePassword")}
+              >
+                <RefreshCw className="size-4" />
+              </Button>
+            )}
+          </div>
         </Field>
+
+        {!isEdit && role === "parent" && (
+          <Field label={t("children")} hint={t("childrenHint")}>
+            <div className="max-h-44 space-y-1 overflow-y-auto rounded-[8px] border border-border p-2">
+              {(studentsQ.data ?? []).map((s) => (
+                <label key={s.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-sm hover:bg-surface-hover">
+                  <input
+                    type="checkbox"
+                    checked={studentIds.includes(s.id)}
+                    onChange={(e) =>
+                      setStudentIds((prev) =>
+                        e.target.checked ? [...prev, s.id] : prev.filter((x) => x !== s.id),
+                      )
+                    }
+                  />
+                  <span className="min-w-0 flex-1 truncate">{s.name}</span>
+                  {s.student?.groupName && (
+                    <span className="text-xs text-fg-subtle">{s.student.groupName}</span>
+                  )}
+                </label>
+              ))}
+              {studentsQ.isLoading && <p className="px-1.5 py-1 text-sm text-fg-subtle">…</p>}
+            </div>
+          </Field>
+        )}
 
         {isStudent && groups.length > 0 && (
           <Field label={tc("group")}>
