@@ -39,6 +39,15 @@ const NUMERIC_SETTING_KEYS: ReadonlyArray<string> = [
   SETTING_KEYS.gameThreshold,
 ];
 
+/**
+ * TEMP-PHASE1 (prompt §5.7): settings live in per-center rows since the
+ * Phase 1 schema change, but tenant context arrives only in Phase 2 — until
+ * then every read/write targets Center #1 (the pre-multi-center single
+ * tenant, backfilled by the migration). Phase 2 replaces this constant with
+ * the context centerId and per-center cache keys (§6.5).
+ */
+const TEMP_CENTER_ONE_ID = '00000000-0000-4000-8000-000000000001';
+
 @Injectable()
 export class SettingsService {
   private cache = new Map<string, number>();
@@ -49,7 +58,9 @@ export class SettingsService {
   async getNumber(key: string): Promise<number> {
     const cached = this.cache.get(key);
     if (cached !== undefined) return cached;
-    const row = await this.prisma.setting.findUnique({ where: { key } });
+    const row = await this.prisma.setting.findUnique({
+      where: { centerId_key: { centerId: TEMP_CENTER_ONE_ID, key } },
+    });
     const value = row ? Number(row.value) : (SETTING_DEFAULTS[key] ?? 0);
     this.cache.set(key, value);
     return value;
@@ -57,9 +68,9 @@ export class SettingsService {
 
   async setNumber(key: string, value: number): Promise<void> {
     await this.prisma.setting.upsert({
-      where: { key },
+      where: { centerId_key: { centerId: TEMP_CENTER_ONE_ID, key } },
       update: { value },
-      create: { key, value },
+      create: { centerId: TEMP_CENTER_ONE_ID, key, value },
     });
     this.cache.set(key, value);
   }
@@ -76,7 +87,9 @@ export class SettingsService {
   async getJson<T>(key: string, fallback: T): Promise<T> {
     const cached = this.jsonCache.get(key);
     if (cached !== undefined) return structuredClone(cached) as T;
-    const row = await this.prisma.setting.findUnique({ where: { key } });
+    const row = await this.prisma.setting.findUnique({
+      where: { centerId_key: { centerId: TEMP_CENTER_ONE_ID, key } },
+    });
     if (!row || row.value === null || row.value === undefined) {
       return structuredClone(fallback);
     }
@@ -87,15 +100,15 @@ export class SettingsService {
   async setJson(key: string, value: unknown): Promise<void> {
     const clone = structuredClone(value) as Prisma.InputJsonValue;
     await this.prisma.setting.upsert({
-      where: { key },
+      where: { centerId_key: { centerId: TEMP_CENTER_ONE_ID, key } },
       update: { value: clone },
-      create: { key, value: clone },
+      create: { centerId: TEMP_CENTER_ONE_ID, key, value: clone },
     });
     this.jsonCache.set(key, clone);
   }
 
   async deleteKey(key: string): Promise<void> {
-    await this.prisma.setting.deleteMany({ where: { key } });
+    await this.prisma.setting.deleteMany({ where: { centerId: TEMP_CENTER_ONE_ID, key } });
     this.jsonCache.delete(key);
     this.cache.delete(key);
   }
@@ -129,6 +142,7 @@ export class SettingsService {
   async bandTablesCustomized(): Promise<Record<keyof BandTables, boolean>> {
     const rows = await this.prisma.setting.findMany({
       where: {
+        centerId: TEMP_CENTER_ONE_ID,
         key: {
           in: [
             SETTING_KEYS.ieltsBandListening,

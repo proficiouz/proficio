@@ -106,13 +106,75 @@ enum NewsCampaignStatus {
   failed
 }
 
+/// Multi-center (Phase 1): center lifecycle status
+enum CenterStatus {
+  active
+  suspended
+}
+
+// ---------- Markazlar (Phase 1: multi-center) ----------
+
+/// Learning center (tenant). Platform-level rows use centerId = NULL on the
+/// related model instead of a Center row; super_admin has centerId = NULL.
+model Center {
+  id               String       @id @default(uuid())
+  /// [a-z0-9]{3,12}, immutable, username prefix (DB CHECK in migration SQL)
+  slug             String       @unique
+  name             String
+  status           CenterStatus @default(active)
+  timezone         String       @default("Asia/Tashkent")
+  locale           String       @default("uz")
+  phone            String?
+  address          String?
+  telegramUrl      String?
+  instagramUrl     String?
+  logoKey          String?
+  suspendedAt      DateTime?
+  suspendedReason  String?
+  setupCompletedAt DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  users                 User[]
+  groups                Group[]
+  studentProfiles       StudentProfile[]
+  monthlyPointsArchives MonthlyPointsArchive[]
+  parentStudents        ParentStudent[]
+  attendances           Attendance[]
+  payments              Payment[]
+  pointsLogs            PointsLog[]
+  tests                 Test[]
+  testAttempts          TestAttempt[]
+  mockAttempts          MockAttempt[]
+  notifications         Notification[]
+  videoPurchases        VideoPurchase[]
+  mockPurchases         MockPurchase[]
+  newsEmailCampaigns    NewsEmailCampaign[]
+  mockStagedMedia       MockStagedMedia[]
+  settings              Setting[]
+  mockExams             MockExam[]
+  videoLessons          VideoLesson[]
+  articles              Article[]
+  auditLogs             AuditLog[]
+  emailMessages         EmailMessage[]
+}
+
 // ---------- Foydalanuvchilar ----------
 
 model User {
   id             String   @id @default(uuid())
   name           String
-  /// Asosiy kirish identifikatori — email (telefon authdan olib tashlangan).
-  email          String   @unique
+  /// Multi-center (Phase 1): NULL iff role = super_admin (DB CHECK).
+  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10)
+  centerId       String?  @default("00000000-0000-4000-8000-000000000001")
+  center         Center?  @relation(fields: [centerId], references: [id], onDelete: Restrict)
+  /// Globally unique login. Phase 1: generated from email local part (prompt §5.7);
+  /// Phase 3 replaces generation with <centerSlug>.<name> via IdentityService.
+  username       String   @unique
+  /// Optional since Phase 1 expansion (was NOT NULL); unique system-wide when present.
+  email          String?  @unique
+  /// Phase 3 forces a change at first login with a temporary password.
+  mustChangePassword Boolean @default(false)
   /// Email tasdiqlangan vaqt. `null` bo'lsa manzil ishonchsiz.
   emailVerifiedAt DateTime?
   /// Yangi manzil; token tasdiqlangandan keyingina `email` ga ko'chadi.
@@ -151,6 +213,7 @@ model User {
 
   @@index([role])
   @@index([emailVerifiedAt])
+  @@index([centerId, role])
 }
 
 /// Telegramni ulash uchun bir martalik, muddati cheklangan token.
@@ -244,6 +307,9 @@ model LoginEvent {
 /// Yuborilgan/yuborilayotgan xatlar jurnali. News xatlari navbat (outbox) orqali.
 model EmailMessage {
   id            String             @id @default(uuid())
+  /// Multi-center (Phase 1): NULL = platform library / platform-level event
+  centerId String?
+  center   Center? @relation(fields: [centerId], references: [id], onDelete: Restrict)
   userId        String?
   campaignId    String?
   toEmail       String
@@ -269,11 +335,15 @@ model EmailMessage {
   @@index([status, nextAttemptAt])
   @@index([userId, createdAt])
   @@index([campaignId, status])
+  @@index([centerId])
 }
 
 /// Admin "Emailga yuborish" bosganda yaratiladigan yangilik kampaniyasi.
 model NewsEmailCampaign {
   id              String             @id @default(uuid())
+  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
+  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   articleId       String
   createdById     String?
   status          NewsCampaignStatus @default(queued)
@@ -289,11 +359,15 @@ model NewsEmailCampaign {
   messages  EmailMessage[]
 
   @@index([articleId, createdAt])
+  @@index([centerId])
 }
 
 // StudentProfile kaliti = User.id — API dagi studentId har doim user id degani
 model StudentProfile {
   userId        String   @id
+  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
+  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   isApproved    Boolean  @default(false) // "Tasdiqlangan o'quv markaz o'quvchisi"
   groupId       String?
   currentPoints Int      @default(0)
@@ -318,12 +392,16 @@ model StudentProfile {
   mockAttempts  MockAttempt[]
 
   @@index([groupId])
+  @@index([centerId, groupId])
 }
 
 /// Har oy oxirida (yoki yangi oy boshlanganda) saqlanadigan ball tarixi.
 /// currentPoints keyingi oyga o'tmaydi — o'rniga shu yerga arxivlanadi.
 model MonthlyPointsArchive {
   id        String   @id @default(uuid())
+  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
+  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   studentId String
   year      Int
   month     Int // 1..12
@@ -335,9 +413,13 @@ model MonthlyPointsArchive {
 
   @@unique([studentId, year, month])
   @@index([year, month])
+  @@index([centerId])
 }
 
 model ParentStudent {
+  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
+  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   parentUserId String
   studentId    String
   createdAt    DateTime @default(now())
@@ -346,12 +428,17 @@ model ParentStudent {
   student StudentProfile @relation(fields: [studentId], references: [userId], onDelete: Cascade)
 
   @@id([parentUserId, studentId])
+
+  @@index([centerId])
 }
 
 // ---------- Guruhlar ----------
 
 model Group {
   id        String   @id @default(uuid())
+  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
+  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   name      String
   teacherId String?
   schedule  Json? // [{day:"mon", startTime:"14:00", endTime:"16:00"}]
@@ -360,12 +447,17 @@ model Group {
   teacher    User?            @relation("GroupTeacher", fields: [teacherId], references: [id], onDelete: SetNull)
   students   StudentProfile[]
   attendance Attendance[]
+
+  @@index([centerId])
 }
 
 // ---------- Davomat ----------
 
 model Attendance {
   id         String          @id @default(uuid())
+  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
+  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   studentId  String
   groupId    String
   date       DateTime        @db.Date
@@ -379,12 +471,16 @@ model Attendance {
 
   @@unique([studentId, groupId, date])
   @@index([groupId, date])
+  @@index([centerId, groupId, date])
 }
 
 // ---------- To'lovlar (hammasi qo'lda, admin belgilaydi) ----------
 
 model Payment {
   id         String        @id @default(uuid())
+  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
+  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   studentId  String
   month      Int // 1..12
   year       Int
@@ -400,12 +496,16 @@ model Payment {
 
   @@unique([studentId, month, year])
   @@index([year, month])
+  @@index([centerId, year, month])
 }
 
 // ---------- Ball (reyting) tizimi ----------
 
 model PointsLog {
   id        String   @id @default(uuid())
+  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
+  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   studentId String
   change    Int
   reason    String
@@ -415,12 +515,16 @@ model PointsLog {
   student StudentProfile @relation(fields: [studentId], references: [userId], onDelete: Cascade)
 
   @@index([studentId, createdAt])
+  @@index([centerId, studentId])
 }
 
 // ---------- Testlar ----------
 
 model Test {
   id                    String   @id @default(uuid())
+  /// Multi-center (Phase 1): NULL = platform library / platform-level event
+  centerId String?
+  center   Center? @relation(fields: [centerId], references: [id], onDelete: Restrict)
   type                  TestType
   title                 String
   level                 String? // masalan "B2", "Academic"
@@ -432,6 +536,8 @@ model Test {
 
   questions Question[]
   attempts  TestAttempt[]
+
+  @@index([centerId])
 }
 
 model Question {
@@ -459,6 +565,9 @@ model Question {
 
 model TestAttempt {
   id             String        @id @default(uuid())
+  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
+  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   studentId      String
   testId         String
   status         AttemptStatus @default(in_progress)
@@ -477,6 +586,7 @@ model TestAttempt {
 
   @@index([studentId])
   @@index([status])
+  @@index([centerId, status])
 }
 
 model AntiCheatEvent {
@@ -515,6 +625,9 @@ model Answer {
 
 model VideoLesson {
   id                String   @id @default(uuid())
+  /// Multi-center (Phase 1): NULL = platform library / platform-level event
+  centerId String?
+  center   Center? @relation(fields: [centerId], references: [id], onDelete: Restrict)
   title             String
   description       String?
   price             Int      @default(0) // so'mda; 0 = bepul
@@ -525,10 +638,15 @@ model VideoLesson {
   createdAt         DateTime @default(now())
 
   purchases VideoPurchase[]
+
+  @@index([centerId])
 }
 
 model VideoPurchase {
   id            String         @id @default(uuid())
+  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
+  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   userId        String
   videoId       String
   status        PurchaseStatus @default(pending_confirmation)
@@ -541,12 +659,16 @@ model VideoPurchase {
   video VideoLesson @relation(fields: [videoId], references: [id], onDelete: Cascade)
 
   @@unique([userId, videoId])
+  @@index([centerId])
 }
 
 // ---------- Maqolalar / yangiliklar ----------
 
 model Article {
   id        String   @id @default(uuid())
+  /// Multi-center (Phase 1): NULL = platform library / platform-level event
+  centerId String?
+  center   Center? @relation(fields: [centerId], references: [id], onDelete: Restrict)
   title     String
   body      String
   category  String
@@ -559,6 +681,7 @@ model Article {
   emailCampaigns NewsEmailCampaign[]
 
   @@index([category])
+  @@index([centerId])
 }
 
 // ---------- Sayt o'qituvchilari (marketing kartochkalari) ----------
@@ -617,6 +740,9 @@ model GalleryImage {
 
 model Notification {
   id        String           @id @default(uuid())
+  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
+  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   userId    String
   type      NotificationType
   text      String
@@ -626,12 +752,16 @@ model Notification {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, read])
+  @@index([centerId, userId, read])
 }
 
 // ---------- Audit log (faqat Super Admin ko'radi) ----------
 
 model AuditLog {
   id        String   @id @default(uuid())
+  /// Multi-center (Phase 1): NULL = platform library / platform-level event
+  centerId String?
+  center   Center? @relation(fields: [centerId], references: [id], onDelete: Restrict)
   userId    String?
   action    String // masalan "payment.set", "points.adjust", "user.deactivate"
   entity    String
@@ -642,13 +772,20 @@ model AuditLog {
 
   @@index([entity, createdAt])
   @@index([userId])
+  @@index([centerId])
 }
 
 // ---------- Sozlamalar (Super Admin panelida o'zgartiriladi) ----------
 
 model Setting {
-  key   String @id
-  value Json
+  id       String @id @default(uuid())
+  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
+  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
+  key      String
+  value    Json
+
+  @@unique([centerId, key])
 }
 
 // =====================================================================
@@ -705,6 +842,9 @@ enum MockAttemptMode {
 /// Bitta mock imtihon (IELTS Academic/General yoki Multilevel).
 model MockExam {
   id                String       @id @default(uuid())
+  /// Multi-center (Phase 1): NULL = platform library / platform-level event
+  centerId String?
+  center   Center? @relation(fields: [centerId], references: [id], onDelete: Restrict)
   type              MockExamType
   title             String
   description       String?
@@ -728,6 +868,7 @@ model MockExam {
   imports   MockExamImport[]
 
   @@index([type])
+  @@index([centerId])
 }
 
 /// AI JSON paketidan yaratilgan draft importi — replay/idempotency ledger.
@@ -791,6 +932,9 @@ model MockImportReviewIssue {
 /// Import media binding uchun staged upload — egasi tekshiriladi, muddati o'tgach o'chadi.
 model MockStagedMedia {
   id            String    @id @default(uuid())
+  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
+  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   ownerId       String // yuklagan staff (User.id)
   storageKey    String    @unique // mock/ ichidagi opaque kalit
   fileName      String // asl basename (ko'rsatish uchun)
@@ -805,11 +949,15 @@ model MockStagedMedia {
 
   @@index([ownerId])
   @@index([expiresAt])
+  @@index([centerId])
 }
 
 /// Mock imtihonni sotib olish (video xaridi kabi: qo'lda tasdiqlanadi)
 model MockPurchase {
   id            String         @id @default(uuid())
+  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
+  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   userId        String
   examId        String
   status        PurchaseStatus @default(pending_confirmation)
@@ -824,6 +972,7 @@ model MockPurchase {
 
   @@unique([userId, examId])
   @@index([status])
+  @@index([centerId])
 }
 
 /// Imtihon bo'limi (Listening/Reading/Writing/Speaking) — bo'lim vaqti shu yerda.
@@ -891,6 +1040,9 @@ model MockQuestion {
 
 model MockAttempt {
   id             String            @id @default(uuid())
+  // TEMP-PHASE1: remove default in Phase 2 (prompt §6.10) — centerId is required
+  centerId String   @default("00000000-0000-4000-8000-000000000001")
+  center   Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   examId         String
   studentId      String
   status         MockAttemptStatus @default(in_progress)
@@ -921,6 +1073,7 @@ model MockAttempt {
   @@index([studentId])
   @@index([status])
   @@index([examId])
+  @@index([centerId, status])
 }
 
 model MockAnswer {

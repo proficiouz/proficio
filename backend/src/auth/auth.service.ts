@@ -13,6 +13,7 @@ import {
   RequestMeta,
 } from '../common/request-meta';
 import { AuthUser } from '../common/types';
+import { uniqueUsernameFromEmail } from '../common/username.util';
 import { AuditService } from '../audit/audit.service';
 import {
   EMAIL_VERIFY_TTL_MS,
@@ -113,8 +114,15 @@ export class AuthService {
     const initialPoints = await this.settings.getNumber(SETTING_KEYS.initialPoints);
 
     const user = await this.prisma.$transaction(async (tx) => {
+      // TEMP-PHASE1 (§5.7): username from email local part (Phase 3 identity replaces).
+      // centerId comes from the schema TEMP default (Center #1) until Phase 2.
+      const username = await uniqueUsernameFromEmail(
+        async (candidate) =>
+          Boolean(await tx.user.findUnique({ where: { username: candidate }, select: { id: true } })),
+        email,
+      );
       const created = await tx.user.create({
-        data: { name: dto.name, email, passwordHash, role: dto.role },
+        data: { name: dto.name, email, username, passwordHash, role: dto.role },
       });
       if (dto.role === 'student') {
         // Biznes-qoida: har bir yangi o'quvchiga avtomatik boshlang'ich ball
@@ -704,7 +712,9 @@ export class AuthService {
         },
       });
 
-      if (user?.isActive && user.emailVerifiedAt) {
+      // Phase 1: email is nullable in the schema; the query matched a non-null
+      // address, and the explicit guard keeps the send type-safe if that changes.
+      if (user?.isActive && user.emailVerifiedAt && user.email) {
         const locale = this.mailLocale(user);
         const raw = await this.emailTokens.issue(
           user.id,

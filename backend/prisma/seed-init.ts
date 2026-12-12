@@ -10,8 +10,13 @@
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import 'dotenv/config';
+import { usernameBaseFromEmail } from '../src/common/username.util';
 
 const prisma = new PrismaClient();
+
+/// TEMP-PHASE1 (prompt §5.7): Center #1 rows (settings) use the
+/// migration-fixed id; the platform super_admin has centerId = NULL.
+const CENTER_ONE_ID = '00000000-0000-4000-8000-000000000001';
 
 async function main() {
   const email = (process.env.SEED_SUPER_ADMIN_EMAIL || '').trim().toLowerCase();
@@ -24,14 +29,14 @@ async function main() {
 
   // --- Tizim sozlamalari ---
   await prisma.setting.upsert({
-    where: { key: 'teacherPointLimit' },
+    where: { centerId_key: { centerId: CENTER_ONE_ID, key: 'teacherPointLimit' } },
     update: {},
-    create: { key: 'teacherPointLimit', value: 20 },
+    create: { centerId: CENTER_ONE_ID, key: 'teacherPointLimit', value: 20 },
   });
   await prisma.setting.upsert({
-    where: { key: 'initialPoints' },
+    where: { centerId_key: { centerId: CENTER_ONE_ID, key: 'initialPoints' } },
     update: {},
-    create: { key: 'initialPoints', value: 100 },
+    create: { centerId: CENTER_ONE_ID, key: 'initialPoints', value: 100 },
   });
 
   // --- Super admin ---
@@ -44,6 +49,9 @@ async function main() {
     await prisma.user.create({
       data: {
         name,
+        // TEMP-PHASE1 (§5.7): platform owner — centerId NULL, platform.<local>
+        centerId: null,
+        username: usernameBaseFromEmail(email, 'platform'),
         email,
         emailVerifiedAt: new Date(),
         passwordHash: await bcrypt.hash(password, 12),

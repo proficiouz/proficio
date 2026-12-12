@@ -85,6 +85,93 @@ jobs:
           done
           npm run test:smoke
           kill "$(cat /tmp/backend.pid)"
+  # Phase 1 (§5.8): prove the multicenter migrations upgrade a legacy-shaped
+  # database in place — deploy up to the last pre-multicenter migration,
+  # load the legacy fixture, then migrate deploy and assert in SQL
+  # (counts preserved, backfill correct, library rows still NULL, Center #1
+  # settings, unique usernames, cross-center trigger rejection).
+  migration-upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: education_center
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/education_center?schema=public
+      PORT: 3001
+      JWT_SECRET: ci-test-jwt-secret-0123456789abcdef
+      STREAM_TOKEN_SECRET: ci-test-stream-secret-0123456789ab
+      CORS_ORIGIN: http://localhost:3005
+      AUTH_REQUIRE_VERIFIED_EMAIL: "true"
+      SEED_SUPER_ADMIN_EMAIL: superadmin@demo.proficio.uz
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24.13.0"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install deps
+        run: npm ci
+      - name: Install psql client
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: Prisma generate
+        run: npx prisma generate
+      - name: Deploy to legacy baseline (pre-multicenter migrations only)
+        run: |
+          mkdir -p /tmp/mig-stash
+          for d in prisma/migrations/*/; do
+            name=$(basename "$d")
+            if [[ "$name" > "20261213000000_drop_user_phone" ]]; then mv "$d" /tmp/mig-stash/; fi
+          done
+          npx prisma migrate deploy
+          for d in /tmp/mig-stash/*/; do mv "$d" prisma/migrations/; done
+      - name: Load legacy fixture
+        # psql rejects Prisma's ?schema= query param — strip it via bash expansion.
+        run: psql "${DATABASE_URL%%\?*}" -v ON_ERROR_STOP=1 -f test/fixtures/legacy-data.sql
+      - name: Upgrade (multicenter migrations)
+        run: npx prisma migrate deploy
+      - name: Migration assertions + cross-center trigger test
+        run: psql "${DATABASE_URL%%\?*}" -v ON_ERROR_STOP=1 -f test/fixtures/migration-upgrade-assertions.sql
+      - name: Legacy user can still log in by email after upgrade
+        run: |
+          npm run build
+          npm run start:prod &
+          echo $! > /tmp/backend.pid
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:3001/v1/health; then
+              echo "backend healthy"
+              break
+            fi
+            if [ "$i" = "30" ]; then
+              echo "backend did not become healthy in time"
+              kill "$(cat /tmp/backend.pid)" || true
+              exit 1
+            fi
+            sleep 2
+          done
+          curl -fsS -X POST http://localhost:3001/v1/auth/login \
+            -H 'content-type: application/json' \
+            -d '{"email":"admin@legacy.test","password":"Legacy123!"}' | grep -q accessToken
+          kill "$(cat /tmp/backend.pid)"
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 15

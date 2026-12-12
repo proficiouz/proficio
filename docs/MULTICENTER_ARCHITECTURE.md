@@ -49,6 +49,28 @@ service checks → DB triggers/CHECKs → Postgres RLS (Phase 5) → isolation t
   would have broken `<img>`. Fixed in Phase 0 by minting `/api/backend/...`
   proxy paths for thumbnails (see Phase 0 report).
 
+## Phase 1 — schema and data migration
+
+Three forward-only migrations (`20261214000000/01/02_multicenter_*`):
+expand (Center table + nullable columns) → backfill (Center #1
+`00000000-0000-4000-8000-000000000001`, slug `proficio`) → contract
+(NOT NULL TEMP defaults, FKs `RESTRICT`, uniques/indexes, CHECKs, Setting
+PK swap to surrogate `id` + `@@unique([centerId, key])`, 20 same-center
+triggers via `pf_assert_same_center()`). Classification of all 41 models
+lives in `backend/src/tenancy/tenancy.config.ts`; the schema-coverage
+skeleton test fails CI on unclassified models.
+
+Temporary Phase 1 behaviour (removed in Phase 2, §6.10): DB/`@default`
+Center #1 on DIRECT_REQUIRED + `User.centerId`; `SettingsService` pinned to
+Center #1; usernames generated from email local parts (`username.util.ts`,
+register/admin-create/seeds). Email login unchanged and verified.
+
+Documented deviation: the `Notification.userId` trigger uses `lib_ok=true`
+because a notification to the platform `super_admin` (centerId NULL) must
+remain insertable under broadcast-all while `Notification.centerId` is
+NOT NULL. Phase 2 center-scoped audiences make this inert. See the Phase 1
+report.
+
 ## Open items carried forward
 
 - `recordAudioPlay`: omitting `?attemptId=` at the controller still bypasses

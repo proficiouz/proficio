@@ -14,8 +14,14 @@ import {
 } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import 'dotenv/config';
+import { usernameBaseFromEmail } from '../src/common/username.util';
 
 const prisma = new PrismaClient();
+
+/// TEMP-PHASE1 (prompt §5.7): demo users live in Center #1 (migration-fixed
+/// id); the platform super_admin has centerId = NULL. Phase 2/3 seed updates
+/// move this to explicit center provisioning.
+const CENTER_ONE_ID = '00000000-0000-4000-8000-000000000001';
 
 const LINK_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 function linkCode(): string {
@@ -33,12 +39,17 @@ async function upsertUser(opts: {
   role: Role;
 }) {
   const passwordHash = await bcrypt.hash(opts.password, 10);
+  const isSuperAdmin = opts.role === 'super_admin';
   return prisma.user.upsert({
     where: { email: opts.email },
     update: {},
     // Demo akkauntlar tasdiqlangan bo'ladi — aks holda verified-email gate ularni bloklaydi.
+    // Phase 1: super_admin — platform (centerId NULL, platform.<local>);
+    // everyone else — Center #1 (proficio.<local>). TEMP-PHASE1 (§5.7).
     create: {
       name: opts.name,
+      centerId: isSuperAdmin ? null : CENTER_ONE_ID,
+      username: usernameBaseFromEmail(opts.email, isSuperAdmin ? 'platform' : 'proficio'),
       email: opts.email,
       emailVerifiedAt: new Date(),
       passwordHash,
@@ -69,14 +80,14 @@ async function ensureStudentProfile(userId: string, groupId: string | null, isAp
 async function main() {
   // --- Sozlamalar ---
   await prisma.setting.upsert({
-    where: { key: 'teacherPointLimit' },
+    where: { centerId_key: { centerId: CENTER_ONE_ID, key: 'teacherPointLimit' } },
     update: {},
-    create: { key: 'teacherPointLimit', value: 20 },
+    create: { centerId: CENTER_ONE_ID, key: 'teacherPointLimit', value: 20 },
   });
   await prisma.setting.upsert({
-    where: { key: 'initialPoints' },
+    where: { centerId_key: { centerId: CENTER_ONE_ID, key: 'initialPoints' } },
     update: {},
-    create: { key: 'initialPoints', value: 100 },
+    create: { centerId: CENTER_ONE_ID, key: 'initialPoints', value: 100 },
   });
 
   // --- Foydalanuvchilar ---

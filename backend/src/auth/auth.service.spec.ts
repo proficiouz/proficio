@@ -265,7 +265,11 @@ describe('AuthService.register (email only, no phone)', () => {
     prisma.user.findFirst.mockResolvedValue(null); // assertEmailAvailable
     const created = makeUser({ email: 'new@example.com' });
     const tx = {
-      user: { create: vi.fn().mockResolvedValue(created) },
+      // Phase 1 TEMP: register pre-checks username availability inside the tx
+      user: {
+        create: vi.fn().mockResolvedValue(created),
+        findUnique: vi.fn().mockResolvedValue(null),
+      },
       studentProfile: { findUnique: vi.fn().mockResolvedValue(null), create: vi.fn().mockResolvedValue({}) },
       pointsLog: { create: vi.fn().mockResolvedValue({}) },
     };
@@ -278,7 +282,7 @@ describe('AuthService.register (email only, no phone)', () => {
       role: 'student',
     });
     expect(tx.user.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ email: 'new@example.com', role: 'student' }),
+      data: expect.objectContaining({ email: 'new@example.com', role: 'student', username: 'proficio.new' }),
     });
     const createData = (tx.user.create.mock.calls[0] as [{ data: Record<string, unknown> }])[0].data;
     expect(createData).not.toHaveProperty('phone');
