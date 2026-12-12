@@ -122,7 +122,7 @@ describe('schema coverage — DERIVED paths and triggers (Phase 2 §11.2)', () =
       'utf8',
     );
     expect(sql.match(/CREATE TRIGGER/g)?.length).toBe(20);
-    const expected: Array<[string, string, string, string, string]> = [
+    const expected: Array<[string, string, string, string, string, string]> = [
       // trigger, child, fk col, parent table, parent pk, lib
       ['trg_studentprofile_user_same_center', 'StudentProfile', 'userId', 'User', 'id', 'false'],
       ['trg_studentprofile_group_same_center', 'StudentProfile', 'groupId', 'Group', 'id', 'false'],
@@ -145,7 +145,7 @@ describe('schema coverage — DERIVED paths and triggers (Phase 2 §11.2)', () =
       ['trg_videopurchase_video_same_center', 'VideoPurchase', 'videoId', 'VideoLesson', 'id', 'true'],
       ['trg_mockpurchase_exam_same_center', 'MockPurchase', 'examId', 'MockExam', 'id', 'true'],
       ['trg_newsemailcampaign_article_same_center', 'NewsEmailCampaign', 'articleId', 'Article', 'id', 'true'],
-    ] as Array<[string, string, string, string, string]>;
+    ];
     for (const [name, child, col, parent, pk, lib] of expected) {
       expect(sql, name).toContain(`CREATE TRIGGER "${name}"`);
       expect(sql, `${name} child`).toContain(`ON "${child}"`);
