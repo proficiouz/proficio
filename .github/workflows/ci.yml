@@ -148,11 +148,12 @@ jobs:
           npx prisma migrate deploy
           for d in /tmp/mig-stash/*/; do mv "$d" prisma/migrations/; done
       - name: Load legacy fixture
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f test/fixtures/legacy-data.sql
+        # psql rejects Prisma's ?schema= query param — strip it via bash expansion.
+        run: psql "${DATABASE_URL%%\?*}" -v ON_ERROR_STOP=1 -f test/fixtures/legacy-data.sql
       - name: Upgrade (multicenter migrations)
         run: npx prisma migrate deploy
       - name: Migration assertions + cross-center trigger test
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f test/fixtures/migration-upgrade-assertions.sql
+        run: psql "${DATABASE_URL%%\?*}" -v ON_ERROR_STOP=1 -f test/fixtures/migration-upgrade-assertions.sql
       - name: Legacy user can still log in by email after upgrade
         run: |
           npm run build
