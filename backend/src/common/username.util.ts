@@ -1,8 +1,8 @@
 /**
- * TEMP-PHASE1 (prompt §5.7): username generation from the email local part so
- * the new NOT NULL unique `username` column holds while identity is still
- * email-based. Phase 3 replaces this with IdentityService
- * (`<centerSlug>.<first><lastInitial>` + collisions), then deletes this file.
+ * SEED-ONLY since Phase 3: demo seed scripts derive usernames from email
+ * local parts (proficio.admin, platform.superadmin, ...). Application code
+ * must use IdentityService (auth/identity.service.ts) instead — this helper
+ * is no longer imported by any src/ module.
  */
 
 const MAX_USERNAME_LENGTH = 32;

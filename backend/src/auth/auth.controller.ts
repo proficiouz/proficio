@@ -22,7 +22,6 @@ import {
   LogoutDto,
   NotificationPrefsDto,
   RefreshDto,
-  RegisterDto,
   ResetPasswordDto,
   SetEmailDto,
   UpdateMeDto,
@@ -33,14 +32,6 @@ import {
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
-
-  /** Ro'yxatdan o'tish (faqat o'quvchi yoki ota-ona) */
-  @Public()
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  @Post('register')
-  register(@Body() dto: RegisterDto) {
-    return this.auth.register(dto);
-  }
 
   /**
    * Tizimga kirish.

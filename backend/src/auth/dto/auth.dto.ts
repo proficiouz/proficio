@@ -1,7 +1,6 @@
 import {
   IsBoolean,
   IsEmail,
-  IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -10,34 +9,23 @@ import {
   MinLength,
 } from 'class-validator';
 
-export class RegisterDto {
-  /** Ism familiya */
-  @IsString()
-  @IsNotEmpty()
-  @MinLength(2)
-  @MaxLength(100)
-  name: string;
-
-  /** Majburiy email — asosiy kirish identifikatori; tasdiqlanmaguncha ilova bloklanadi */
-  @IsEmail({}, { message: "Email manzil formati noto'g'ri" })
-  @MaxLength(254)
-  email: string;
-
-  @IsString()
-  @MinLength(8, { message: "Parol kamida 8 belgidan iborat bo'lsin" })
-  @MaxLength(72)
-  password: string;
-
-  /** O'zi ro'yxatdan o'tish faqat student yoki parent uchun; xodimlarni admin qo'shadi */
-  @IsIn(['student', 'parent'], { message: "Rol faqat student yoki parent bo'lishi mumkin" })
-  role: 'student' | 'parent';
-}
-
 export class LoginDto {
-  /** Email — asosiy kirish identifikatori (telefon authdan olib tashlangan) */
-  @IsEmail({}, { message: "Email manzil formati noto'g'ri" })
+  /**
+   * Phase 3: username or email (case-insensitive). `email` is a deprecated
+   * alias kept for already-installed pf-tauri builds; remove in a later
+   * release once installs are retired (tracked in MULTICENTER_ARCHITECTURE.md).
+   * Exactly one of identifier/email must be present (checked in service).
+   */
+  @IsOptional()
+  @IsString()
+  @MinLength(3)
   @MaxLength(254)
-  email: string;
+  identifier?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(254)
+  email?: string;
 
   @IsString()
   @IsNotEmpty()
@@ -73,11 +61,18 @@ export class UpdateMeDto {
   name: string;
 }
 
-/** Parolni unutdim — email orqali. */
+/** Parolni unutdim — identifier (username yoki email) orqali; email deprecated alias. */
 export class ForgotPasswordDto {
-  @IsEmail({}, { message: "Email manzil formati noto'g'ri" })
+  @IsOptional()
+  @IsString()
+  @MinLength(3)
   @MaxLength(254)
-  email: string;
+  identifier?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(254)
+  email?: string;
 }
 
 export class ResetPasswordDto {
