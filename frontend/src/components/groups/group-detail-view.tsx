@@ -31,7 +31,6 @@ import {
 import { useStudents, useDebouncedValue } from "@/hooks/use-users";
 import { useSettings } from "@/hooks/use-settings";
 import { useMe } from "@/hooks/use-me";
-import { formatPhone } from "@/lib/utils";
 
 export function GroupDetailView({ groupId }: { groupId: string }) {
   const t = useTranslations("groups");
@@ -49,7 +48,7 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
   const picker = useStudents(debounced);
 
   const isOffice = me?.user.role === "admin" || me?.user.role === "super_admin";
-  const canSeePhones =
+  const canSeeEmails =
     me?.user.role === "teacher" || me?.user.role === "admin" || me?.user.role === "super_admin";
   const teacherLimit = me?.user.role === "teacher" ? settingsQ.data?.teacherPointLimit : undefined;
 
@@ -171,8 +170,8 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
                       <Avatar name={u.name} size="sm" />
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-fg">{u.name}</p>
-                        {canSeePhones && (
-                          <p className="truncate text-xs text-fg-muted">{formatPhone(u.phone)}</p>
+                        {canSeeEmails && (
+                          <p className="truncate text-xs text-fg-muted">{u.email}</p>
                         )}
                       </div>
                     </div>
@@ -206,8 +205,8 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
                     <Avatar name={s.name} size="sm" />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-fg">{s.name}</p>
-                      {canSeePhones && (
-                        <p className="truncate text-xs text-fg-muted">{formatPhone(s.phone)}</p>
+                      {canSeeEmails && (
+                        <p className="truncate text-xs text-fg-muted">{s.email ?? "—"}</p>
                       )}
                     </div>
                   </>

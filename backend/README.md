@@ -158,14 +158,14 @@ Uchta seed skripti bor — vazifasi turlicha:
 
 ### Demo akkauntlar (`npm run seed`) — faqat dev!
 
-| Rol | Telefon | Parol |
+| Rol | Email | Parol |
 |---|---|---|
-| super_admin | `.env` dagi `SEED_SUPER_ADMIN_PHONE` | `.env` dagi parol |
-| admin | `+998900000002` | `Admin123!` |
-| teacher | `+998900000003` | `Teacher123!` |
-| student (tasdiqlangan) | `+998900000010` | `Student123!` |
-| student | `+998900000011` | `Student123!` |
-| parent | `+998900000020` | `Parent123!` |
+| super_admin | `.env` dagi `SEED_SUPER_ADMIN_EMAIL` | `.env` dagi parol |
+| admin | `admin@demo.proficio.uz` | `Admin123!` |
+| teacher | `teacher@demo.proficio.uz` | `Teacher123!` |
+| student (tasdiqlangan) | `student@demo.proficio.uz` | `Student123!` |
+| student | `student2@demo.proficio.uz` | `Student123!` |
+| parent | `parent@demo.proficio.uz` | `Parent123!` |
 
 > ⚠️ Prodakshan bazasida `npm run seed` ni **ishlatmang** — u ochiq parolli demo akkauntlar yaratadi. Prodakshan uchun faqat `seed:init`.
 
@@ -301,7 +301,7 @@ Sayt: POST /v1/telegram/link-token → { url: "https://t.me/BOT?start=<token>" }
 Telegram: foydalanuvchi bosadi → bot chat.id ni oladi → user.telegramChatId ✅
 ```
 
-Token **1 marta**, 10 daqiqada eskiradi. Zaxira yo'l: botga `/start` yozib o'z **telefon raqamini** ulash (backend `phone` bilan solishtiradi).
+Token **1 marta**, 10 daqiqada eskiradi. Bog'lash faqat shu token yo'li orqali (telefon kontakti bilan ulash olib tashlangan).
 
 **Sozlash:**
 1. [@BotFather](https://t.me/BotFather) → `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`.

@@ -24,7 +24,7 @@ import {
 } from "@/hooks/use-videos";
 import { useMe } from "@/hooks/use-me";
 import type { VideoLessonItem } from "@/lib/types";
-import { formatMoney, formatPhone, isSafeHref } from "@/lib/utils";
+import { formatMoney, isSafeHref } from "@/lib/utils";
 
 export function VideosView() {
   const t = useTranslations("videos");
@@ -265,7 +265,7 @@ function PurchasesPanel() {
           <div className="min-w-0">
             <p className="truncate font-medium text-fg">{p.userName}</p>
             <p className="truncate text-xs text-fg-muted">
-              {formatPhone(p.userPhone)} · {p.videoTitle}
+              {p.userEmail} · {p.videoTitle}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">

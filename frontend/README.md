@@ -283,7 +283,7 @@ frontend/
 │  │  ├─ config.ts               # CENTER branding, API_URL, cookie names
 │  │  ├─ nav.ts                  # role‑based navigation config
 │  │  ├─ types.ts                # all backend‑matching TypeScript types
-│  │  └─ utils.ts                # cn(), money/phone/date formatting, initials, …
+│  │  └─ utils.ts                # cn(), money/date formatting, initials, …
 │  └─ proxy.ts                   # Next 16 "middleware": auth + RBAC redirects
 ├─ next.config.ts
 └─ AGENTS.md                     # notes for AI assistants working in this repo
@@ -310,13 +310,13 @@ frontend/
 If the backend database was seeded with the default script, these accounts exist
 (password shown after `/`):
 
-| Role        | Phone           | Password      |
-| ----------- | --------------- | ------------- |
-| super_admin | `+998900000001` | `Super123!`   |
-| admin       | `+998900000002` | `Admin123!`   |
-| teacher     | `+998900000003` | `Teacher123!` |
-| student     | `+998900000010` | `Student123!` |
-| parent      | `+998900000020` | `Parent123!`  |
+| Role        | Email                          | Password      |
+| ----------- | ------------------------------ | ------------- |
+| super_admin | `superadmin@demo.proficio.uz`  | `Super123!`   |
+| admin       | `admin@demo.proficio.uz`       | `Admin123!`   |
+| teacher     | `teacher@demo.proficio.uz`     | `Teacher123!` |
+| student     | `student@demo.proficio.uz`     | `Student123!` |
+| parent      | `parent@demo.proficio.uz`      | `Parent123!`  |
 
 > If your database already has **your own** data (not the seed), use your real credentials instead —
 > the seed passwords only exist in a freshly seeded database.

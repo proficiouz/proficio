@@ -19,7 +19,7 @@ import { useStudentAttendance } from "@/hooks/use-attendance";
 import { useChildPayments } from "@/hooks/use-child";
 import { useGroups } from "@/hooks/use-groups";
 import type { AttendanceState, PaymentState } from "@/lib/types";
-import { cn, currentMonthKey, formatPhone } from "@/lib/utils";
+import { cn, currentMonthKey } from "@/lib/utils";
 
 const ATT_TONE: Record<AttendanceState, string> = {
   present: "text-success",
@@ -115,7 +115,7 @@ export function StudentDetailView({ studentId }: { studentId: string }) {
             <Avatar name={user.name} size="lg" />
             <div className="min-w-0">
               <h1 className="text-xl font-bold tracking-tight text-fg">{user.name}</h1>
-              <p className="text-sm text-fg-muted">{formatPhone(user.phone)}</p>
+              <p className="text-sm text-fg-muted">{user.email}</p>
               <div className="mt-1.5 flex flex-wrap items-center gap-2">
                 <span className="flex items-center gap-1 text-sm text-fg-muted">
                   <BookOpen className="size-3.5" />

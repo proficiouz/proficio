@@ -52,6 +52,17 @@ export class UsersController {
     return this.users.sendVerificationToUser(user, id);
   }
 
+  /**
+   * Emailni qo'lda tasdiqlangan deb belgilash — faqat super_admin.
+   * Faqat tasdiqlash xati yetib bormagan foydalanuvchi uchun
+   * (manzil egasi shaxsan tekshirilgach). Har harakat auditga yoziladi.
+   */
+  @Post(':id/verify-email')
+  @Roles('super_admin')
+  verifyEmail(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.users.manualVerifyEmail(user, id);
+  }
+
   /** Foydalanuvchini deaktivatsiya qilish (yumshoq o'chirish) — faqat super admin */
   @Delete(':id')
   @Roles('super_admin')

@@ -18,7 +18,6 @@ import { Skeleton } from "@/components/ui/feedback";
 import { useMe } from "@/hooks/use-me";
 import { authApi } from "@/lib/api-client";
 import { routing } from "@/i18n/routing";
-import { formatPhone } from "@/lib/utils";
 
 export function UserMenu() {
   const t = useTranslations("common");
@@ -64,7 +63,7 @@ export function UserMenu() {
       <DropdownMenuContent align="end" collisionPadding={12} className="w-[calc(100vw-2rem)] max-w-56 sm:min-w-56">
         <DropdownMenuLabel className="flex flex-col gap-0.5">
           <span className="text-sm font-semibold text-fg">{user.name}</span>
-          <span className="text-xs font-normal text-fg-muted">{formatPhone(user.phone)}</span>
+          <span className="text-xs font-normal text-fg-muted">{user.email}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>

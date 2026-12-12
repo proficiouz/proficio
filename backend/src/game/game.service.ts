@@ -184,7 +184,7 @@ export class GameService implements OnModuleInit {
     if (key === GameService.periodKey()) {
       const rows = await this.prisma.studentProfile.findMany({
         where: { gameQualified: true, pointsPeriod: key, user: { isActive: true } },
-        include: { user: { select: { name: true, phone: true } }, group: { select: { name: true } } },
+        include: { user: { select: { name: true, email: true } }, group: { select: { name: true } } },
         orderBy: [{ currentPoints: 'desc' }, { qualifiedAt: 'asc' }],
       });
       return {
@@ -196,7 +196,7 @@ export class GameService implements OnModuleInit {
         students: rows.map((r) => ({
           studentId: r.userId,
           name: r.user.name,
-          phone: r.user.phone,
+          email: r.user.email,
           group: r.group?.name ?? null,
           points: r.currentPoints,
           qualifiedAt: r.qualifiedAt,
@@ -208,7 +208,7 @@ export class GameService implements OnModuleInit {
       where: { year: y, month: m, qualified: true, student: { user: { isActive: true } } },
       include: {
         student: {
-          include: { user: { select: { name: true, phone: true } }, group: { select: { name: true } } },
+          include: { user: { select: { name: true, email: true } }, group: { select: { name: true } } },
         },
       },
       orderBy: [{ points: 'desc' }],
@@ -222,7 +222,7 @@ export class GameService implements OnModuleInit {
       students: rows.map((r) => ({
         studentId: r.studentId,
         name: r.student.user.name,
-        phone: r.student.user.phone,
+        email: r.student.user.email,
         group: r.student.group?.name ?? null,
         points: r.points,
         qualifiedAt: null,
@@ -234,11 +234,11 @@ export class GameService implements OnModuleInit {
   async rosterCsv(year?: number, month?: number): Promise<string> {
     const data = await this.roster(year, month);
     return toCsv(
-      ['#', 'Ism', 'Telefon', 'Guruh', 'Ball', "Qo'shilgan sana"],
+      ['#', 'Ism', 'Email', 'Guruh', 'Ball', "Qo'shilgan sana"],
       data.students.map((s, i) => [
         i + 1,
         s.name,
-        s.phone,
+        s.email,
         s.group ?? '',
         s.points,
         s.qualifiedAt ? new Date(s.qualifiedAt).toISOString().slice(0, 10) : '',

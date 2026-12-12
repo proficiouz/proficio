@@ -16,10 +16,11 @@ import { routing } from "@/i18n/routing";
 
 function makeSchema(t: (k: string) => string) {
   return z.object({
-    phone: z
+    email: z
       .string()
-      .min(1, t("phoneRequired"))
-      .regex(/^\+?\d[\d\s]{8,14}$/, t("phoneInvalid")),
+      .min(1, t("emailRequired"))
+      .email(t("emailInvalid"))
+      .max(254, t("emailInvalid")),
     password: z.string().min(1, t("passwordRequired")),
   });
 }
@@ -45,7 +46,7 @@ export function LoginForm() {
     setServerError(null);
     try {
       const user = await authApi.login(
-        values.phone.replace(/\s/g, ""),
+        values.email.trim().toLowerCase(),
         values.password,
       );
       toast.success(t("welcomeBack"));
@@ -82,15 +83,15 @@ export function LoginForm() {
         </div>
       )}
 
-      <Field label={t("phone")} error={errors.phone?.message} htmlFor="phone">
+      <Field label={t("email")} error={errors.email?.message} htmlFor="email">
         <Input
-          id="phone"
-          type="tel"
-          inputMode="tel"
-          autoComplete="tel"
-          placeholder={t("phonePlaceholder")}
-          aria-invalid={!!errors.phone}
-          {...register("phone")}
+          id="email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          placeholder={t("emailPlaceholder")}
+          aria-invalid={!!errors.email}
+          {...register("email")}
         />
       </Field>
 

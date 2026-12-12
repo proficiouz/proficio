@@ -6,7 +6,6 @@ import { JwtAuthGuard } from './jwt-auth.guard';
 const verifiedUser = {
   id: 'u1',
   name: 'Ali',
-  phone: '+998901112233',
   role: 'student' as const,
   isActive: true,
   email: 'ali@example.com',

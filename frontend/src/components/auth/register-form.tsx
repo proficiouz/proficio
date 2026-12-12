@@ -17,10 +17,6 @@ import { cn } from "@/lib/utils";
 function makeSchema(t: (k: string) => string) {
   return z.object({
     name: z.string().min(2, t("nameShort")),
-    phone: z
-      .string()
-      .min(1, t("phoneRequired"))
-      .regex(/^\+?\d[\d\s]{8,14}$/, t("phoneInvalid")),
     email: z
       .string()
       .min(1, t("emailRequired"))
@@ -59,7 +55,6 @@ export function RegisterForm() {
     try {
       await authApi.register({
         name: values.name.trim(),
-        phone: values.phone.replace(/\s/g, ""),
         email: values.email.trim().toLowerCase(),
         password: values.password,
         role: values.role,
@@ -125,18 +120,6 @@ export function RegisterForm() {
           placeholder={t("namePlaceholder")}
           aria-invalid={!!errors.name}
           {...register("name")}
-        />
-      </Field>
-
-      <Field label={t("phone")} error={errors.phone?.message} htmlFor="phone">
-        <Input
-          id="phone"
-          type="tel"
-          inputMode="tel"
-          autoComplete="tel"
-          placeholder={t("phonePlaceholder")}
-          aria-invalid={!!errors.phone}
-          {...register("phone")}
         />
       </Field>
 

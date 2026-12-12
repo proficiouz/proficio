@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select";
 import {
   useCreateUser,
+  useManualVerifyUser,
   useSendUserVerification,
   useUpdateUser,
 } from "@/hooks/use-users";
@@ -89,10 +90,10 @@ function UserFormFields({
   const create = useCreateUser();
   const update = useUpdateUser(editUser?.id ?? "");
   const sendVerification = useSendUserVerification();
+  const manualVerify = useManualVerifyUser();
   const pending = create.isPending || update.isPending;
 
   const [name, setName] = React.useState(editUser?.name ?? "");
-  const [phone, setPhone] = React.useState(editUser?.phone ?? "");
   const [email, setEmail] = React.useState(editUser?.email ?? "");
   const [password, setPassword] = React.useState("");
   const [role, setRole] = React.useState<CreatableRole>(
@@ -109,7 +110,6 @@ function UserFormFields({
   function submit() {
     setError(null);
     if (name.trim().length < 2) return setError(tc("unknownError"));
-    if (!/^\+?\d{9,15}$/.test(phone.replace(/\s/g, ""))) return setError(tc("unknownError"));
     const normalizedEmail = email.trim().toLowerCase();
     if (!isEdit && !normalizedEmail) return setError(t("emailRequired"));
     if (normalizedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
@@ -132,7 +132,6 @@ function UserFormFields({
       update.mutate(
         {
           name: name.trim(),
-          phone: phone.replace(/\s/g, ""),
           isActive,
           ...(normalizedEmail && emailChanged ? { email: normalizedEmail } : {}),
           ...(password ? { password } : {}),
@@ -144,7 +143,6 @@ function UserFormFields({
       if (password.length < 8) return setError(t("passwordShort"));
       const input: CreateUserInput = {
         name: name.trim(),
-        phone: phone.replace(/\s/g, ""),
         email: normalizedEmail,
         password,
         role,
@@ -190,16 +188,6 @@ function UserFormFields({
           <Input id="uname" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </Field>
 
-        <Field label={tc("phone")} htmlFor="uphone">
-          <Input
-            id="uphone"
-            type="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="+998901234567"
-          />
-        </Field>
-
         <Field
           label={isEdit ? t("emailOptional") : t("email")}
           hint={isEdit ? t("emailOptionalHint") : t("emailHint")}
@@ -230,21 +218,41 @@ function UserFormFields({
               </p>
             </div>
             {(!editUser.emailVerified || editUser.pendingEmail) && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                loading={sendVerification.isPending}
-                onClick={() =>
-                  sendVerification.mutate(editUser.id, {
-                    onSuccess: () => toast.success(t("verificationSent")),
-                    onError: (e) =>
-                      setError(e instanceof ApiError ? e.message : tc("unknownError")),
-                  })
-                }
-              >
-                {t("sendVerification")}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  loading={sendVerification.isPending}
+                  onClick={() =>
+                    sendVerification.mutate(editUser.id, {
+                      onSuccess: () => toast.success(t("verificationSent")),
+                      onError: (e) =>
+                        setError(e instanceof ApiError ? e.message : tc("unknownError")),
+                    })
+                  }
+                >
+                  {t("sendVerification")}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  loading={manualVerify.isPending}
+                  onClick={() =>
+                    manualVerify.mutate(editUser.id, {
+                      onSuccess: () => {
+                        toast.success(t("manualVerified"));
+                        onClose();
+                      },
+                      onError: (e) =>
+                        setError(e instanceof ApiError ? e.message : tc("unknownError")),
+                    })
+                  }
+                >
+                  {t("manualVerify")}
+                </Button>
+              </div>
             )}
           </div>
         )}

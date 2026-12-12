@@ -111,12 +111,12 @@ enum NewsCampaignStatus {
 model User {
   id             String   @id @default(uuid())
   name           String
-  phone          String   @unique
-  email          String?  @unique
+  /// Asosiy kirish identifikatori — email (telefon authdan olib tashlangan).
+  email          String   @unique
   /// Email tasdiqlangan vaqt. `null` bo'lsa manzil ishonchsiz.
   emailVerifiedAt DateTime?
   /// Yangi manzil; token tasdiqlangandan keyingina `email` ga ko'chadi.
-  pendingEmail   String?
+  pendingEmail   String?  @unique
   emailSecurityAlerts Boolean @default(true)
   emailNewsOptIn Boolean  @default(false)
   newsOptInAt    DateTime?

@@ -37,7 +37,6 @@ export class UsersService {
     return {
       id: u.id,
       name: u.name,
-      phone: u.phone,
       email: u.email,
       emailVerified: Boolean(u.emailVerifiedAt),
       pendingEmail: u.pendingEmail,
@@ -60,16 +59,14 @@ export class UsersService {
     const where: Prisma.UserWhereInput = {
       ...(q.role ? { role: q.role } : {}),
       ...(q.groupId ? { studentProfile: { groupId: q.groupId } } : {}),
-      ...(q.emailStatus === 'missing' ? { email: null } : {}),
-      ...(q.emailStatus === 'unverified'
-        ? { email: { not: null }, emailVerifiedAt: null }
-        : {}),
+      // Email endi majburiy — 'missing' holati bo'sh natija beradi (eski filtr bilan moslik uchun saqlangan).
+      ...(q.emailStatus === 'missing' ? { id: '__none__' } : {}),
+      ...(q.emailStatus === 'unverified' ? { emailVerifiedAt: null } : {}),
       ...(q.emailStatus === 'verified' ? { emailVerifiedAt: { not: null } } : {}),
       ...(q.search
         ? {
             OR: [
               { name: { contains: q.search, mode: 'insensitive' } },
-              { phone: { contains: q.search } },
               { email: { contains: q.search, mode: 'insensitive' } },
             ],
           }
@@ -99,10 +96,6 @@ export class UsersService {
     if (dto.role === 'admin' && actor.role !== 'super_admin') {
       throw new AppException('FORBIDDEN', "Admin qo'shish huquqi faqat super adminda", 403);
     }
-    const exists = await this.prisma.user.findUnique({ where: { phone: dto.phone } });
-    if (exists) {
-      throw new AppException('PHONE_TAKEN', "Bu telefon raqam allaqachon ro'yxatdan o'tgan", 409);
-    }
     const email = this.normalizeEmail(dto.email);
     await this.assertEmailAvailable(email);
     if (dto.groupId) {
@@ -115,7 +108,7 @@ export class UsersService {
 
     const user = await this.prisma.$transaction(async (tx) => {
       const created = await tx.user.create({
-        data: { name: dto.name, phone: dto.phone, email, passwordHash, role: dto.role },
+        data: { name: dto.name, email, passwordHash, role: dto.role },
       });
       if (dto.role === 'student') {
         let linkCode = AuthService.generateLinkCode();
@@ -142,7 +135,7 @@ export class UsersService {
       action: 'user.create',
       entity: 'user',
       entityId: user.id,
-      newValue: { name: user.name, phone: user.phone, email: user.email, role: user.role },
+      newValue: { name: user.name, email: user.email, role: user.role },
     });
 
     void this.sendVerificationFor(user).catch((error) =>
@@ -222,11 +215,6 @@ export class UsersService {
     if (dto.role === 'super_admin') {
       throw new AppException('FORBIDDEN', "super_admin rolini berish mumkin emas", 403);
     }
-    if (dto.phone && dto.phone !== user.phone) {
-      const taken = await this.prisma.user.findUnique({ where: { phone: dto.phone } });
-      if (taken) throw new AppException('PHONE_TAKEN', 'Bu telefon raqam band', 409);
-    }
-
     const newEmail = dto.email ? this.normalizeEmail(dto.email) : undefined;
     const currentEmail = this.normalizeEmail(user.email ?? '');
     const emailChanged = Boolean(newEmail && newEmail !== currentEmail);
@@ -239,7 +227,6 @@ export class UsersService {
 
     const old = {
       name: user.name,
-      phone: user.phone,
       email: user.email,
       role: user.role,
       isActive: user.isActive,
@@ -267,7 +254,6 @@ export class UsersService {
 
     const data: Prisma.UserUpdateInput = {
       ...(dto.name !== undefined ? { name: dto.name } : {}),
-      ...(dto.phone !== undefined ? { phone: dto.phone } : {}),
       ...(dto.role !== undefined ? { role: dto.role } : {}),
       ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
       ...(dto.telegramChatId !== undefined ? { telegramChatId: dto.telegramChatId } : {}),
@@ -320,7 +306,6 @@ export class UsersService {
       oldValue: old,
       newValue: {
         name: dto.name ?? old.name,
-        phone: dto.phone ?? old.phone,
         email: newEmail ?? old.email,
         emailPending,
         role: dto.role ?? old.role,
@@ -337,12 +322,13 @@ export class UsersService {
   /** Admin qamrov hisoboti: nechta faol foydalanuvchida tasdiqlangan email bor. */
   async emailCoverage() {
     const base = { isActive: true } as const;
-    const [total, missing, unverified, verified] = await Promise.all([
+    const [total, unverified, verified] = await Promise.all([
       this.prisma.user.count({ where: base }),
-      this.prisma.user.count({ where: { ...base, email: null } }),
-      this.prisma.user.count({ where: { ...base, email: { not: null }, emailVerifiedAt: null } }),
+      this.prisma.user.count({ where: { ...base, emailVerifiedAt: null } }),
       this.prisma.user.count({ where: { ...base, emailVerifiedAt: { not: null } } }),
     ]);
+    // Email majburiy bo'lgani uchun "missing" endi imkonsiz (hisobot shakli saqlangan).
+    const missing = 0;
     return {
       total,
       missing,
@@ -372,6 +358,36 @@ export class UsersService {
       newValue: { email: target },
     });
     return { sent: true, email: target };
+  }
+
+  /**
+   * Super admin emailni qo'lda tasdiqlangan deb belgilaydi — tasdiqlash xati
+   * yetib bormagan, lekin manzili shaxsan tekshirilgan foydalanuvchi uchun.
+   * Kutilayotgan (pending) manzil bo'lsa shu manzil faol bo'ladi.
+   */
+  async manualVerifyEmail(actor: AuthUser, id: string) {
+    const user = await this.prisma.user.findUnique({ where: { id } });
+    if (!user) throw new AppException('USER_NOT_FOUND', 'Foydalanuvchi topilmadi', 404);
+    if (user.emailVerifiedAt && !user.pendingEmail) {
+      throw new AppException('EMAIL_ALREADY_VERIFIED', 'Email allaqachon tasdiqlangan', 400);
+    }
+    const target = this.normalizeEmail(user.pendingEmail ?? user.email ?? '');
+    if (!target) {
+      throw new AppException('EMAIL_REQUIRED', 'Foydalanuvchida email manzil yo‘q', 400);
+    }
+    await this.prisma.user.update({
+      where: { id },
+      data: { email: target, emailVerifiedAt: new Date(), pendingEmail: null },
+    });
+    await this.audit.log({
+      userId: actor.id,
+      action: 'user.manualVerifyEmail',
+      entity: 'user',
+      entityId: id,
+      oldValue: { email: user.email, emailVerified: Boolean(user.emailVerifiedAt) },
+      newValue: { email: target, emailVerified: true },
+    });
+    return { verified: true, email: target };
   }
 
   private normalizeEmail(value: string): string {

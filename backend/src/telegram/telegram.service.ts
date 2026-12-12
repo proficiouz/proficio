@@ -18,13 +18,6 @@ export function escapeTelegramHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-/** "Raqamni yuborish" tugmasi — bir marta bosiladi va yo'qoladi */
-const CONTACT_KEYBOARD = {
-  keyboard: [[{ text: "📱 Telefon raqamimni yuborish", request_contact: true }]],
-  resize_keyboard: true,
-  one_time_keyboard: true,
-};
-
 /**
  * Telegram Bot API bilan ishlash (xabar yuborish + update olish).
  * TELEGRAM_BOT_TOKEN berilmagan bo'lsa jimgina o'chiq turadi —
@@ -69,11 +62,6 @@ export class TelegramService {
   async send(chatId: string | number, text: string): Promise<void> {
     if (!chatId) return;
     await this.call('sendMessage', { chat_id: chatId, text, parse_mode: 'HTML' });
-  }
-
-  /** Raqam so'rash tugmasi bilan xabar */
-  async sendWithContactRequest(chatId: string | number, text: string): Promise<void> {
-    await this.call('sendMessage', { chat_id: chatId, text, reply_markup: CONTACT_KEYBOARD });
   }
 
   /** Klaviaturani olib tashlash */

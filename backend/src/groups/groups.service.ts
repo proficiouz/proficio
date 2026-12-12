@@ -77,7 +77,7 @@ export class GroupsService {
       include: {
         teacher: { select: { id: true, name: true } },
         students: {
-          include: { user: { select: { id: true, name: true, phone: true, isActive: true } } },
+          include: { user: { select: { id: true, name: true, email: true, isActive: true } } },
           orderBy: { user: { name: 'asc' } },
         },
       },
@@ -97,7 +97,7 @@ export class GroupsService {
       }
     }
 
-    const showPhones = viewer.role !== 'student' && viewer.role !== 'parent';
+    const showEmails = viewer.role !== 'student' && viewer.role !== 'parent';
     return {
       id: group.id,
       name: group.name,
@@ -108,7 +108,7 @@ export class GroupsService {
       students: group.students.map((s) => ({
         studentId: s.userId,
         name: s.user.name,
-        ...(showPhones ? { phone: s.user.phone } : {}),
+        ...(showEmails ? { email: s.user.email } : {}),
         isActive: s.user.isActive,
         isApproved: s.isApproved,
         currentPoints: s.currentPoints,

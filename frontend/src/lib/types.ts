@@ -49,8 +49,7 @@ export type ApiResponse<T> =
 export interface PublicUser {
   id: string;
   name: string;
-  phone: string;
-  email: string | null;
+  email: string;
   emailVerified: boolean;
   /** Yangi manzil — tasdiqlanmaguncha `email` o'zgarmaydi */
   pendingEmail: string | null;
@@ -126,8 +125,7 @@ export interface AuthTokens {
 export interface UserListItem {
   id: string;
   name: string;
-  phone: string;
-  email: string | null;
+  email: string;
   emailVerified: boolean;
   pendingEmail: string | null;
   role: Role;
@@ -163,7 +161,8 @@ export interface GroupListItem {
 export interface GroupStudent {
   studentId: string;
   name: string;
-  phone: string;
+  /** Faqat xodim ko'ruvchiga yuboriladi */
+  email?: string;
   isActive: boolean;
   isApproved: boolean;
   currentPoints: number;
@@ -232,7 +231,7 @@ export interface PaymentBulkBody {
 export interface DebtorRow {
   studentId: string;
   name: string;
-  phone: string;
+  email: string;
   groupName: string | null;
   state: PaymentState;
   amount: number;
@@ -453,8 +452,7 @@ export interface UserDetail extends UserListItem {
 
 export interface CreateUserInput {
   name: string;
-  phone: string;
-  /** Majburiy — tasdiqlash havolasi shu manzilga yuboriladi */
+  /** Majburiy login identifikatori — tasdiqlash havolasi shu manzilga yuboriladi */
   email: string;
   password: string;
   role: Exclude<Role, "super_admin">;
@@ -463,7 +461,6 @@ export interface CreateUserInput {
 
 export interface UpdateUserInput {
   name?: string;
-  phone?: string;
   email?: string;
   password?: string;
   role?: Exclude<Role, "super_admin">;
@@ -676,7 +673,7 @@ export interface VideoPurchaseItem {
   id: string;
   userId: string;
   userName: string;
-  userPhone: string;
+  userEmail: string;
   videoId: string;
   videoTitle: string;
   price: number;
@@ -919,7 +916,7 @@ export interface MockPurchaseItem {
   id: string;
   userId: string;
   userName: string;
-  userPhone: string;
+  userEmail: string;
   examId: string;
   examTitle: string;
   amount: number;

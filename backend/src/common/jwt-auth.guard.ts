@@ -55,7 +55,7 @@ export class JwtAuthGuard implements CanActivate {
     let user: {
       id: string;
       name: string;
-      phone: string;
+      email: string;
       role: AuthUser['role'];
       isActive: boolean;
       emailVerifiedAt: Date | null;
@@ -76,7 +76,7 @@ export class JwtAuthGuard implements CanActivate {
         select: {
           id: true,
           name: true,
-          phone: true,
+          email: true,
           role: true,
           isActive: true,
           emailVerifiedAt: true,
@@ -94,7 +94,7 @@ export class JwtAuthGuard implements CanActivate {
     req.user = {
       id: user.id,
       name: user.name,
-      phone: user.phone,
+      email: user.email,
       role: user.role,
       studentProfile: user.studentProfile
         ? {

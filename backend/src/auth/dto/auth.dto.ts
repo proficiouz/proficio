@@ -18,14 +18,7 @@ export class RegisterDto {
   @MaxLength(100)
   name: string;
 
-  /** Telefon raqam, masalan +998901234567 */
-  @IsString()
-  @Matches(/^\+?[0-9]{9,15}$/, {
-    message: "Telefon raqam formati noto'g'ri (masalan +998901234567)",
-  })
-  phone: string;
-
-  /** Majburiy email — tasdiqlanmaguncha ilova bloklanadi */
+  /** Majburiy email — asosiy kirish identifikatori; tasdiqlanmaguncha ilova bloklanadi */
   @IsEmail({}, { message: "Email manzil formati noto'g'ri" })
   @MaxLength(254)
   email: string;
@@ -41,9 +34,10 @@ export class RegisterDto {
 }
 
 export class LoginDto {
-  @IsString()
-  @IsNotEmpty()
-  phone: string;
+  /** Email — asosiy kirish identifikatori (telefon authdan olib tashlangan) */
+  @IsEmail({}, { message: "Email manzil formati noto'g'ri" })
+  @MaxLength(254)
+  email: string;
 
   @IsString()
   @IsNotEmpty()
@@ -79,12 +73,11 @@ export class UpdateMeDto {
   name: string;
 }
 
-/** Parolni unutdim — telefon yoki email. */
+/** Parolni unutdim — email orqali. */
 export class ForgotPasswordDto {
-  @IsString()
-  @IsNotEmpty()
+  @IsEmail({}, { message: "Email manzil formati noto'g'ri" })
   @MaxLength(254)
-  identifier: string;
+  email: string;
 }
 
 export class ResetPasswordDto {

@@ -326,7 +326,7 @@ export class VideosService {
       this.prisma.videoPurchase.findMany({
         where,
         include: {
-          user: { select: { id: true, name: true, phone: true } },
+          user: { select: { id: true, name: true, email: true } },
           video: { select: { id: true, title: true, price: true } },
         },
         orderBy: { createdAt: 'desc' },
@@ -339,7 +339,7 @@ export class VideosService {
         id: r.id,
         userId: r.userId,
         userName: r.user.name,
-        userPhone: r.user.phone,
+        userEmail: r.user.email,
         videoId: r.videoId,
         videoTitle: r.video.title,
         price: r.video.price,

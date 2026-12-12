@@ -2,18 +2,18 @@
  * Telegram bog'lash havolasini terminalda olish (frontend hali tayyor bo'lmaganda qulay).
  *
  *   npm run tg:link                      -> .env dagi super admin uchun
- *   npm run tg:link -- +998901234567 parol   -> boshqa foydalanuvchi uchun
+ *   npm run tg:link -- user@example.com parol   -> boshqa foydalanuvchi uchun
  *
  * Chiqqan havolani brauzerda/telefonda oching → botda "Start" bosing → akkaunt bog'lanadi.
  */
 import 'dotenv/config';
 
 const BASE = process.env.SMOKE_BASE_URL ?? `http://localhost:${process.env.PORT ?? 3001}/v1`;
-const phone = process.argv[2] ?? process.env.SEED_SUPER_ADMIN_PHONE;
+const email = process.argv[2] ?? process.env.SEED_SUPER_ADMIN_EMAIL;
 const password = process.argv[3] ?? process.env.SEED_SUPER_ADMIN_PASSWORD;
 
-if (!phone || !password) {
-  console.error("Telefon va parol topilmadi. .env da SEED_SUPER_ADMIN_* ni to'ldiring yoki argument bering.");
+if (!email || !password) {
+  console.error("Email va parol topilmadi. .env da SEED_SUPER_ADMIN_* ni to'ldiring yoki argument bering.");
   process.exit(1);
 }
 
@@ -32,7 +32,7 @@ const post = async (path, body, token) => {
 };
 
 try {
-  const { accessToken, user } = await post('/auth/login', { phone, password });
+  const { accessToken, user } = await post('/auth/login', { email, password });
   const { url, expiresAt } = await post('/telegram/link-token', null, accessToken);
 
   console.log(`\n  Foydalanuvchi: ${user.name} (${user.role})`);

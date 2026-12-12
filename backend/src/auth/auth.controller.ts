@@ -58,7 +58,7 @@ export class AuthController {
     return this.auth.refresh(dto);
   }
 
-  /** Parolni unutdim — telefon yoki email. Javob doim bir xil. */
+  /** Parolni unutdim — email orqali. Javob doim bir xil. */
   @Public()
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('forgot-password')
