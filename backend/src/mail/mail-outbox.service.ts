@@ -354,6 +354,11 @@ export class MailOutboxService {
     const now = Date.now();
     const day = 24 * 60 * 60 * 1000;
     await this.tokens.deleteExpired(7 * day).catch(() => undefined);
+    // H-8: muddati o'tgan Telegram bog'lash tokenlari kunlik tozalanadi
+    // (createLinkToken endi faqat chaqiruvchining tokenlarini o'chiradi).
+    await this.prisma.telegramLinkToken
+      .deleteMany({ where: { expiresAt: { lt: new Date(now) } } })
+      .catch(() => undefined);
     await this.prisma.loginEvent
       .deleteMany({ where: { createdAt: { lt: new Date(now - 180 * day) } } })
       .catch(() => undefined);

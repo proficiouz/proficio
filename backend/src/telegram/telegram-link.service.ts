@@ -39,9 +39,11 @@ export class TelegramLinkService {
       throw new AppException('TELEGRAM_DISABLED', 'Bot username aniqlanmadi', 400);
     }
 
-    // Eski/ishlatilgan tokenlarni tozalab turamiz
+    // Faqat shu chaqiruvchining eski/ishlatilgan tokenlari tozalanadi (H-8).
+    // Boshqa foydalanuvchilarning muddati o'tgan tokenlari kunlik cron da
+    // tozalanadi (mail-outbox cleanup) — bu yerda ularni o'chirish mumkin emas.
     await this.prisma.telegramLinkToken.deleteMany({
-      where: { OR: [{ userId: user.id }, { expiresAt: { lt: new Date() } }] },
+      where: { userId: user.id },
     });
 
     const token = randomBytes(24).toString('base64url'); // 32 belgi, deep-link limitiga sig'adi
