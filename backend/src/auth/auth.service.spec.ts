@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppException } from '../common/app.exception';
 import { TenantService } from '../tenancy/tenant.service';
 import { AuthService } from './auth.service';
+import { IdentityService } from './identity.service';
 
 const PASSWORD = 'Test123!';
 let passwordHash: string;
@@ -24,6 +25,9 @@ function makeUser(overrides: Record<string, unknown> = {}) {
     newsUnsubscribeToken: null,
     lastLoginAlertAt: null,
     telegramChatId: null,
+    username: 'proficio.ali',
+    centerId: '00000000-0000-4000-8000-000000000001',
+    mustChangePassword: false,
     createdAt: new Date(),
     updatedAt: new Date(),
     ...overrides,
@@ -52,6 +56,7 @@ function makeService(prismaMock: Record<string, unknown>) {
     mail as never,
     emailTokens as never,
     new TenantService(),
+    new IdentityService(prismaMock as never, new TenantService()),
   );
   return { service, jwt, mail, emailTokens, notifications };
 }
@@ -101,7 +106,7 @@ describe('AuthService.login (email identity)', () => {
     // Phase 2: login lookup also loads center status (suspension check)
     expect(prisma.user.findFirst).toHaveBeenCalledWith({
       where: { email: { equals: 'ali@example.com', mode: 'insensitive' } },
-      include: { center: { select: { status: true } } },
+      include: { center: { select: { id: true, name: true, slug: true, status: true } } },
     });
     expect(result.accessToken).toBe('access-token');
     expect(result.user.email).toBe('ali@example.com');
@@ -263,45 +268,51 @@ describe('AuthService.exchangeDesktopCode (atomic burn)', () => {
   });
 });
 
-describe('AuthService.register (email only, no phone)', () => {
-  it('creates the user with normalized email and issues tokens', async () => {
+describe('AuthService.login identifier (Phase 3)', () => {
+  it('looks up by username when the identifier has no @', async () => {
     const prisma = basePrisma();
-    prisma.user.findFirst.mockResolvedValue(null); // assertEmailAvailable
-    const created = makeUser({ email: 'new@example.com' });
-    const tx = {
-      // Phase 1 TEMP: register pre-checks username availability inside the tx
-      user: {
-        create: vi.fn().mockResolvedValue(created),
-        findUnique: vi.fn().mockResolvedValue(null),
-      },
-      studentProfile: { findUnique: vi.fn().mockResolvedValue(null), create: vi.fn().mockResolvedValue({}) },
-      pointsLog: { create: vi.fn().mockResolvedValue({}) },
-    };
-    prisma.$transaction.mockImplementation(async (cb: (t: unknown) => Promise<unknown>) => cb(tx));
+    prisma.user.findFirst.mockResolvedValue(makeUser());
     const { service } = makeService(prisma);
-    const result = await service.register({
-      name: 'Yangi Oquvchi',
-      email: '  NEW@Example.com ',
-      password: PASSWORD,
-      role: 'student',
-    });
-    expect(tx.user.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ email: 'new@example.com', role: 'student', username: 'proficio.new' }),
-    });
-    const createData = (tx.user.create.mock.calls[0] as [{ data: Record<string, unknown> }])[0].data;
-    expect(createData).not.toHaveProperty('phone');
-    expect(result.user.email).toBe('new@example.com');
+    const result = await service.login({ identifier: '  PROficio.ALI ', password: PASSWORD });
+    expect(prisma.user.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { username: { equals: 'proficio.ali', mode: 'insensitive' } },
+      }),
+    );
+    expect(result.accessToken).toBe('access-token');
+    expect(result.user.username).toBeDefined();
+  });
+
+  it('legacy {email} alias still works for installed builds', async () => {
+    const prisma = basePrisma();
+    prisma.user.findFirst.mockResolvedValue(makeUser());
+    const { service } = makeService(prisma);
+    const result = await service.login({ email: 'ali@example.com', password: PASSWORD });
     expect(result.accessToken).toBe('access-token');
   });
 
-  it('taken email -> 409 EMAIL_TAKEN (no phone path exists)', async () => {
+  it('rate-limits after 10 failures per identifier+ip with 429', async () => {
     const prisma = basePrisma();
-    prisma.user.findFirst.mockResolvedValue({ id: 'someone-else' });
+    prisma.user.findFirst.mockResolvedValue(makeUser());
     const { service } = makeService(prisma);
+    const meta = { ip: '203.0.113.7' } as never;
+    for (let i = 0; i < 10; i++) {
+      await expectCode(
+        service.login({ identifier: 'proficio.ali', password: 'wrong-password' }, meta),
+        'INVALID_CREDENTIALS',
+        401,
+      );
+    }
     await expectCode(
-      service.register({ name: 'Ali', email: 'taken@example.com', password: PASSWORD, role: 'student' }),
-      'EMAIL_TAKEN',
-      409,
+      service.login({ identifier: 'proficio.ali', password: 'wrong-password' }, meta),
+      'LOGIN_RATE_LIMITED',
+      429,
+    );
+    // A different ip is not limited.
+    await expectCode(
+      service.login({ identifier: 'proficio.ali', password: 'wrong-password' }, { ip: '198.51.100.9' } as never),
+      'INVALID_CREDENTIALS',
+      401,
     );
   });
 });

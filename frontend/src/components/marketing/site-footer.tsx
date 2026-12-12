@@ -83,10 +83,6 @@ export function SiteFooter() {
             <Link href="/login" className="footer-link">
               {t("login")}
             </Link>
-            <Link href="/register" className="footer-link">
-              {t("heroCta")}
-              <ArrowUpRight className="size-4" />
-            </Link>
             <a href="#top" className="footer-link">
               {t("backToTop")} ↑
             </a>

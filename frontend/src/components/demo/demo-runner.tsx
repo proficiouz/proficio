@@ -419,7 +419,7 @@ export default function DemoRunner({
                 {t("demoLogin")}
               </Link>
               <Link
-                href={`/register?next=${encodeURIComponent(`/demo/${testId}`)}`}
+                href={`/login?next=${encodeURIComponent(`/demo/${testId}`)}`}
                 className={cn(buttonVariants({ size: "lg", variant: "outline" }), "flex-1 justify-center")}
               >
                 {t("demoRegister")}

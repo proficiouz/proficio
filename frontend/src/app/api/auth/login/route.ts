@@ -15,7 +15,10 @@ export async function POST(req: NextRequest) {
     upstream = await fetch(`${API_URL}/auth/login`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: body.email, password: body.password }),
+      body: JSON.stringify({
+        identifier: body.identifier ?? body.email,
+        password: body.password,
+      }),
       cache: "no-store",
     });
   } catch {

@@ -357,7 +357,7 @@ export function CdExamView({ exam }: { exam: MockExamDetail }) {
             <p className="font-semibold text-fg">{t("demoLoginCta")}</p>
             <p className="mx-auto mt-1 max-w-md text-sm text-fg-muted">{t("demoLoginCtaHint")}</p>
             <div className="mt-4 flex flex-col justify-center gap-2 sm:flex-row">
-              <Link href="/register" className={cn(buttonVariants({ size: "lg" }))}>
+              <Link href="/login" className={cn(buttonVariants({ size: "lg" }))}>
                 {t("heroCta")}
               </Link>
               <Link href="/login" className={cn(buttonVariants({ size: "lg", variant: "outline" }))}>
@@ -439,7 +439,7 @@ export function CdExamView({ exam }: { exam: MockExamDetail }) {
               <li>Parts show x/y answered; flagged questions get a yellow marker.</li>
               <li>Select passage text, then press the highlighter to mark it.</li>
               <li>Writing tasks count words live as you type.</li>
-              <li>Nothing is scored here — register for real scoring and history.</li>
+              <li>Nothing is scored here — sign in for real scoring and history.</li>
             </ul>
           </DialogBody>
         </DialogContent>

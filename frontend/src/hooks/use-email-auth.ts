@@ -6,8 +6,8 @@ import { api } from "@/lib/api-client";
 /** POST /auth/forgot-password — javob doim bir xil (akkaunt bor-yo'qligi oshkor bo'lmaydi) */
 export function useForgotPassword() {
   return useMutation({
-    mutationFn: (email: string) =>
-      api.post<{ sent: true }>("/auth/forgot-password", { email }),
+    mutationFn: (identifier: string) =>
+      api.post<{ sent: true }>("/auth/forgot-password", { identifier }),
   });
 }
 

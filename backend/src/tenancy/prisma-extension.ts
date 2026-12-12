@@ -69,8 +69,13 @@ function withWhere(args: Row, filter: Row): Row {
     next.where = filter;
     return next;
   }
-  const conflict = Object.keys(filter).some((k) => k in existing);
-  next.where = conflict ? { AND: [existing, filter] } : { ...existing, ...filter };
+  // Same-key filters with equal values dedupe (e.g. Center findUnique{id: ctx}
+  // + tenant filter {id: ctx}); genuinely different values fall back to AND.
+  const deduped = Object.fromEntries(
+    Object.entries(filter).filter(([k, v]) => !(k in existing && JSON.stringify(existing[k]) === JSON.stringify(v))),
+  );
+  const conflict = Object.keys(deduped).some((k) => k in existing);
+  next.where = conflict ? { AND: [existing, deduped] } : { ...existing, ...deduped };
   return next;
 }
 

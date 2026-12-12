@@ -2,7 +2,14 @@ import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestj
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Roles } from '../common/decorators';
 import { AuthUser } from '../common/types';
-import { CreateUserDto, QueryUsersDto, UpdateUserDto } from './dto/users.dto';
+import { Throttle } from '@nestjs/throttler';
+import {
+  BulkCreateUsersDto,
+  CreateUserDto,
+  LinkChildToParentDto,
+  QueryUsersDto,
+  UpdateUserDto,
+} from './dto/users.dto';
 import { UsersService } from './users.service';
 
 @ApiTags('users')
@@ -25,11 +32,19 @@ export class UsersController {
     return this.users.emailCoverage();
   }
 
-  /** Yangi foydalanuvchi qo'shish (admin rolini faqat super admin beradi) */
+  /** Yangi foydalanuvchi qo'shish (teacher faqat o'z guruhi student/parent) */
   @Post()
-  @Roles('admin', 'super_admin')
+  @Roles('teacher', 'admin', 'super_admin')
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateUserDto) {
     return this.users.create(user, dto);
+  }
+
+  /** Ommaviy import (dry-run validatsiya + all-or-nothing commit) */
+  @Post('bulk')
+  @Roles('teacher', 'admin', 'super_admin')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  bulkCreate(@CurrentUser() user: AuthUser, @Body() dto: BulkCreateUsersDto) {
+    return this.users.bulkCreate(user, dto);
   }
 
   /** Bitta foydalanuvchi — o'zi, admin, bog'langan ota-ona yoki guruh o'qituvchisi ko'ra oladi */
@@ -50,6 +65,36 @@ export class UsersController {
   @Roles('admin', 'super_admin')
   sendVerification(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.users.sendVerificationToUser(user, id);
+  }
+
+  /** Staff parol tiklash — vaqtinchalik parol bir marta qaytariladi */
+  @Post(':id/reset-password')
+  @Roles('teacher', 'admin', 'super_admin')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  resetPassword(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.users.resetPassword(user, id);
+  }
+
+  /** Ota-onaga studentni bog'lash (staff tomoni) */
+  @Post(':parentId/children')
+  @Roles('teacher', 'admin', 'super_admin')
+  linkChild(
+    @CurrentUser() user: AuthUser,
+    @Param('parentId') parentId: string,
+    @Body() dto: LinkChildToParentDto,
+  ) {
+    return this.users.linkChildToParent(user, parentId, dto.studentId);
+  }
+
+  /** Ota-onadan studentni uzish (staff tomoni) */
+  @Delete(':parentId/children/:studentId')
+  @Roles('teacher', 'admin', 'super_admin')
+  unlinkChild(
+    @CurrentUser() user: AuthUser,
+    @Param('parentId') parentId: string,
+    @Param('studentId') studentId: string,
+  ) {
+    return this.users.unlinkChildFromParent(user, parentId, studentId);
   }
 
   /**

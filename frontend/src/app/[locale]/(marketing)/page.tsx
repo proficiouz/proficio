@@ -126,7 +126,7 @@ export default async function HomePage({
             {COURSES.map((course, i) => (
               <Reveal key={course.key} delay={i * 75} className="h-full">
                 <Link
-                  href="/register"
+                  href="/login"
                   className={`course-card group ${course.theme}`}
                 >
                   <div className="flex items-center justify-between gap-4">
@@ -367,7 +367,7 @@ export default async function HomePage({
                 </p>
               </div>
               <Link
-                href="/register"
+                href="/login"
                 className="pill-button pill-button--ink self-start lg:shrink-0"
               >
                 {t("startLearning")}

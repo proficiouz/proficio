@@ -43,7 +43,7 @@ const PROTECTED_PREFIXES = [
 ];
 
 /** Login qilgan foydalanuvchi bu sahifalarga qaytmasligi kerak */
-const AUTH_PAGES = ["/login", "/register"];
+const AUTH_PAGES = ["/login"];
 
 /** Prefiks -> ruxsat etilgan rollar (backend controllerlardagi @Roles bilan bir xil) */
 const ROUTE_ROLES: [string, Role[]][] = [

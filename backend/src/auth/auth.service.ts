@@ -13,7 +13,6 @@ import {
   RequestMeta,
 } from '../common/request-meta';
 import { AuthUser } from '../common/types';
-import { uniqueUsernameFromEmail } from '../common/username.util';
 import { TenantContext } from '../tenancy/tenant-context';
 import { TenantService } from '../tenancy/tenant.service';
 import { AuditService } from '../audit/audit.service';
@@ -25,6 +24,7 @@ import {
 import { MailService } from '../mail/mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { IdentityService } from './identity.service';
 import { SETTING_KEYS, SettingsService } from '../settings/settings.service';
 import {
   ChangePasswordDto,
@@ -35,7 +35,6 @@ import {
   LoginDto,
   NotificationPrefsDto,
   RefreshDto,
-  RegisterDto,
   ResetPasswordDto,
   SetEmailDto,
   UpdateMeDto,
@@ -79,10 +78,15 @@ export class AuthService {
     private readonly mail: MailService,
     private readonly emailTokens: EmailTokenService,
     private readonly tenant: TenantService,
+    private readonly identity: IdentityService,
   ) {}
 
-  /** TEMP-PHASE2: public registration (removed in Phase 3) provisions into Center #1. */
-  private static readonly TEMP_REGISTER_CENTER_ID = '00000000-0000-4000-8000-000000000001';
+  // Per-identifier login failure limiter (§7.2): in-memory (single-process
+  // backend like the mail outbox); scaling out needs a shared store.
+  // Keyed by sha256(identifier|ip); identical for existing/non-existing ids.
+  private loginFailures = new Map<string, { count: number; windowStart: number }>();
+  private static readonly LOGIN_FAILURE_LIMIT = 10;
+  private static readonly LOGIN_FAILURE_WINDOW_MS = 15 * 60 * 1000;
 
   private contextForUser(user: { centerId: string | null }): TenantContext {
     return user.centerId
@@ -118,17 +122,71 @@ export class AuthService {
     );
   }
 
-  // Kontraktdagi user obyekti: { id, name, email, role, createdAt }
-  private toPublicUser(user: User) {
+  /** Per-user verified-email gate flag (§7.2): only users who actually have
+   *  an unverified email are gated; no-email accounts never are. */
+  private emailVerificationRequiredFor(user: Pick<User, 'email' | 'emailVerifiedAt'>): boolean {
+    return (
+      (this.config.get<string>('AUTH_REQUIRE_VERIFIED_EMAIL') ?? '').trim().toLowerCase() ===
+        'true' &&
+      user.email != null &&
+      user.emailVerifiedAt === null
+    );
+  }
+
+  private toPublicUser(user: User & { center?: { id: string; name: string; slug: string } | null }) {
     return {
       id: user.id,
       name: user.name,
+      username: user.username,
       email: user.email,
       emailVerified: Boolean(user.emailVerifiedAt),
       pendingEmail: user.pendingEmail,
       role: user.role,
+      mustChangePassword: user.mustChangePassword,
+      center: user.center
+        ? { id: user.center.id, name: user.center.name, slug: user.center.slug, logoUrl: null as string | null }
+        : null,
+      emailVerificationRequired: this.emailVerificationRequiredFor(user),
       createdAt: user.createdAt,
     };
+  }
+
+  private loginFailureKey(identifier: string, ip: string): string {
+    return createHash('sha256').update(`${identifier}|${ip}`).digest('hex');
+  }
+
+  private assertLoginNotLimited(key: string): void {
+    const entry = this.loginFailures.get(key);
+    if (!entry) return;
+    if (Date.now() - entry.windowStart >= AuthService.LOGIN_FAILURE_WINDOW_MS) {
+      this.loginFailures.delete(key);
+      return;
+    }
+    if (entry.count >= AuthService.LOGIN_FAILURE_LIMIT) {
+      throw new AppException(
+        'LOGIN_RATE_LIMITED',
+        'Juda ko\'p urinish. 15 daqiqadan keyin qayta urining',
+        429,
+      );
+    }
+  }
+
+  private recordLoginFailure(key: string): void {
+    const now = Date.now();
+    const entry = this.loginFailures.get(key);
+    if (!entry || now - entry.windowStart >= AuthService.LOGIN_FAILURE_WINDOW_MS) {
+      // Opportunistic prune so the map cannot grow unboundedly.
+      if (this.loginFailures.size > 10_000) {
+        for (const [k, v] of this.loginFailures) {
+          if (now - v.windowStart >= AuthService.LOGIN_FAILURE_WINDOW_MS) {
+            this.loginFailures.delete(k);
+          }
+        }
+      }
+      this.loginFailures.set(key, { count: 1, windowStart: now });
+      return;
+    }
+    entry.count++;
   }
 
   /** O'qiladigan, takrorlanmas 8 belgili bog'lash kodi */
@@ -147,77 +205,15 @@ export class AuthService {
     throw new AppException('LINK_CODE_GENERATION_FAILED', 'Kod yaratib bo\'lmadi, qayta urinib ko\'ring', 500);
   }
 
-  async register(dto: RegisterDto) {
-    // TEMP-PHASE2 (allowlisted): public registration provisions pre-context
-    // into Center #1 explicitly. Phase 3 removes this endpoint entirely.
-    return this.tenant.runAsSystem('auth-register-provision', () => this.registerInternal(dto));
-  }
-
-  private async registerInternal(dto: RegisterDto) {
-    const email = this.normalizeEmail(dto.email);
-    await this.assertEmailAvailable(email);
-    const passwordHash = await bcrypt.hash(dto.password, 12);
-    const initialPoints = await this.settings.getNumber(SETTING_KEYS.initialPoints);
-
-    const user = await this.prisma.$transaction(async (tx) => {
-      // TEMP-PHASE1 (§5.7): username from email local part (Phase 3 identity replaces).
-      // centerId comes from the schema TEMP default (Center #1) until Phase 2.
-      const username = await uniqueUsernameFromEmail(
-        async (candidate) =>
-          Boolean(await tx.user.findUnique({ where: { username: candidate }, select: { id: true } })),
-        email,
-      );
-      const created = await tx.user.create({
-        data: {
-          name: dto.name,
-          email,
-          username,
-          centerId: AuthService.TEMP_REGISTER_CENTER_ID,
-          passwordHash,
-          role: dto.role,
-        },
-      });
-      if (dto.role === 'student') {
-        // Biznes-qoida: har bir yangi o'quvchiga avtomatik boshlang'ich ball
-        await tx.studentProfile.create({
-          data: {
-            userId: created.id,
-            centerId: created.centerId ?? AuthService.TEMP_REGISTER_CENTER_ID,
-            currentPoints: initialPoints,
-            linkCode: await this.uniqueLinkCode(tx),
-          },
-        });
-        await tx.pointsLog.create({
-          data: {
-            studentId: created.id,
-            centerId: created.centerId ?? AuthService.TEMP_REGISTER_CENTER_ID,
-            change: initialPoints,
-            reason: "Boshlang'ich ball",
-          },
-        });
-      }
-      return created;
-    });
-
-    if (dto.role === 'student') {
-      this.notifications
-        .notify(
-          user.id,
-          'points',
-          `Xush kelibsiz! Sizga boshlang'ich ${initialPoints} ball berildi.`,
-        )
-        .catch(() => undefined);
-    }
-
-    void this.sendVerificationEmail(user).catch((error) =>
-      this.logger.warn(`Tasdiqlash xati yuborilmadi (${user.id}): ${String(error)}`),
-    );
-
-    const tokens = await this.issueTokens(user);
-    return { user: this.toPublicUser(user), ...tokens };
-  }
-
   async login(dto: LoginDto, meta?: RequestMeta) {
+    // Phase 3 (§7.2): identifier is username or email (case-insensitive);
+    // `email` remains as a deprecated alias for installed pf-tauri builds.
+    const identifier = this.identity.normalizeIdentifier(dto.identifier ?? dto.email);
+    if (!identifier) {
+      throw new AppException('VALIDATION_ERROR', 'Login yoki email kiriting', 400);
+    }
+    const failureKey = this.loginFailureKey(identifier, meta?.ip ?? 'unknown');
+    this.assertLoginNotLimited(failureKey);
     // Email — asosiy identifikator. Saqlangan manzillar normalizeEmail bilan
     // kichik harflarda yoziladi; eski aralash-harfli yozuvlar uchun ham
     // insensitiv qidiruv ishlatamiz (unique maydon shu sababli findFirst).
@@ -225,13 +221,16 @@ export class AuthService {
     // center) is resolved before any tenant context exists.
     const user = await this.tenant.runAsSystem('auth-login-lookup', async () =>
       this.prisma.user.findFirst({
-        where: { email: { equals: this.normalizeEmail(dto.email), mode: 'insensitive' } },
-        include: { center: { select: { status: true } } },
+        where: identifier.includes('@')
+          ? { email: { equals: identifier, mode: 'insensitive' } }
+          : { username: { equals: identifier, mode: 'insensitive' } },
+        include: { center: { select: { id: true, name: true, slug: true, status: true } } },
       }),
     );
     if (!user) {
       await bcrypt.compare(dto.password, DUMMY_PASSWORD_HASH);
-      throw new AppException('INVALID_CREDENTIALS', "Email yoki parol noto'g'ri", 401);
+      this.recordLoginFailure(failureKey);
+      throw new AppException('INVALID_CREDENTIALS', "Login yoki parol noto'g'ri", 401);
     }
     if (!user.isActive) {
       await bcrypt.compare(dto.password, user.passwordHash);
@@ -242,8 +241,10 @@ export class AuthService {
       throw new AppException('CENTER_SUSPENDED', 'Bu markaz to\'xtatilgan', 403);
     }
     if (!(await bcrypt.compare(dto.password, user.passwordHash))) {
-      throw new AppException('INVALID_CREDENTIALS', "Email yoki parol noto'g'ri", 401);
+      this.recordLoginFailure(failureKey);
+      throw new AppException('INVALID_CREDENTIALS', "Login yoki parol noto'g'ri", 401);
     }
+    this.loginFailures.delete(failureKey);
     // Authenticated: run scoped follow-ups inside the DB-derived context
     // via an explicit als.run boundary (see loadUserSystem note).
     return this.tenant.runWithContext(this.contextForUser(user), async () => {
@@ -470,7 +471,10 @@ export class AuthService {
   }
 
   private async meInternal(auth: AuthUser) {
-    const user = await this.prisma.user.findUnique({ where: { id: auth.id } });
+    const user = await this.prisma.user.findUnique({
+      where: { id: auth.id },
+      include: { center: { select: { id: true, name: true, slug: true } } },
+    });
     if (!user) throw new AppException('USER_NOT_FOUND', 'Foydalanuvchi topilmadi', 404);
 
     const unreadNotifications = await this.prisma.notification.count({
@@ -533,9 +537,7 @@ export class AuthService {
       profile,
       unreadNotifications,
       telegramLinked: Boolean(user.telegramChatId),
-      emailVerificationRequired:
-        (this.config.get<string>('AUTH_REQUIRE_VERIFIED_EMAIL') ?? '').trim().toLowerCase() ===
-        'true',
+      emailVerificationRequired: this.emailVerificationRequiredFor(user),
     };
   }
 
@@ -591,33 +593,6 @@ export class AuthService {
       }).format(date);
     } catch {
       return date.toISOString();
-    }
-  }
-
-  /**
-   * Boshqa foydalanuvchining joriy yoki kutilayotgan manzili bandligini tekshiradi.
-   * System-scoped (allowlisted): email uniqueness is system-wide (I8), so the
-   * check must see every center, not just the caller's.
-   */
-  private async assertEmailAvailable(email: string, excludeUserId?: string): Promise<void> {
-    return this.tenant.runAsSystem('auth-email-availability', () =>
-      this.assertEmailAvailableInternal(email, excludeUserId),
-    );
-  }
-
-  private async assertEmailAvailableInternal(email: string, excludeUserId?: string): Promise<void> {
-    const exists = await this.prisma.user.findFirst({
-      where: {
-        ...(excludeUserId ? { id: { not: excludeUserId } } : {}),
-        OR: [
-          { email: { equals: email, mode: 'insensitive' } },
-          { pendingEmail: { equals: email, mode: 'insensitive' } },
-        ],
-      },
-      select: { id: true },
-    });
-    if (exists) {
-      throw new AppException('EMAIL_TAKEN', "Bu email manzil allaqachon ishlatilmoqda", 409);
     }
   }
 
@@ -709,7 +684,7 @@ export class AuthService {
       return { sent: resent.sent, email, alreadyVerified: false, pending: false };
     }
 
-    await this.assertEmailAvailable(email, user.id);
+    await this.identity.assertEmailAvailable(email, user.id);
     const wasVerified = Boolean(user.emailVerifiedAt && user.email);
 
     try {
@@ -782,7 +757,7 @@ export class AuthService {
       throw new AppException('INVALID_EMAIL_TOKEN', "Havola noto'g'ri yoki eskirgan", 400);
     }
     return this.tenant.runWithContext(this.contextForUser(user), async () => {
-      await this.assertEmailAvailable(target, user.id);
+      await this.identity.assertEmailAvailable(target, user.id);
 
       const oldEmail = user.emailVerifiedAt ? user.email : null;
       try {
@@ -819,14 +794,21 @@ export class AuthService {
       // System-scoped (allowlisted) lookup+send; suspended centers fail
       // silently into the same {sent:true} response (no existence leak).
       await this.tenant.runAsSystem('auth-forgot-password-lookup', async () => {
-      const user = await this.prisma.user.findFirst({
-        where: {
-          email: { equals: this.normalizeEmail(dto.email), mode: 'insensitive' },
-          emailVerifiedAt: { not: null },
-          isActive: true,
-        },
-        include: { center: { select: { status: true } } },
-      });
+      // Phase 3: identifier may be username or email (email = deprecated alias);
+      // a reset mail is issued only when the account has a verified email.
+      const identifier = this.identity.normalizeIdentifier(dto.identifier ?? dto.email);
+      const user = identifier
+        ? await this.prisma.user.findFirst({
+            where: {
+              ...(identifier.includes('@')
+                ? { email: { equals: identifier, mode: 'insensitive' } }
+                : { username: { equals: identifier, mode: 'insensitive' } }),
+              emailVerifiedAt: { not: null },
+              isActive: true,
+            },
+            include: { center: { select: { status: true } } },
+          })
+        : null;
 
       // Phase 1: email is nullable in the schema; the query matched a non-null
       // address, and the explicit guard keeps the send type-safe if that changes.
@@ -866,7 +848,10 @@ export class AuthService {
     const passwordHash = await bcrypt.hash(dto.password, 12);
     return this.tenant.runWithContext(this.contextForUser(user), async () => {
       await this.prisma.$transaction([
-        this.prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),
+        this.prisma.user.update({
+          where: { id: user.id },
+          data: { passwordHash, mustChangePassword: false },
+        }),
         this.prisma.refreshToken.deleteMany({ where: { userId: user.id } }),
       ]);
       await this.sendPasswordChanged(user).catch(() => undefined);
@@ -890,7 +875,10 @@ export class AuthService {
     }
     const passwordHash = await bcrypt.hash(dto.newPassword, 12);
     await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: { passwordHash, mustChangePassword: false },
+      }),
       this.prisma.refreshToken.deleteMany({ where: { userId: user.id } }),
     ]);
     await this.sendPasswordChanged(user).catch(() => undefined);

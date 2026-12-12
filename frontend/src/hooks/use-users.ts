@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import type {
   CreateUserInput,
+  CreateUserResult,
   EmailCoverage,
   EmailStatusFilter,
   Role,
@@ -69,7 +70,7 @@ export function useUserDetail(id?: string) {
 export function useCreateUser() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateUserInput) => api.post<UserDetail>("/users", input),
+    mutationFn: (input: CreateUserInput) => api.post<CreateUserResult>("/users", input),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["users"] }),
   });
 }

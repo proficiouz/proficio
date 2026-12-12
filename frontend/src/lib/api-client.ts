@@ -1,3 +1,5 @@
+import { getPathname } from "@/i18n/navigation";
+import { routing } from "@/i18n/routing";
 import type { ApiResponse, PageMeta } from "./types";
 
 /** Backend qaytargan xatolik — `code` bo'yicha UI qaror qabul qiladi */
@@ -23,15 +25,34 @@ const BASE = "/api/backend";
  * `403 EMAIL_VERIFICATION_REQUIRED` qaytaradi. Uni onboarding sahifasiga
  * yo'naltiramiz — aks holda har bir sahifa "xatolik" bo'lib ko'rinadi.
  */
+/** Locale-aware path via next-intl navigation helper (as-needed prefix). */
+function localizedPath(href: string): string {
+  if (typeof window === "undefined") return href;
+  const first = window.location.pathname.split("/")[1];
+  const locale = routing.locales.includes(first as (typeof routing.locales)[number])
+    ? (first as (typeof routing.locales)[number])
+    : routing.defaultLocale;
+  return getPathname({ href, locale });
+}
+
 function redirectToCompleteEmail() {
   if (typeof window === "undefined") return;
-  const first = window.location.pathname.split("/")[1];
-  const target = first === "en" ? "/en/complete-email" : "/complete-email";
+  const target = localizedPath("/complete-email");
+  if (window.location.pathname !== target) window.location.assign(target);
+}
+
+function redirectToChangePassword() {
+  if (typeof window === "undefined") return;
+  const target = localizedPath("/change-password");
   if (window.location.pathname !== target) window.location.assign(target);
 }
 
 function isEmailGateError(status: number, code: string): boolean {
   return status === 403 && code === "EMAIL_VERIFICATION_REQUIRED";
+}
+
+function isMustChangePasswordError(status: number, code: string): boolean {
+  return status === 403 && code === "PASSWORD_CHANGE_REQUIRED";
 }
 
 interface RequestOptions extends Omit<RequestInit, "body"> {
@@ -82,6 +103,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     const error = "error" in json ? json.error : undefined;
     const code = error?.code ?? "UNKNOWN";
     if (isEmailGateError(res.status, code)) redirectToCompleteEmail();
+    if (isMustChangePasswordError(res.status, code)) redirectToChangePassword();
     throw new ApiError(
       code,
       error?.message ?? "Kutilmagan xatolik yuz berdi",
@@ -112,6 +134,7 @@ async function requestPaged<T>(
     const error = "error" in json ? json.error : undefined;
     const code = error?.code ?? "UNKNOWN";
     if (isEmailGateError(res.status, code)) redirectToCompleteEmail();
+    if (isMustChangePasswordError(res.status, code)) redirectToChangePassword();
     throw new ApiError(
       code,
       error?.message ?? "Kutilmagan xatolik yuz berdi",
@@ -139,39 +162,16 @@ export const api = {
 
 /** Auth route'lari proxy orqali emas, alohida handler'lar orqali ketadi */
 export const authApi = {
-  async login(email: string, password: string) {
+  async login(identifier: string, password: string) {
     const res = await fetch("/api/auth/login", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ identifier, password }),
     });
     const json = (await res.json()) as ApiResponse<{ user: import("./types").PublicUser }>;
     if (!res.ok || !json.success) {
       const error = "error" in json ? json.error : undefined;
       throw new ApiError(error?.code ?? "UNKNOWN", error?.message ?? "Kirishda xatolik", res.status);
-    }
-    return json.data.user;
-  },
-
-  async register(input: {
-    name: string;
-    email: string;
-    password: string;
-    role: "student" | "parent";
-  }) {
-    const res = await fetch("/api/auth/register", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(input),
-    });
-    const json = (await res.json()) as ApiResponse<{ user: import("./types").PublicUser }>;
-    if (!res.ok || !json.success) {
-      const error = "error" in json ? json.error : undefined;
-      throw new ApiError(
-        error?.code ?? "UNKNOWN",
-        error?.message ?? "Ro'yxatdan o'tishda xatolik",
-        res.status,
-      );
     }
     return json.data.user;
   },

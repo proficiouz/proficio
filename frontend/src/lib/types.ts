@@ -49,11 +49,18 @@ export type ApiResponse<T> =
 export interface PublicUser {
   id: string;
   name: string;
-  email: string;
+  /** Phase 3: globally unique login (username or email both work). */
+  username: string;
+  /** Optional since Phase 3 — null for username-only accounts. */
+  email: string | null;
   emailVerified: boolean;
   /** Yangi manzil — tasdiqlanmaguncha `email` o'zgarmaydi */
   pendingEmail: string | null;
   role: Role;
+  mustChangePassword: boolean;
+  center: { id: string; name: string; slug: string; logoUrl: string | null } | null;
+  /** True only when the gate applies: verified-email required AND user has an unverified email. */
+  emailVerificationRequired: boolean;
   createdAt: string;
 }
 
@@ -125,7 +132,8 @@ export interface AuthTokens {
 export interface UserListItem {
   id: string;
   name: string;
-  email: string;
+  username?: string;
+  email: string | null;
   emailVerified: boolean;
   pendingEmail: string | null;
   role: Role;
@@ -452,11 +460,22 @@ export interface UserDetail extends UserListItem {
 
 export interface CreateUserInput {
   name: string;
-  /** Majburiy login identifikatori — tasdiqlash havolasi shu manzilga yuboriladi */
-  email: string;
-  password: string;
+  /** Optional (Phase 3) — verification/news flows only when present. */
+  email?: string;
+  /** Optional custom login; generated from the name when omitted. */
+  username?: string;
+  /** Optional — a temporary password is generated server-side when omitted. */
+  password?: string;
   role: Exclude<Role, "super_admin">;
   groupId?: string;
+  /** parent uchun: darhol bog'lanadigan studentlar */
+  studentIds?: string[];
+}
+
+/** POST /users javobi — temporary password faqat shu yerda bir marta ko'rsatiladi */
+export interface CreateUserResult {
+  user: UserDetail;
+  credentials: { username: string; temporaryPassword: string | null };
 }
 
 export interface UpdateUserInput {

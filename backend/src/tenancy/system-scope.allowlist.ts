@@ -26,18 +26,13 @@ export const SYSTEM_SCOPE_ALLOWLIST: SystemScopeAllowlistEntry[] = [
   },
   {
     file: 'auth/auth.service.ts',
-    reason: 'auth-email-availability',
-    note: 'Global email/pendingEmail availability check (unique system-wide, I8).',
-  },
-  {
-    file: 'auth/auth.service.ts',
     reason: 'auth-me-platform',
     note: 'Platform-mode own-account ops (me/updateMe/changePassword/notificationPrefs) strictly by guard-verified auth.id.',
   },
   {
-    file: 'auth/auth.service.ts',
-    reason: 'auth-register-provision',
-    note: 'TEMP-PHASE2: public registration still exists until Phase 3 removes it; provisions into Center #1 explicitly. Deleted with register in Phase 3.',
+    file: 'auth/identity.service.ts',
+    reason: 'identity-global-lookup',
+    note: 'Global username/email availability + username generation probes (unique system-wide, I8).',
   },
   {
     file: 'auth/auth.service.ts',
@@ -81,13 +76,8 @@ export const SYSTEM_SCOPE_ALLOWLIST: SystemScopeAllowlistEntry[] = [
   },
   {
     file: 'users/users.service.ts',
-    reason: 'users-email-availability',
-    note: 'Global email/pendingEmail availability check (unique system-wide, I8).',
-  },
-  {
-    file: 'users/users.service.ts',
-    reason: 'users-username-check',
-    note: 'Global username availability probe inside user creation (unique system-wide, I8); creation itself stays center-scoped.',
+    reason: 'users-bulk-validation',
+    note: 'Bulk import validation loads the global email/username space (unique system-wide, I8) once; writes stay center-scoped.',
   },
   {
     file: 'videos/videos.service.ts',

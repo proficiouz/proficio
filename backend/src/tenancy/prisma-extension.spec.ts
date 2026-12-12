@@ -186,7 +186,7 @@ describe('PLATFORM_ONLY (Teacher/GalleryImage)', () => {
 describe('GLOBAL (Center)', () => {
   it('center mode reads/writes only the own center', async () => {
     const read: any = await runOp(center, 'Center', 'findUnique', { where: { id: C1 } });
-    expect(read.where).toEqual({ AND: [{ id: C1 }, { id: C1 }] });
+    expect(read.where).toEqual({ id: C1 }); // deduped tenant filter
     await expect(runOp(center, 'Center', 'create', { data: { slug: 'new' } })).rejects.toMatchObject({
       code: 'CROSS_CENTER_WRITE',
     });

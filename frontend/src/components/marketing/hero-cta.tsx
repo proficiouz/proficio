@@ -31,7 +31,7 @@ export function HeroCta({ label }: { label: string }) {
       thickness={1.2}
       followMouse
       proximity={250}
-      onClick={() => router.push("/register")}
+      onClick={() => router.push("/login")}
       className="shadow-lg shadow-brand/20"
     >
       {label}
