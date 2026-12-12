@@ -7,8 +7,8 @@ import { tenantPrismaExtension } from '../tenancy/prisma-extension';
  * the constructor returns the `$extends`ed instance so every existing
  * `this.prisma.<model>` call site keeps working unchanged, now auto-scoped
  * to the current tenant context (and failing closed without one).
- * The unextended (system) behaviour is reached only inside
- * `TenantService.runAsSystem(...)`, which the extension passes through.
+ * The unextended (system) behaviour is reached only inside an allowlisted
+ * TenantService system-scope block, which the extension passes through.
  * Interactive transactions inherit the extension in Prisma 5.22 (verified).
  */
 @Injectable()

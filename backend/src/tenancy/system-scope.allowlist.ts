@@ -60,11 +60,6 @@ export const SYSTEM_SCOPE_ALLOWLIST: SystemScopeAllowlistEntry[] = [
     note: 'PKCE desktop code exchange by hashed code (public callback).',
   },
   {
-    file: 'telegram/telegram-link.service.ts',
-    reason: 'telegram-link-consume',
-    note: 'Consume a Telegram deep-link token by hash (bot, no HTTP context).',
-  },
-  {
     file: 'telegram/telegram-bot.service.ts',
     reason: 'telegram-chat-resolution',
     note: 'Resolve chat -> user for bot updates (Phase 5 scopes handling per center).',
