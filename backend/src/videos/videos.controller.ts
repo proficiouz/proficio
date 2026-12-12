@@ -77,8 +77,12 @@ export class VideosController {
     return this.videos.listPurchases(q);
   }
 
-  /** Muqova rasmi (ochiq, keshlanadi) */
-  @Public()
+  /**
+   * Muqova rasmi (H-5: autentifikatsiyalangan). `<img>` Bearer yubora
+   * olmaydi, lekin thumbnailUrl `/api/backend/...` proxy orqali beriladi —
+   * proxy cookie dan Bearer qo'shadi. pf-tauri videolarni ishlatmaydi.
+   */
+  @ApiBearerAuth()
   @Get(':id/thumbnail')
   thumbnail(@Param('id') id: string, @Res() res: Response) {
     return this.videos.thumbnail(id, res);

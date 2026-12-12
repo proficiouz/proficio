@@ -139,6 +139,11 @@ export class GalleryService {
 
   async image(id: string, res: Response): Promise<void> {
     const item = await this.getOrThrow(id);
+    // H-6: nofaol (yashirilgan) galereya rasmi berilmaydi — ro'yxatdan
+    // olib tashlangan bo'lsa, to'g'ridan-to'g'ri havola ham 404 bo'lsin.
+    if (!item.isActive) {
+      throw new AppException('GALLERY_NOT_FOUND', 'Galereya rasmi topilmadi', 404);
+    }
     if (!item.imageKey || !this.storage.exists(item.imageKey)) {
       throw new AppException('FILE_NOT_FOUND', 'Rasm topilmadi', 404);
     }

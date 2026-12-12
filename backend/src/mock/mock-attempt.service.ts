@@ -287,9 +287,23 @@ export class MockAttemptService {
    * Audio stream dan oldin chaqiriladi. Qayta urinish → 403 AUDIO_REPLAY_BLOCKED.
    */
   async recordAudioPlay(student: AuthUser | undefined, attemptId: string | undefined, groupId: string) {
-    if (!attemptId || !student) return { allowed: true, plays: 0, limited: false };
+    // H-7: xodimlar previewi o'zgarishsiz — ular egasidan qat'i nazar o'tadi
+    // va hisoblagichga yozilmaydi. O'quvchi uchun fail-closed: urinish yo'q,
+    // boshqa o'quvchiniki yoki umuman attemptId/user yo'q bo'lsa — rad etamiz
+    // (avval `{allowed:true}` qaytarilib, replay nazorati chetlab o'tilardi).
+    if (
+      student &&
+      (student.role === 'teacher' || student.role === 'admin' || student.role === 'super_admin')
+    ) {
+      return { allowed: true, plays: 0, limited: false };
+    }
+    if (!attemptId || !student) {
+      throw new AppException('AUDIO_PLAY_DENIED', 'Audio eshitish ruxsati topilmadi', 403);
+    }
     const attempt = await this.prisma.mockAttempt.findUnique({ where: { id: attemptId } });
-    if (!attempt || attempt.studentId !== student.id) return { allowed: true, plays: 0, limited: false };
+    if (!attempt || attempt.studentId !== student.id) {
+      throw new AppException('AUDIO_PLAY_DENIED', 'Audio eshitish ruxsati topilmadi', 403);
+    }
     if (attempt.mode !== 'timed') {
       return { allowed: true, plays: 0, limited: false };
     }

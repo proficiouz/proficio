@@ -192,9 +192,12 @@ const YEAR = now.getFullYear();
   const otherStudentPoints = await call('GET', `/points/${student2.user.id}`, { token: student.accessToken });
   check('student boshqa student ballini ko\'ra olmaydi -> 403', otherStudentPoints.status === 403, otherStudentPoints.json);
 
-  const board = await call('GET', '/points/leaderboard');
-  check('GET /points/leaderboard ochiq + rank', board.json.success && board.json.data[0].rank === 1 && 'points' in board.json.data[0] && 'name' in board.json.data[0], board.json.data[0]);
-  const boardG = await call('GET', `/points/leaderboard?groupId=${groupId}`);
+  // H-4 (Phase 0): leaderboard endi autentifikatsiyalangan — anon 401, token bilan 200
+  const boardAnon = await call('GET', '/points/leaderboard');
+  check('GET /points/leaderboard anon -> 401 (H-4)', boardAnon.status === 401, boardAnon.json);
+  const board = await call('GET', '/points/leaderboard', { token: student.accessToken });
+  check('GET /points/leaderboard auth + rank', board.json.success && board.json.data[0].rank === 1 && 'points' in board.json.data[0] && 'name' in board.json.data[0], board.json.data[0]);
+  const boardG = await call('GET', `/points/leaderboard?groupId=${groupId}`, { token: student.accessToken });
   check('leaderboard?groupId filtri', boardG.json.success && boardG.json.data.length >= 1, boardG.json.data?.length);
 
   console.log('\n== PAYMENTS ==');

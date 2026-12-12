@@ -208,11 +208,21 @@ export class TestsController {
     return this.tests.setQuestionAudio(user, questionId, file);
   }
 
-  /** Savol audiosini oqim bilan olish — demo uchun guest ruxsat, Range qo'llab-quvvatlanadi */
-  @Public()
+  /**
+   * Savol audiosini oqim bilan olish — H-2: `@OptionalAuth` (token bo'lsa
+   * foydalanuvchi, bo'lmasa mehmon). Mehmon faqat demo+active, kirgan
+   * xodim emas foydalanuvchi faqat active test audiosini oladi, xodim —
+   * hammasini. Range qo'llab-quvvatlanadi.
+   */
+  @OptionalAuth()
   @Get('questions/:questionId/audio')
-  questionAudio(@Param('questionId') questionId: string, @Req() req: Request, @Res() res: Response) {
-    return this.tests.streamQuestionAudio(questionId, req, res);
+  questionAudio(
+    @Param('questionId') questionId: string,
+    @CurrentUser() user: AuthUser | undefined,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    return this.tests.streamQuestionAudio(questionId, user, req, res);
   }
 
   /** Savolni tahrirlash */

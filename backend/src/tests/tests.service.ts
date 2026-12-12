@@ -226,18 +226,40 @@ export class TestsService {
     };
   }
 
-  async streamQuestionAudio(questionId: string, req: Request, res: Response) {
+  /**
+   * H-2: ko'rinish tekshiruvi faylga tegishdan oldin.
+   * - anonim (mehmon): faqat `isDemo && isActive` test audiosi;
+   * - autentifikatsiyalangan xodim emas: `isActive` talab qilinadi;
+   * - xodim: hammasiga ruxsat (preview/tahrirlash).
+   * Rad etish mavjudlikni sizdirmaydigan umumiy 404 (`QUESTION_NOT_FOUND`)
+   * qaytaradi. pf-tauri audio ni Bearer bilan fetch qilib blob URL da
+   * o'ynatadi (`fetchAuthenticatedMedia`), web esa `/api/backend` proxy
+   * orqali — shuning uchun endpoint `@OptionalAuth` (controllerda).
+   */
+  async streamQuestionAudio(
+    questionId: string,
+    viewer: AuthUser | undefined,
+    req: Request,
+    res: Response,
+  ) {
     const question = await this.prisma.question.findUnique({
       where: { id: questionId },
       include: { test: { select: { isDemo: true, isActive: true } } },
     });
     if (!question) throw new AppException('QUESTION_NOT_FOUND', 'Savol topilmadi', 404);
+    const isStaff =
+      viewer?.role === 'admin' || viewer?.role === 'super_admin' || viewer?.role === 'teacher';
+    if (!isStaff) {
+      const visible = viewer
+        ? question.test.isActive
+        : question.test.isDemo && question.test.isActive;
+      if (!visible) throw new AppException('QUESTION_NOT_FOUND', 'Savol topilmadi', 404);
+    }
     const qAny = question as any;
     const key: string | null | undefined = qAny.audioUrl;
     if (!key || !testAudioExists(key)) {
       throw new AppException('FILE_NOT_FOUND', 'Audio topilmadi', 404);
     }
-    // Demo test audio is public; non-demo still streams but via same endpoint (auth handled by guard if needed)
     streamTestAudio(key, req, res);
   }
 
@@ -441,6 +463,15 @@ export class TestsService {
     });
     if (!test) throw new AppException('TEST_NOT_FOUND', 'Test topilmadi', 404);
 
+    // H-3: xodim emas foydalanuvchi nofaol testni ko'rmaydi (404, mavjudlik
+    // sizmaydigan umumiy xato). Mehmonlar bu endpointga guard orqali umuman
+    // kira olmaydi (`@OptionalAuth` emas) — demo uchun alohida yo'l bor.
+    const staffViewer =
+      viewer.role === 'admin' || viewer.role === 'super_admin' || viewer.role === 'teacher';
+    if (!staffViewer && !test.isActive) {
+      throw new AppException('TEST_NOT_FOUND', 'Test topilmadi', 404);
+    }
+
     const meta = {
       id: test.id,
       type: test.type,
@@ -452,9 +483,7 @@ export class TestsService {
       sectionQuestionCounts: test.sectionQuestionCounts,
       questionCount: test.questions.length,
     };
-    const isStaff =
-      viewer.role === 'admin' || viewer.role === 'super_admin' || viewer.role === 'teacher';
-    if (!isStaff) return meta;
+    if (!staffViewer) return meta;
     return { ...meta, questions: test.questions };
   }
 
