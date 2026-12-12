@@ -51,7 +51,8 @@ async function login(email, password) {
   return r.json.data;
 }
 
-const today = new Date().toISOString().slice(0, 10);
+// Server day boundary is Asia/Tashkent (main.ts TZ) — UTC date differs late evening.
+const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Tashkent' });
 const now = new Date();
 const MONTH = now.getMonth() + 1;
 const YEAR = now.getFullYear();
