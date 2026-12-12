@@ -6,6 +6,7 @@ import { AccessService } from '../common/access.service';
 import { AppException } from '../common/app.exception';
 import { Paginated } from '../common/pagination';
 import { AuthUser } from '../common/types';
+import { uniqueUsernameFromEmail } from '../common/username.util';
 import { AuthService } from '../auth/auth.service';
 import {
   EMAIL_VERIFY_TTL_MS,
@@ -107,8 +108,14 @@ export class UsersService {
     const initialPoints = await this.settings.getNumber(SETTING_KEYS.initialPoints);
 
     const user = await this.prisma.$transaction(async (tx) => {
+      // TEMP-PHASE1 (§5.7): username from email local part (Phase 3 identity replaces).
+      const username = await uniqueUsernameFromEmail(
+        async (candidate) =>
+          Boolean(await tx.user.findUnique({ where: { username: candidate }, select: { id: true } })),
+        email,
+      );
       const created = await tx.user.create({
-        data: { name: dto.name, email, passwordHash, role: dto.role },
+        data: { name: dto.name, email, username, passwordHash, role: dto.role },
       });
       if (dto.role === 'student') {
         let linkCode = AuthService.generateLinkCode();

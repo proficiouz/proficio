@@ -55,7 +55,8 @@ export class JwtAuthGuard implements CanActivate {
     let user: {
       id: string;
       name: string;
-      email: string;
+      // Phase 1: email nullable in schema (Phase 3 identity); DTOs still require it.
+      email: string | null;
       role: AuthUser['role'];
       isActive: boolean;
       emailVerifiedAt: Date | null;
@@ -94,7 +95,9 @@ export class JwtAuthGuard implements CanActivate {
     req.user = {
       id: user.id,
       name: user.name,
-      email: user.email,
+      // TEMP-PHASE1: AuthUser.email is still string until Phase 3 widens it;
+      // Phase 1 creation flows always set an email, so '' is unreachable in practice.
+      email: user.email ?? '',
       role: user.role,
       studentProfile: user.studentProfile
         ? {

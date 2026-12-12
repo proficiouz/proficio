@@ -416,7 +416,7 @@ export class TelegramMenuService {
 
     const list = debtors
       .slice(0, 20)
-      .map((s) => `   • ${escapeTelegramHtml(s.user.name)} — ${escapeTelegramHtml(s.user.email)} ${label(s.payments[0]?.state ?? 'unpaid')}`)
+      .map((s) => `   • ${escapeTelegramHtml(s.user.name)} — ${escapeTelegramHtml(s.user.email ?? '')} ${label(s.payments[0]?.state ?? 'unpaid')}`)
       .join('\n');
     const more = debtors.length > 20 ? `\n\n<i>…va yana ${debtors.length - 20} ta</i>` : '';
 
