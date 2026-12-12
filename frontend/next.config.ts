@@ -27,6 +27,8 @@ const nextConfig: NextConfig = {
     minimumCacheTTL: 60 * 60 * 24,
     remotePatterns: [
       { protocol: "http", hostname: "localhost", port: "3001" },
+      { protocol: "https", hostname: "api.proficio.uz" },
+      // Legacy API host kept during the domain transition (D1, human H4)
       { protocol: "https", hostname: "apiproficio.trqsh.uz" },
       // picsum.photos fallback for teachers/gallery (kept intentionally)
       { protocol: "https", hostname: "picsum.photos" },
@@ -47,6 +49,8 @@ const nextConfig: NextConfig = {
     proxyClientMaxBodySize: "500mb",
     serverActions: {
       allowedOrigins: [
+        "proficio.uz",
+        // Legacy web host kept during the domain transition (D1, human H4)
         "proficio.trqsh.uz",
       ],
     },

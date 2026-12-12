@@ -21,7 +21,9 @@ export class AppController {
   @Get('desktop-version')
   desktopVersion() {
     return {
-      version: process.env.DESKTOP_LATEST_VERSION?.trim() || '0.1.9',
+      // Default matches backend/.env.example; production sets the real
+      // current pf-tauri release version via DESKTOP_LATEST_VERSION.
+      version: process.env.DESKTOP_LATEST_VERSION?.trim() || '0.2.2',
       downloadUrl: process.env.DESKTOP_DOWNLOAD_URL?.trim() || null,
     };
   }

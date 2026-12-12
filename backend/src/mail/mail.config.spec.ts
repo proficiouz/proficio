@@ -16,7 +16,20 @@ describe('MailConfig', () => {
     'notify@example.com',
   ])('uses the Proficio sender name and preserves the configured address: %s', (from) => {
     const mail = new MailConfig(config({ NODE_ENV: 'test', MAIL_FROM: from }));
-    expect(mail.settings.from).toBe(`Proficio <${from?.includes('example.com') ? 'notify@example.com' : 'no-reply@proficio.trqsh.uz'}>`);
+    // Phase 0 (D1): unset MAIL_FROM defaults to the canonical proficio.uz
+    // sender; an explicitly configured (legacy) address is preserved as-is.
+    const expectedAddress = !from
+      ? 'no-reply@proficio.uz'
+      : from.includes('example.com')
+        ? 'notify@example.com'
+        : 'no-reply@proficio.trqsh.uz';
+    expect(mail.settings.from).toBe(`Proficio <${expectedAddress}>`);
+  });
+
+  it('defaults prod web/public URLs to the canonical proficio.uz hosts', () => {
+    const mail = new MailConfig(config({ NODE_ENV: 'production' }));
+    expect(mail.settings.webUrl).toBe('https://proficio.uz');
+    expect(mail.settings.publicUrl).toBe('https://api.proficio.uz');
   });
 
   it('rejects header injection in a sender display name', () => {

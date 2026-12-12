@@ -50,9 +50,10 @@ services:
       # Override DB host to use compose service name 'postgres' instead of localhost
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in environment or .env file}@postgres:5432/education_center?schema=public
       PORT: 3001
-      # Production domains (permanent: proficio.trqsh.uz).
-      CORS_ORIGIN: https://proficio.trqsh.uz,https://apiproficio.trqsh.uz
-      PUBLIC_URL: https://apiproficio.trqsh.uz
+      # Canonical domains (D1): proficio.uz / api.proficio.uz; legacy
+      # *.trqsh.uz origins stay accepted during the transition (human H1–H4).
+      CORS_ORIGIN: https://proficio.uz,https://api.proficio.uz,https://proficio.trqsh.uz,https://apiproficio.trqsh.uz
+      PUBLIC_URL: https://api.proficio.uz
       NODE_ENV: production
     env_file:
       - ./backend/.env
