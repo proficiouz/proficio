@@ -26,6 +26,7 @@ import { StatsModule } from './stats/stats.module';
 import { GalleryModule } from './gallery/gallery.module';
 import { TeachersModule } from './teachers/teachers.module';
 import { TelegramModule } from './telegram/telegram.module';
+import { TenancyModule } from './tenancy/tenancy.module';
 import { TestsModule } from './tests/tests.module';
 import { UsersModule } from './users/users.module';
 import { VideosModule } from './videos/videos.module';
@@ -38,6 +39,7 @@ import { VideosModule } from './videos/videos.module';
     // Umumiy rate-limit: bitta IP dan daqiqasiga 300 so'rov
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
     PrismaModule,
+    TenancyModule,
     AccessModule,
     AuditModule,
     SettingsModule,

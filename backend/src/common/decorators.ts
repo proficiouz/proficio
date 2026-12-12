@@ -17,6 +17,13 @@ export const ALLOW_UNVERIFIED_KEY = 'allowUnverifiedEmail';
  */
 export const AllowUnverifiedEmail = () => SetMetadata(ALLOW_UNVERIFIED_KEY, true);
 
+export const ALLOW_MUST_CHANGE_KEY = 'allowMustChangePassword';
+/**
+ * Route may be called while `mustChangePassword` is set (Phase 2 §6.4):
+ * GET /auth/me, PATCH /auth/me/password, POST /auth/logout only.
+ */
+export const AllowMustChangePassword = () => SetMetadata(ALLOW_MUST_CHANGE_KEY, true);
+
 export const ROLES_KEY = 'roles';
 /** Endpointga kirishga ruxsat berilgan rollar */
 export const Roles = (...roles: Role[]) => SetMetadata(ROLES_KEY, roles);
