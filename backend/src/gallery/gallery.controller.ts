@@ -31,9 +31,9 @@ export class GalleryController {
     return this.gallery.listPublic();
   }
 
-  /** Admin uchun to'liq ro'yxat (yashirilganlar ham) */
+  /** To'liq ro'yxat (yashirilganlar ham) — platform only (A1) */
   @ApiBearerAuth()
-  @Roles('admin', 'super_admin')
+  @Roles('super_admin')
   @Get('all')
   listAll() {
     return this.gallery.listAll();
@@ -46,10 +46,10 @@ export class GalleryController {
     return this.gallery.image(id, res);
   }
 
-  /** Rasm qo'shish (multipart: image + label/link/alt/sortOrder/isActive) */
+  /** Rasm qo'shish (platform only, A1) */
   @ApiBearerAuth()
   @ApiConsumes('multipart/form-data')
-  @Roles('admin', 'super_admin')
+  @Roles('super_admin')
   @Post()
   @UseInterceptors(FileInterceptor('image', galleryMulterOptions()))
   create(
@@ -60,10 +60,10 @@ export class GalleryController {
     return this.gallery.create(user, dto, file);
   }
 
-  /** Tahrirlash (rasm yangilanishi mumkin) */
+  /** Tahrirlash (platform only, A1) */
   @ApiBearerAuth()
   @ApiConsumes('multipart/form-data')
-  @Roles('admin', 'super_admin')
+  @Roles('super_admin')
   @Patch(':id')
   @UseInterceptors(FileInterceptor('image', galleryMulterOptions()))
   update(
@@ -75,9 +75,9 @@ export class GalleryController {
     return this.gallery.update(user, id, dto, file);
   }
 
-  /** O'chirish */
+  /** O'chirish (platform only, A1) */
   @ApiBearerAuth()
-  @Roles('admin', 'super_admin')
+  @Roles('super_admin')
   @Delete(':id')
   remove(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.gallery.remove(user, id);

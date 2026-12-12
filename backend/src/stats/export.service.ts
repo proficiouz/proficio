@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { AppException } from '../common/app.exception';
 import { toCsv } from '../common/csv.util';
 import { monthRangeUtc } from '../common/date.util';
 import { PrismaService } from '../prisma/prisma.service';
@@ -81,6 +82,13 @@ export class ExportService {
   }
 
   async attendance(groupId: string, month?: string): Promise<string> {
+    // Phase 2: the query-supplied group must exist in the caller's center
+    // (scoped lookup; foreign groups are a generic 404, not an empty CSV).
+    const group = await this.prisma.group.findFirst({
+      where: { id: groupId },
+      select: { id: true },
+    });
+    if (!group) throw new AppException('GROUP_NOT_FOUND', 'Guruh topilmadi', 404);
     const [y, m] = month ? (month.split('-').map(Number) as [number, number]) : [undefined, undefined];
     const { gte, lt } = monthRangeUtc(y, m);
 

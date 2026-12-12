@@ -175,6 +175,38 @@ export class MailOutboxService {
     throw new AppException('TOKEN_GENERATION_FAILED', 'Token yaratib bo‘lmadi', 500);
   }
 
+  /**
+   * One-click unsubscribe by token (moved from MailController in Phase 2).
+   * System-scoped lookup (allowlisted): the token identifies the user before
+   * any tenant context exists; the update then acts on that user only.
+   */
+  async unsubscribe(rawToken?: string): Promise<{ unsubscribed: true }> {
+    return this.tenant.runAsSystem('mail-unsubscribe-lookup', () =>
+      this.unsubscribeInternal(rawToken),
+    );
+  }
+
+  private async unsubscribeInternal(rawToken?: string): Promise<{ unsubscribed: true }> {
+    const token = (rawToken ?? '').trim();
+    if (!token || token.length > 256) {
+      throw new AppException('INVALID_UNSUBSCRIBE_TOKEN', "Havola noto'g'ri", 400);
+    }
+    const user = await this.prisma.user.findUnique({
+      where: { newsUnsubscribeToken: token },
+      select: { id: true, emailNewsOptIn: true },
+    });
+    if (!user) {
+      throw new AppException('INVALID_UNSUBSCRIBE_TOKEN', "Havola noto'g'ri yoki eskirgan", 400);
+    }
+    if (user.emailNewsOptIn) {
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: { emailNewsOptIn: false, newsOptOutAt: new Date() },
+      });
+    }
+    return { unsubscribed: true };
+  }
+
   /** Navbatni har 10 soniyada qayta ishlaydi (bitta jarayon). System-scoped
    *  (allowlisted): the outbox worker is global by design (§6.2/§9.1). */
   @Cron('*/10 * * * * *')

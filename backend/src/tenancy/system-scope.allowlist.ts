@@ -70,14 +70,24 @@ export const SYSTEM_SCOPE_ALLOWLIST: SystemScopeAllowlistEntry[] = [
     note: 'Resolve chat -> user for bot updates (Phase 5 scopes handling per center).',
   },
   {
-    file: 'mail/mail.controller.ts',
+    file: 'mail/mail-outbox.service.ts',
     reason: 'mail-unsubscribe-lookup',
-    note: 'Unsubscribe by token hash lookup, then act on that user only.',
+    note: 'Unsubscribe by token lookup, then act on that user only.',
   },
   {
     file: 'mail/mail-outbox.service.ts',
     reason: 'mail-outbox-worker',
     note: 'Outbox worker + daily cleanup crons are global by design.',
+  },
+  {
+    file: 'users/users.service.ts',
+    reason: 'users-email-availability',
+    note: 'Global email/pendingEmail availability check (unique system-wide, I8).',
+  },
+  {
+    file: 'users/users.service.ts',
+    reason: 'users-username-check',
+    note: 'Global username availability probe inside user creation (unique system-wide, I8); creation itself stays center-scoped.',
   },
   {
     file: 'game/game.service.ts',
