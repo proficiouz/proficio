@@ -148,6 +148,7 @@ export class MockAuthoringService {
   }
 
   async deleteExam(actor: AuthUser, id: string) {
+    await this.assertCanAuthor(actor, id);
     const exam = await this.prisma.mockExam.findUnique({
       where: { id },
       include: { sections: { include: { groups: true } } },
@@ -983,6 +984,9 @@ export class MockAuthoringService {
 
   /** Publish-readiness checklist — nashr oldidan kamchiliklarni ko'rsatadi (bloklamaydi). */
   async readiness(actor: AuthUser, id: string) {
+    // NOTE: no assertCanAuthor here — readiness is a read-only QA check and
+    // updateExam already asserts authorship before calling it for publish.
+    // Visibility (own-center/library) is enforced by the extension on load.
     const exam = await this.prisma.mockExam.findUnique({
       where: { id },
       include: {
