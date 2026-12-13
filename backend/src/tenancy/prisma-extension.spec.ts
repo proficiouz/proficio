@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { applyTenantScoping } from './prisma-extension';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { applyTenantScoping, rlsMode, tenantPrismaExtension } from './prisma-extension';
 import type { TenantContext } from './tenant-context';
 import { runWithTenantContext } from './tenant-context';
 
@@ -247,5 +247,85 @@ describe('DERIVED relation-path filtering', () => {
     expect(read.where).toEqual({ user: { centerId: null } });
     const created: any = await runOp(platform, 'RefreshToken', 'create', { data: { userId: 'super' } });
     expect(created.data).toEqual({ userId: 'super' });
+  });
+});
+
+describe('RLS wrapping (§9.3)', () => {
+  const saved = process.env.RLS_MODE;
+  afterEach(() => {
+    if (saved === undefined) delete process.env.RLS_MODE;
+    else process.env.RLS_MODE = saved;
+  });
+
+  it('rlsMode parses off/shadow/enforce and defaults to off', () => {
+    delete process.env.RLS_MODE;
+    expect(rlsMode()).toBe('off');
+    process.env.RLS_MODE = 'shadow';
+    expect(rlsMode()).toBe('shadow');
+    process.env.RLS_MODE = 'ENFORCE';
+    expect(rlsMode()).toBe('enforce');
+    process.env.RLS_MODE = 'bogus';
+    expect(rlsMode()).toBe('off');
+  });
+
+  function mockClient() {
+    const tx: any = {
+      $executeRawUnsafe: vi.fn(async () => []),
+      user: { findMany: vi.fn(async (args: any) => ({ viaTx: true, args })) },
+    };
+    const client: any = { $transaction: vi.fn(async (fn: any) => fn(tx)) };
+    return { client, tx };
+  }
+
+  it('enforce: wraps in a tx, sets session tenant config, dispatches once on tx', async () => {
+    process.env.RLS_MODE = 'enforce';
+    const { client, tx } = mockClient();
+    const ext: any = tenantPrismaExtension(() => client);
+    const op = ext.query.$allModels.$allOperations;
+    const query = vi.fn(async (a: any) => a);
+
+    const out: any = await runWithTenantContext(center, () =>
+      op({ model: 'User', operation: 'findMany', args: { where: {} }, query }),
+    );
+
+    expect(client.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx.$executeRawUnsafe).toHaveBeenCalledTimes(1);
+    const [, cid, mode, shadowMode] = tx.$executeRawUnsafe.mock.calls[0];
+    expect(cid).toBe(C1);
+    expect(mode).toBe('center');
+    expect(shadowMode).toBe('center');
+    expect(tx.user.findMany).toHaveBeenCalledTimes(1);
+    expect(query).not.toHaveBeenCalled(); // dispatched via tx, not the raw query fn
+    expect(out.viaTx).toBe(true);
+  });
+
+  it('shadow: session mode is shadow with the intended mode preserved', async () => {
+    process.env.RLS_MODE = 'shadow';
+    const { client, tx } = mockClient();
+    const ext: any = tenantPrismaExtension(() => client);
+    const op = ext.query.$allModels.$allOperations;
+
+    await runWithTenantContext(platform, () =>
+      op({ model: 'User', operation: 'findMany', args: {}, query: vi.fn(async (a: any) => a) }),
+    );
+    const [, cid, mode, shadowMode] = tx.$executeRawUnsafe.mock.calls[0];
+    expect(cid).toBe('');
+    expect(mode).toBe('shadow');
+    expect(shadowMode).toBe('platform');
+  });
+
+  it('off: no transaction wrapping, plain scoped dispatch', async () => {
+    delete process.env.RLS_MODE;
+    const { client } = mockClient();
+    const ext: any = tenantPrismaExtension(() => client);
+    const op = ext.query.$allOperations ?? ext.query.$allModels.$allOperations;
+    const query = vi.fn(async (a: any) => a);
+
+    const out: any = await runWithTenantContext(center, () =>
+      op({ model: 'User', operation: 'findMany', args: { where: {} }, query }),
+    );
+    expect(client.$transaction).not.toHaveBeenCalled();
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(out.where).toEqual({ centerId: C1 });
   });
 });
