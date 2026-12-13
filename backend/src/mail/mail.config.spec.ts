@@ -16,20 +16,21 @@ describe('MailConfig', () => {
     'notify@example.com',
   ])('uses the Proficio sender name and preserves the configured address: %s', (from) => {
     const mail = new MailConfig(config({ NODE_ENV: 'test', MAIL_FROM: from }));
-    // Phase 0 (D1): unset MAIL_FROM defaults to the canonical proficio.uz
-    // sender; an explicitly configured (legacy) address is preserved as-is.
+    // Domain correction (2026-12-13): unset MAIL_FROM defaults to the interim
+    // SES-verified trqsh sender (proficio.uz is the CUTOVER target, not live);
+    // an explicitly configured address is preserved as-is.
     const expectedAddress = !from
-      ? 'no-reply@proficio.uz'
+      ? 'no-reply@proficio.trqsh.uz'
       : from.includes('example.com')
         ? 'notify@example.com'
         : 'no-reply@proficio.trqsh.uz';
     expect(mail.settings.from).toBe(`Proficio <${expectedAddress}>`);
   });
 
-  it('defaults prod web/public URLs to the canonical proficio.uz hosts', () => {
+  it('defaults prod web/public URLs to the interim trqsh hosts (pre-CUTOVER)', () => {
     const mail = new MailConfig(config({ NODE_ENV: 'production' }));
-    expect(mail.settings.webUrl).toBe('https://proficio.uz');
-    expect(mail.settings.publicUrl).toBe('https://api.proficio.uz');
+    expect(mail.settings.webUrl).toBe('https://proficio.trqsh.uz');
+    expect(mail.settings.publicUrl).toBe('https://apiproficio.trqsh.uz');
   });
 
   it('rejects header injection in a sender display name', () => {
