@@ -62,6 +62,41 @@ export interface CenterSummary {
   setupCompletedAt: string | null;
 }
 
+/** Phase 4 (§8.1): platform console center row (counts may be absent). */
+export interface PlatformCenter extends CenterSummary {
+  status: string;
+  suspendedAt: string | null;
+  suspendedReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+  counts?: Record<string, number>;
+}
+
+export interface CenterAdminItem {
+  id: string;
+  username: string;
+  name: string;
+  email: string | null;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface CenterCreateResult {
+  center: PlatformCenter;
+  admin: {
+    user: { id: string; username: string; name: string; email: string | null; role: string } | null;
+    credentials: { username: string; temporaryPassword: string };
+  };
+}
+
+/** One issued login shown on the credentials sheet (§8.5). */
+export interface CredentialsEntry {
+  name: string;
+  role: string;
+  username: string;
+  temporaryPassword: string;
+}
+
 export interface PublicUser {
   id: string;
   name: string;
