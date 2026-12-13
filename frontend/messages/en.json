@@ -575,6 +575,20 @@
     "viewCenters": "View centers",
     "totalCenters": "Total centers"
   },
+  "legal": {
+    "eyebrow": "Legal documents",
+    "lastUpdated": "Last updated",
+    "contents": "Contents",
+    "contactTitle": "Questions?",
+    "contactText": "For questions about privacy, terms, or cookies, message us on Telegram or visit our center — we're happy to help.",
+    "footerLegal": "Legal",
+    "privacyTitle": "Privacy Policy",
+    "privacyDesc": "How the Proficio platform collects, uses, and protects personal data.",
+    "termsTitle": "Terms of Service",
+    "termsDesc": "Rules for using the Proficio platform: accounts, student responsibilities, payments, and content.",
+    "cookiesTitle": "Cookie Policy",
+    "cookiesDesc": "Cookies used on the platform: types, lifetimes, and how to manage them."
+  },
   "credentials": {
     "title": "Login credentials",
     "warning": "These passwords are shown only once. Print or download the CSV now — later they can only be recovered via password reset.",

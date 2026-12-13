@@ -68,7 +68,7 @@ export function FloatingNav() {
   return (
     <nav
       aria-label={t("mainNavigation")}
-      className="floating-nav anim-scale-in pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-3 sm:bottom-6"
+      className="floating-nav anim-scale-in pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-3 sm:bottom-6 lg:hidden"
     >
       <div className="floating-nav-inner pointer-events-auto flex max-w-full items-center gap-1 rounded-full border-2 border-fg bg-surface p-1.5 sm:p-2">
         {SECTIONS.map((s, i) => {
