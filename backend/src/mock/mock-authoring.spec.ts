@@ -8,7 +8,7 @@ import { starterSections } from './mock-starter';
 
 function setup() {
   const group = {
-    id: 'group', questions: [{ id: 'existing', number: 1 }],
+    id: 'group', sectionId: 'section-1', questions: [{ id: 'existing', number: 1 }],
     section: { skill: 'reading', exam: { id: 'exam', type: 'ielts_academic', createdById: 'owner', isPublished: false } },
   };
   const tx = {
@@ -62,13 +62,20 @@ describe('atomic block authoring', () => {
     await expect(service.saveGroupContent(actor, 'group', dto)).rejects.toMatchObject({ code: 'MOCK_CONTENT_CONFLICT' });
   });
 
-  it('rejects duplicate numbers locally and across the exam', async () => {
+  it('rejects duplicate numbers locally and across the section (per-paper numbering)', async () => {
     const { service, tx, actor, dto } = setup();
     dto.questions.push({ ...dto.questions[0], id: undefined });
     await expect(service.saveGroupContent(actor, 'group', dto)).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     dto.questions.pop();
     tx.mockQuestion.findMany.mockResolvedValue([{ number: 1 }]);
     await expect(service.saveGroupContent(actor, 'group', dto)).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    // Collision scope is the section, not the whole exam: Reading Q1 and
+    // Listening Q1 must be able to coexist (IELTS papers number 1-40 each).
+    expect(tx.mockQuestion.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ group: { sectionId: 'section-1' } }),
+      }),
+    );
   });
 
   it('requires explicit deletion and does not erase concurrent additions', async () => {
@@ -239,6 +246,20 @@ describe('profile-aware readiness (single-skill publish)', () => {
     const r2 = await noPassage.readiness(actor, 'exam');
     expect(r2.ready).toBe(false);
     expect(r2.items.find((i) => i.key === 'reading_passage')?.ok).toBe(false);
+  });
+
+  it('treats numbers as per-section: reading 1-2 and listening 1-2 are not duplicates', async () => {
+    const service = serviceFor({ ...base, profile: 'practice', sections: [readingSection(), listeningSection()] });
+    const report = await service.readiness(actor, 'exam');
+    expect(report.items.find((i) => i.key === 'duplicate_numbers')?.ok).toBe(true);
+  });
+
+  it('still blocks duplicate numbers within one section', async () => {
+    const dup = readingSection();
+    dup.groups[0].questions = [autoQ(1), autoQ(1)];
+    const service = serviceFor({ ...base, profile: 'practice', sections: [dup] });
+    const report = await service.readiness(actor, 'exam');
+    expect(report.items.find((i) => i.key === 'duplicate_numbers')?.ok).toBe(false);
   });
 
   it('keeps strict blueprint for full_mock (missing writing blocks)', async () => {

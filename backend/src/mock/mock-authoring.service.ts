@@ -577,18 +577,16 @@ export class MockAuthoringService {
     if (invalid.length) throw new AppException('VALIDATION_ERROR', `Invalid question numbers: ${[...new Set(invalid)].join(', ')} (must be 1-200)`, 400);
     const dupInPaste = nums.filter((n, i) => nums.indexOf(n) !== i);
     if (dupInPaste.length) throw new AppException('VALIDATION_ERROR', `Duplicate numbers in pasted text: ${[...new Set(dupInPaste)].join(', ')}`, 400);
-    // Exam-wide duplicate check (existing DB numbers)
-    const sectionRow = await this.prisma.mockSection.findUnique({ where: { id: group.sectionId }, select: { examId: true } });
+    // Per-section duplicate check: IELTS papers number independently
+    // (Reading 1-40, Listening 1-40), so numbers only clash within a section.
     const existingNums = new Set<number>();
-    if (sectionRow) {
-      const allQs = await this.prisma.mockQuestion.findMany({
-        where: { group: { section: { examId: sectionRow.examId } } },
-        select: { number: true },
-      });
-      for (const q of allQs) existingNums.add(q.number);
-      const collisions = nums.filter((n) => existingNums.has(n));
-      if (collisions.length) throw new AppException('VALIDATION_ERROR', `Already used in this exam: ${[...new Set(collisions)].join(', ')}`, 400);
-    }
+    const allQs = await this.prisma.mockQuestion.findMany({
+      where: { group: { sectionId: group.sectionId } },
+      select: { number: true },
+    });
+    for (const q of allQs) existingNums.add(q.number);
+    const collisions = nums.filter((n) => existingNums.has(n));
+    if (collisions.length) throw new AppException('VALIDATION_ERROR', `Already used in this section: ${[...new Set(collisions)].join(', ')}`, 400);
     const isAuto = AUTO_SKILLS.includes(group.section.skill);
     const answers = dto.answers ?? {};
     const missing: number[] = [];
@@ -695,13 +693,13 @@ export class MockAuthoringService {
         throw new AppException('VALIDATION_ERROR', 'Blok ichida savol raqamlari takrorlanmasligi kerak', 400);
       }
       const others = await tx.mockQuestion.findMany({
-        where: { group: { section: { examId: exam.id } }, groupId: { not: groupId }, number: { in: numbers } },
+        where: { group: { sectionId: group.sectionId }, groupId: { not: groupId }, number: { in: numbers } },
         select: { number: true },
       });
       if (others.length) {
         throw new AppException(
           'VALIDATION_ERROR',
-          `Bu savol raqamlari imtihonda ishlatilgan: ${others.map((q) => q.number).join(', ')}`,
+          `Bu savol raqamlari bo‘limda ishlatilgan: ${others.map((q) => q.number).join(', ')}`,
           400,
         );
       }
@@ -779,14 +777,11 @@ export class MockAuthoringService {
     const batchNums = dto.questions.map((q) => q.number);
     const batchDups = batchNums.filter((n, i) => batchNums.indexOf(n) !== i);
     if (batchDups.length) throw new AppException('VALIDATION_ERROR', `Duplicate numbers in batch: ${[...new Set(batchDups)].join(', ')}`, 400);
-    // Exam-wide duplicates
-    const secRow = await this.prisma.mockSection.findUnique({ where: { id: group.sectionId }, select: { examId: true } });
-    if (secRow) {
-      const existing = await this.prisma.mockQuestion.findMany({ where: { group: { section: { examId: secRow.examId } } }, select: { number: true } });
-      const used = new Set(existing.map((x) => x.number));
-      const coll = batchNums.filter((n) => used.has(n));
-      if (coll.length) throw new AppException('VALIDATION_ERROR', `Already used in this exam: ${[...new Set(coll)].join(', ')}`, 400);
-    }
+    // Per-section duplicates (IELTS papers number independently 1-40).
+    const existing = await this.prisma.mockQuestion.findMany({ where: { group: { sectionId: group.sectionId } }, select: { number: true } });
+    const used = new Set(existing.map((x) => x.number));
+    const coll = batchNums.filter((n) => used.has(n));
+    if (coll.length) throw new AppException('VALIDATION_ERROR', `Already used in this section: ${[...new Set(coll)].join(', ')}`, 400);
 
     await this.prisma.mockQuestion.createMany({
       data: dto.questions.map((q, i) => ({
@@ -840,6 +835,18 @@ export class MockAuthoringService {
       wordLimit: dto.wordLimit,
     };
     this.validateQuestion(merged, isAuto, 0);
+
+    // Renumbering must not collide within the same section (per-paper
+    // 1-40 numbering; the same number in another section is fine).
+    if (dto.number !== undefined && dto.number !== question.number) {
+      const clash = await this.prisma.mockQuestion.findMany({
+        where: { group: { sectionId: question.group.sectionId }, id: { not: questionId }, number: dto.number },
+        select: { id: true },
+      });
+      if (clash.length) {
+        throw new AppException('VALIDATION_ERROR', `Bu savol raqami bo‘limda ishlatilgan: ${dto.number}`, 400);
+      }
+    }
 
     const updated = await this.prisma.mockQuestion.update({
       where: { id: questionId },
@@ -1105,9 +1112,11 @@ export class MockAuthoringService {
     let missingKeys = 0;
     let manualBadPoints = 0;
     const ielts = exam.type === 'ielts_academic' || exam.type === 'ielts_general';
-    const seenNumbers = new Map<number, number>();
     let duplicateCount = 0;
     for (const s of exam.sections) {
+      // Numbers duplicate only within a section: each IELTS paper is
+      // numbered 1-40 independently (Reading 1-40 and Listening 1-40 coexist).
+      const seenNumbers = new Map<number, number>();
       const auto = AUTO_SKILLS.includes(s.skill);
       for (const g of s.groups) {
         for (const q of g.questions) {
