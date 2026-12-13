@@ -264,10 +264,13 @@ stretch), and all pf-tauri changes (§10).
 - **Center logo upload (A8)**: implemented on the own-center
   (`/centers/me`) logo endpoint; logo files live under the center prefix
   and are included in storage-usage accounting like other new uploads.
-- **pf-tauri**: identifier login + must-change flow are implemented and
-  the branch has merged to pf-tauri `main` (PR #13); only the
-  release/retirement round remains (H10). Installed builds keep working
-  via the backend `{email,password}` alias until they are retired.
+- **pf-tauri**: identifier login + must-change flow are implemented,
+  merged to pf-tauri `main` (PR #13), and **released as
+  `proficio-app-v0.6.0` (2026-12-13, H10)** on the interim hosts with a
+  rotated updater signing keypair (pubkey in pf-tauri `3b596ca`; old-pubkey
+  installs need one manual reinstall, updates chain from v0.6.0 onward).
+  Older installed builds keep working via the backend
+  `{email,password}` alias until they are retired.
 
 ## Open items carried forward
 
