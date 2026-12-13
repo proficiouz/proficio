@@ -4,6 +4,8 @@ import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import type {
+  BulkUserRow,
+  BulkUsersResult,
   CreateUserInput,
   CreateUserResult,
   EmailCoverage,
@@ -100,6 +102,31 @@ export function useApproveStudent() {
   return useMutation({
     mutationFn: (id: string) => api.patch(`/users/${id}`, { isApproved: true }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["users"] }),
+  });
+}
+
+/** POST /users/bulk — dry-run validation or all-or-nothing commit (§7.5) */
+export function useBulkCreateUsers() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { rows: BulkUserRow[]; dryRun?: boolean; createMissingGroups?: boolean }) =>
+      api.post<BulkUsersResult>("/users/bulk", input),
+    onSuccess: (data) => {
+      if (!data.dryRun) {
+        qc.invalidateQueries({ queryKey: ["users"] });
+        qc.invalidateQueries({ queryKey: ["groups"] });
+      }
+    },
+  });
+}
+
+/** POST /users/:id/reset-password — staff temp-password reset (§7.5) */
+export function useResetUserPassword() {
+  return useMutation({
+    mutationFn: (id: string) =>
+      api.post<{ credentials: { username: string; temporaryPassword: string } }>(
+        `/users/${id}/reset-password`,
+      ),
   });
 }
 

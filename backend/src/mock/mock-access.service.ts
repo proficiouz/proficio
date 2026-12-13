@@ -163,10 +163,14 @@ export class MockAccessService {
   async rejectPurchase(admin: AuthUser, examId: string, userId: string) {
     const purchase = await this.prisma.mockPurchase.findUnique({
       where: { userId_examId: { userId, examId } },
-      include: { exam: { select: { title: true } } },
+      include: { exam: { select: { title: true } }, user: { select: { role: true } } },
     });
     if (!purchase || purchase.status !== 'pending_confirmation') {
       throw new AppException('MOCK_PURCHASE_NOT_PENDING', 'Kutilayotgan xarid topilmadi', 404);
+    }
+    // A5: xaridor faqat o'quvchi bo'lishi mumkin.
+    if (purchase.user.role !== 'student') {
+      throw new AppException('NOT_A_STUDENT', "Xaridor faqat o'quvchi bo'lishi mumkin", 403);
     }
     await this.prisma.mockPurchase.delete({ where: { id: purchase.id } });
     await this.audit.log({
@@ -192,9 +196,13 @@ export class MockAccessService {
     // a foreign userId is a generic 404, never a cross-center purchase row).
     const buyer = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true },
+      select: { id: true, role: true },
     });
     if (!buyer) throw new AppException('USER_NOT_FOUND', 'Foydalanuvchi topilmadi', 404);
+    // A5: xaridor faqat o'quvchi bo'lishi mumkin.
+    if (buyer.role !== 'student') {
+      throw new AppException('NOT_A_STUDENT', "Xaridor faqat o'quvchi bo'lishi mumkin", 403);
+    }
     const purchase = await this.prisma.mockPurchase.upsert({
       where: { userId_examId: { userId, examId } },
       update: { status: 'purchased', confirmedById: admin.id },

@@ -25,7 +25,6 @@ import { MailService } from '../mail/mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { IdentityService } from './identity.service';
-import { SETTING_KEYS, SettingsService } from '../settings/settings.service';
 import {
   ChangePasswordDto,
   DesktopAuthorizeDto,
@@ -72,7 +71,6 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
-    private readonly settings: SettingsService,
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
     private readonly mail: MailService,
@@ -133,7 +131,24 @@ export class AuthService {
     );
   }
 
-  private toPublicUser(user: User & { center?: { id: string; name: string; slug: string } | null }) {
+  private toPublicUser(
+    user: User & {
+      center?: {
+        id: string;
+        name: string;
+        slug: string;
+        status?: string;
+        timezone?: string;
+        locale?: string;
+        phone?: string | null;
+        address?: string | null;
+        telegramUrl?: string | null;
+        instagramUrl?: string | null;
+        logoKey?: string | null;
+        setupCompletedAt?: Date | null;
+      } | null;
+    },
+  ) {
     return {
       id: user.id,
       name: user.name,
@@ -144,7 +159,21 @@ export class AuthService {
       role: user.role,
       mustChangePassword: user.mustChangePassword,
       center: user.center
-        ? { id: user.center.id, name: user.center.name, slug: user.center.slug, logoUrl: null as string | null }
+        ? {
+            id: user.center.id,
+            name: user.center.name,
+            slug: user.center.slug,
+            // Phase 4 (§8.4/§8.6): branding + onboarding wizard read these.
+            status: user.center.status ?? null,
+            timezone: user.center.timezone ?? null,
+            locale: user.center.locale ?? null,
+            phone: user.center.phone ?? null,
+            address: user.center.address ?? null,
+            telegramUrl: user.center.telegramUrl ?? null,
+            instagramUrl: user.center.instagramUrl ?? null,
+            logoUrl: null as string | null,
+            setupCompletedAt: user.center.setupCompletedAt ?? null,
+          }
         : null,
       emailVerificationRequired: this.emailVerificationRequiredFor(user),
       createdAt: user.createdAt,
@@ -224,7 +253,15 @@ export class AuthService {
         where: identifier.includes('@')
           ? { email: { equals: identifier, mode: 'insensitive' } }
           : { username: { equals: identifier, mode: 'insensitive' } },
-        include: { center: { select: { id: true, name: true, slug: true, status: true } } },
+        include: {
+          center: {
+            select: {
+              id: true, name: true, slug: true, status: true, timezone: true, locale: true,
+              phone: true, address: true, telegramUrl: true, instagramUrl: true,
+              logoKey: true, setupCompletedAt: true,
+            },
+          },
+        },
       }),
     );
     if (!user) {
@@ -473,7 +510,15 @@ export class AuthService {
   private async meInternal(auth: AuthUser) {
     const user = await this.prisma.user.findUnique({
       where: { id: auth.id },
-      include: { center: { select: { id: true, name: true, slug: true } } },
+      include: {
+        center: {
+          select: {
+            id: true, name: true, slug: true, status: true, timezone: true, locale: true,
+            phone: true, address: true, telegramUrl: true, instagramUrl: true,
+            logoKey: true, setupCompletedAt: true,
+          },
+        },
+      },
     });
     if (!user) throw new AppException('USER_NOT_FOUND', 'Foydalanuvchi topilmadi', 404);
 

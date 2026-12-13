@@ -5,6 +5,7 @@ import { AuditService } from '../audit/audit.service';
 import { AppException } from '../common/app.exception';
 import { AuthUser } from '../common/types';
 import { PrismaService } from '../prisma/prisma.service';
+import { TenantService } from '../tenancy/tenant.service';
 import { escapeTelegramHtml, TelegramService } from './telegram.service';
 
 @Injectable()
@@ -16,6 +17,7 @@ export class TelegramLinkService {
     private readonly telegram: TelegramService,
     private readonly config: ConfigService,
     private readonly audit: AuditService,
+    private readonly tenant: TenantService,
   ) {}
 
   private hash(token: string): string {
@@ -94,9 +96,21 @@ export class TelegramLinkService {
    * token esa kim ekanini isbotlaydi. Ikkovi birga — ishonchli bog'lanish.
    */
   async consumeToken(token: string, chatId: number): Promise<void> {
+    // Token → foydalanuvchi aniqlash system scope'da (chaqiruvchi bot).
+    // Markaz aniqlangach, attach/audit markaz kontekstida bajariladi (§9.2).
     const row = await this.prisma.telegramLinkToken.findUnique({
       where: { tokenHash: this.hash(token) },
-      include: { user: { select: { id: true, name: true, isActive: true } } },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            isActive: true,
+            centerId: true,
+            center: { select: { status: true, name: true } },
+          },
+        },
+      },
     });
 
     if (!row || row.usedAt || row.expiresAt < new Date()) {
@@ -110,25 +124,46 @@ export class TelegramLinkService {
       await this.telegram.sendPlain(chatId, '❌ Akkaunt bloklangan. Administratsiyaga murojaat qiling.');
       return;
     }
+    if (row.user.center?.status === 'suspended') {
+      await this.telegram.sendPlain(
+        chatId,
+        "❌ Markaz faoliyati to'xtatilgan. Administratorga murojaat qiling.",
+      );
+      return;
+    }
 
-    await this.attach(row.user.id, chatId);
-    await this.prisma.telegramLinkToken.update({
-      where: { id: row.id },
-      data: { usedAt: new Date() },
-    });
+    const doAttach = async (): Promise<void> => {
+      await this.attach(row.user.id, chatId);
+      await this.prisma.telegramLinkToken.update({
+        where: { id: row.id },
+        data: { usedAt: new Date() },
+      });
 
-    await this.telegram.sendPlain(
-      chatId,
-      `✅ <b>Bog'landi!</b>\n\nAkkaunt: <b>${escapeTelegramHtml(row.user.name)}</b>\n\n` +
-        `Endi ball, davomat, to'lov va test natijalari haqidagi xabarlar shu yerga keladi.`,
-    );
-    await this.audit.log({
-      userId: row.user.id,
-      action: 'user.telegram_link',
-      entity: 'user',
-      entityId: row.user.id,
-      newValue: { method: 'deep_link' },
-    });
+      await this.telegram.sendPlain(
+        chatId,
+        `✅ <b>Bog'landi!</b>\n\n` +
+          (row.user.center?.name
+            ? `Markaz: <b>${escapeTelegramHtml(row.user.center.name)}</b>\n\n`
+            : ``) +
+          `Akkaunt: <b>${escapeTelegramHtml(row.user.name)}</b>\n\n` +
+          `Endi ball, davomat, to'lov va test natijalari haqidagi xabarlar shu yerga keladi.`,
+      );
+      await this.audit.log({
+        userId: row.user.id,
+        action: 'user.telegram_link',
+        entity: 'user',
+        entityId: row.user.id,
+        newValue: { method: 'deep_link' },
+      });
+    };
+
+    if (row.user.centerId) {
+      await this.tenant.runInCenter(row.user.centerId, doAttach);
+    } else {
+      // super_admin (centerId NULL): attach system scope'da — chatning
+      // global egalik almashinuvi (attach) butun tizim bo'yicha ishlashi kerak.
+      await doAttach();
+    }
   }
 
   /** Bot /status buyrug'i uchun */

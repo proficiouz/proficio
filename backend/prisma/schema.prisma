@@ -756,6 +756,9 @@ model AuditLog {
   entityId  String?
   oldValue  Json?
   newValue  Json?
+  /// Phase 4 (§8.2): true when the platform owner wrote this row while
+  /// acting on the center (X-Acting-Center), false for the center's own users
+  viaPlatform Boolean @default(false)
   createdAt DateTime @default(now())
 
   @@index([entity, createdAt])

@@ -329,6 +329,7 @@ export class GradingService {
         answers: true,
         test: { include: { questions: true } },
         student: { include: { user: { select: { name: true } } } },
+        center: { select: { name: true } },
       },
     });
     if (!attempt) throw new AppException('ATTEMPT_NOT_FOUND', 'Urinish topilmadi', 404);
@@ -359,6 +360,7 @@ export class GradingService {
     const totalMax = sections.reduce((s, x) => s + x.maxScore, 0);
 
     return {
+      centerName: attempt.center?.name ?? null,
       studentName: attempt.student.user.name,
       testTitle: attempt.test.title,
       testType: attempt.test.type,

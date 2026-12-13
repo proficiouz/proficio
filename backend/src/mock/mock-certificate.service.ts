@@ -10,6 +10,8 @@ const SKILL_LABELS: Record<string, string> = {
 };
 
 export interface MockCertificateData {
+  /** Phase 4 (§8.6): attempt owner's center name; env fallback when absent. */
+  centerName?: string | null;
   studentName: string;
   examTitle: string;
   examType: string;
@@ -35,7 +37,7 @@ export class MockCertificateService {
       doc.on('end', () => resolve(Buffer.concat(chunks))),
     );
 
-    const centerName = this.config.get<string>('CENTER_NAME') ?? "O'quv Markazi";
+    const centerName = data.centerName ?? this.config.get<string>('CENTER_NAME') ?? "O'quv Markazi";
     const pageW = doc.page.width;
     const accent = '#1a4f8b';
 

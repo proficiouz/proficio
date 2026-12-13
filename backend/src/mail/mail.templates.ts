@@ -162,13 +162,15 @@ interface LayoutInput {
   bodyHtml: string;
   footerHtml?: string;
   kind?: 'account' | 'security' | 'news';
+  /** Phase 4 (§8.6): recipient's center name shown under the platform brand. */
+  centerName?: string;
 }
 
 function layout(input: LayoutInput): string {
   const c = COPY[input.locale];
   const labels = input.locale === 'uz'
-    ? { account: 'Hisobingiz uchun', security: 'Hisob xavfsizligi', news: 'Proficio kundaligi', slogan: 'O‘rgan. Isbotla. Yuksal.' }
-    : { account: 'Your Proficio account', security: 'Account security', news: 'The Proficio journal', slogan: 'Learn. Prove. Advance.' };
+    ? { account: 'Hisobingiz uchun', security: 'Hisob xavfsizligi', news: 'Proficio kundaligi', slogan: 'O‘rgan. Isbotla. Yuksal.', center: 'Markaz' }
+    : { account: 'Your Proficio account', security: 'Account security', news: 'The Proficio journal', slogan: 'Learn. Prove. Advance.', center: 'Center' };
   return `<!doctype html>
 <html lang="${input.locale}" xmlns="http://www.w3.org/1999/xhtml">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${escapeHtml(input.title)}</title>
@@ -182,6 +184,7 @@ function layout(input: LayoutInput): string {
 <tr><td bgcolor="#6b8aff" class="mail-pad mail-header" style="padding:36px 40px;border-radius:23px 23px 0 0;border-bottom:2px solid #0a1030;">
 <div style="font-size:32px;line-height:38px;font-weight:800;letter-spacing:-1.5px;color:#0a1030;">${c.brand}<span style="color:#ffe44d;">.</span></div>
 <p style="margin:8px 0 0;font-size:12px;line-height:19px;color:#17234d;">${escapeHtml(c.tagline)}</p>
+${input.centerName ? `<p style="margin:2px 0 0;font-size:12px;line-height:19px;color:#17234d;">${escapeHtml(labels.center)}: <b>${escapeHtml(input.centerName)}</b></p>` : ''}
 </td></tr>
 <tr><td class="mail-pad" style="padding:36px 40px 12px;">
 <p style="margin:0 0 18px;font-size:11px;line-height:18px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#46508c;">${escapeHtml(labels[input.kind ?? 'account'])}</p>
@@ -212,7 +215,7 @@ function renderVerify(locale: MailLocale, vars: MailVars): RenderedMail {
   const body = `<p style="margin:0 0 16px;font-size:16px;line-height:1.65;color:#2c3464;">${escapeHtml(c.greeting(name))}</p>${paragraph(c.verifyBody(hours))}${button(link, c.verifyButton)}${linkFallback(link, c.fallback)}${paragraph(c.ignore)}`;
   return {
     subject: sanitizeSubject(c.verifySubject),
-    html: layout({ locale, title: c.verifyTitle, preheader: c.verifyBody(hours), bodyHtml: body }),
+    html: layout({ locale, title: c.verifyTitle, preheader: c.verifyBody(hours), bodyHtml: body, centerName: v(vars, 'centerName') || undefined }),
     text: `${c.greeting(name)}\n\n${c.verifyBody(hours)}\n\n${link}\n\n${c.ignore}\n\n${c.footer} ${c.contact}`,
   };
 }
@@ -225,7 +228,7 @@ function renderReset(locale: MailLocale, vars: MailVars): RenderedMail {
   const body = `<p style="margin:0 0 16px;font-size:16px;line-height:1.65;color:#2c3464;">${escapeHtml(c.greeting(name))}</p>${paragraph(c.resetBody(minutes))}${button(link, c.resetButton)}${linkFallback(link, c.fallback)}${paragraph(c.ignore)}`;
   return {
     subject: sanitizeSubject(c.resetSubject),
-    html: layout({ locale, title: c.resetTitle, preheader: c.resetBody(minutes), bodyHtml: body }),
+    html: layout({ locale, title: c.resetTitle, preheader: c.resetBody(minutes), bodyHtml: body, centerName: v(vars, 'centerName') || undefined }),
     text: `${c.greeting(name)}\n\n${c.resetBody(minutes)}\n\n${link}\n\n${c.ignore}\n\n${c.footer} ${c.contact}`,
   };
 }
@@ -238,7 +241,7 @@ function renderPasswordChanged(locale: MailLocale, vars: MailVars): RenderedMail
   const body = `<p style="margin:0 0 16px;font-size:16px;line-height:1.65;color:#2c3464;">${escapeHtml(c.greeting(name))}</p>${paragraph(c.passwordBody(time))}${button(link, c.passwordButton)}${linkFallback(link, c.fallback)}`;
   return {
     subject: sanitizeSubject(c.passwordSubject),
-    html: layout({ kind: 'security', locale, title: c.passwordTitle, preheader: c.passwordBody(time), bodyHtml: body }),
+    html: layout({ kind: 'security', locale, title: c.passwordTitle, preheader: c.passwordBody(time), bodyHtml: body, centerName: v(vars, 'centerName') || undefined }),
     text: `${c.greeting(name)}\n\n${c.passwordBody(time)}\n\n${link}\n\n${c.contact}`,
   };
 }
@@ -253,7 +256,7 @@ function renderNewLogin(locale: MailLocale, vars: MailVars): RenderedMail {
   const body = `<p style="margin:0 0 16px;font-size:16px;line-height:1.65;color:#2c3464;">${escapeHtml(c.greeting(name))}</p>${paragraph(locale === 'uz' ? 'Hisobingizga yangi qurilmadan kirildi. Ma’lumotlarni tekshiring. Agar bu siz bo‘lmasangiz, parolingizni darhol tiklang.' : 'We noticed a sign-in from a new device. Review the details below. If this was not you, reset your password immediately.')}${details([[locale === 'uz' ? 'Vaqt' : 'Time', time], [locale === 'uz' ? 'Qurilma' : 'Device', device], [locale === 'uz' ? 'IP manzil' : 'IP address', ip]])}${button(link, c.loginButton)}${linkFallback(link, c.fallback)}`;
   return {
     subject: sanitizeSubject(c.loginSubject),
-    html: layout({ kind: 'security', locale, title: c.loginTitle, preheader: c.loginBody(time, device, ip), bodyHtml: body }),
+    html: layout({ kind: 'security', locale, title: c.loginTitle, preheader: c.loginBody(time, device, ip), bodyHtml: body, centerName: v(vars, 'centerName') || undefined }),
     text: `${c.greeting(name)}\n\n${c.loginBody(time, device, ip)}\n\n${link}\n\n${c.contact}`,
   };
 }
@@ -267,7 +270,7 @@ function renderEmailChanged(locale: MailLocale, vars: MailVars): RenderedMail {
   const body = `<p style="margin:0 0 16px;font-size:16px;line-height:1.65;color:#2c3464;">${escapeHtml(c.greeting(name))}</p>${paragraph(c.changedBody(newEmail, time))}${button(link, c.changedButton)}${linkFallback(link, c.fallback)}`;
   return {
     subject: sanitizeSubject(c.changedSubject),
-    html: layout({ kind: 'security', locale, title: c.changedTitle, preheader: c.changedBody(newEmail, time), bodyHtml: body }),
+    html: layout({ kind: 'security', locale, title: c.changedTitle, preheader: c.changedBody(newEmail, time), bodyHtml: body, centerName: v(vars, 'centerName') || undefined }),
     text: `${c.greeting(name)}\n\n${c.changedBody(newEmail, time)}\n\n${link}\n\n${c.contact}`,
   };
 }
@@ -287,6 +290,7 @@ function renderEmailChangeRequested(locale: MailLocale, vars: MailVars): Rendere
       title: c.changeRequestTitle,
       preheader: c.changeRequestBody(newEmail, time),
       bodyHtml: body,
+      centerName: v(vars, 'centerName') || undefined,
     }),
     text: `${c.greeting(name)}\n\n${c.changeRequestBody(newEmail, time)}\n\n${link}\n\n${c.contact}`,
   };
@@ -313,6 +317,7 @@ function renderNews(locale: MailLocale, vars: MailVars): RenderedMail {
       preheader: title,
       bodyHtml: body,
       footerHtml: unsubscribeHtml,
+      centerName: v(vars, 'centerName') || undefined,
     }),
     text: `${c.greeting(name)}\n\n${title}\n\n${excerpt}\n\n${articleUrl}\n\n${unsubscribeUrl ? `${c.unsubscribe}: ${unsubscribeUrl}\n\n` : ''}${c.contact}`,
   };

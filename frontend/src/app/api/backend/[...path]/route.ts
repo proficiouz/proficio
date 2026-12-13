@@ -28,6 +28,9 @@ const STRIPPED_REQUEST_HEADERS = new Set([
   "content-length",
   "accept-encoding",
   "cookie",
+  // Never trust a client-supplied acting header — it is set below ONLY from
+  // the httpOnly pf_ac cookie (which the act-as route verified via backend).
+  "x-acting-center",
 ]);
 
 const ACCESS_MAX_AGE = 15 * 60;
@@ -44,6 +47,10 @@ function forwardHeaders(req: NextRequest, accessToken?: string): Headers {
     if (!STRIPPED_REQUEST_HEADERS.has(key.toLowerCase())) headers.set(key, value);
   });
   if (accessToken) headers.set("authorization", `Bearer ${accessToken}`);
+  // Phase 4 (§8.2): acting mode — pf_ac cookie -> X-Acting-Center. The
+  // backend re-validates super_admin-only on every request.
+  const actingCenterId = req.cookies.get(COOKIE.acting)?.value;
+  if (actingCenterId) headers.set("x-acting-center", actingCenterId);
   return headers;
 }
 
@@ -196,6 +203,7 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
     response.cookies.set(COOKIE.access, "", sessionCookieOptions(req, 0));
     response.cookies.set(COOKIE.refresh, "", sessionCookieOptions(req, 0));
     response.cookies.set(COOKIE.role, "", sessionCookieOptions(req, 0));
+    response.cookies.set(COOKIE.acting, "", sessionCookieOptions(req, 0));
   }
 
   return response;

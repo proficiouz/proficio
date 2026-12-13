@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Ban, BookOpen, Check, ChevronRight, MailCheck, MailWarning, Plus, Search, Star, Users } from "lucide-react";
+import { Ban, BookOpen, Check, ChevronRight, KeyRound, MailCheck, MailWarning, Plus, Search, Star, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Link } from "@/i18n/navigation";
@@ -21,16 +21,20 @@ import { EmptyState, ErrorState, Skeleton } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/app/page-header";
 import { ExportButton } from "@/components/app/export-button";
 import { UserFormDialog } from "@/components/users/user-form-dialog";
+import { BulkImportLauncher } from "@/components/users/bulk-import-dialog";
+import { CredentialsSheet } from "@/components/users/credentials-sheet";
 import { EmailCoverageCard } from "@/components/users/email-coverage-card";
-import { useStudents, useApproveStudent, useDeactivateUser, useDebouncedValue } from "@/hooks/use-users";
+import { useStudents, useApproveStudent, useDeactivateUser, useDebouncedValue, useResetUserPassword } from "@/hooks/use-users";
 import { useGroups } from "@/hooks/use-groups";
 import { useMe } from "@/hooks/use-me";
-import type { EmailStatusFilter } from "@/lib/types";
+import { ApiError } from "@/lib/api-client";
+import type { CredentialsEntry, EmailStatusFilter } from "@/lib/types";
 
 export function StudentsView() {
   const t = useTranslations("common");
   const ts = useTranslations("student");
   const tst = useTranslations("staff");
+  const tp = useTranslations("platform");
   const { data: me } = useMe();
   const isSuper = me?.user.role === "super_admin";
   const [search, setSearch] = React.useState("");
@@ -44,6 +48,8 @@ export function StudentsView() {
   const groupsQ = useGroups();
   const approve = useApproveStudent();
   const deactivate = useDeactivateUser();
+  const resetPassword = useResetUserPassword();
+  const [credentials, setCredentials] = React.useState<CredentialsEntry[] | null>(null);
 
   const students = data ?? [];
 
@@ -51,6 +57,23 @@ export function StudentsView() {
     approve.mutate(id, {
       onSuccess: () => toast.success(ts("approved")),
       onError: () => toast.error(t("unknownError")),
+    });
+  }
+
+  function onResetPassword(id: string, name: string) {
+    if (!confirm(tp("resetPasswordConfirm"))) return;
+    resetPassword.mutate(id, {
+      onSuccess: (data) =>
+        setCredentials([
+          {
+            name,
+            role: "student",
+            username: data.credentials.username,
+            temporaryPassword: data.credentials.temporaryPassword,
+          },
+        ]),
+      onError: (e) =>
+        toast.error(e instanceof ApiError ? e.message : t("unknownError")),
     });
   }
 
@@ -68,6 +91,7 @@ export function StudentsView() {
         title={t("students")}
         actions={
           <>
+            <BulkImportLauncher />
             <ExportButton path="/stats/export/students" />
             <Button size="sm" onClick={() => setCreateOpen(true)}>
               <Plus />
@@ -172,7 +196,20 @@ export function StudentsView() {
                   </Button>
                 )}
                 {!s.isActive && <Badge variant="danger">{tst("inactive")}</Badge>}
-                {isSuper && s.isActive && s.id !== me?.user.id && (
+                {s.isActive && s.id !== me?.user.id && (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={tp("resetPassword")}
+                    title={tp("resetPassword")}
+                    loading={resetPassword.isPending && resetPassword.variables === s.id}
+                    onClick={() => onResetPassword(s.id, s.name)}
+                    className="shrink-0"
+                  >
+                    <KeyRound />
+                  </Button>
+                )}
+                {(isSuper || me?.user.role === "admin") && s.isActive && s.id !== me?.user.id && (
                   <Button
                     variant="ghost"
                     size="icon-sm"
@@ -198,6 +235,7 @@ export function StudentsView() {
         roleOptions={["student"]}
         groups={groupsQ.data ?? []}
       />
+      <CredentialsSheet credentials={credentials} onClose={() => setCredentials(null)} />
     </div>
   );
 }

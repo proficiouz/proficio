@@ -46,6 +46,57 @@ export type ApiResponse<T> =
 
 /* ── Auth ────────────────────────────────────────────────────────────────── */
 
+/** Phase 4 (§8.1): center payload on /auth/me and /centers/me. */
+export interface CenterSummary {
+  id: string;
+  name: string;
+  slug: string;
+  status: string | null;
+  timezone: string | null;
+  locale: string | null;
+  phone: string | null;
+  address: string | null;
+  telegramUrl: string | null;
+  instagramUrl: string | null;
+  logoUrl: string | null;
+  setupCompletedAt: string | null;
+}
+
+/** Phase 4 (§8.1): platform console center row (counts may be absent). */
+export interface PlatformCenter extends CenterSummary {
+  status: string;
+  suspendedAt: string | null;
+  suspendedReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+  counts?: Record<string, number>;
+}
+
+export interface CenterAdminItem {
+  id: string;
+  username: string;
+  name: string;
+  email: string | null;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface CenterCreateResult {
+  center: PlatformCenter;
+  admin: {
+    user: { id: string; username: string; name: string; email: string | null; role: string } | null;
+    credentials: { username: string; temporaryPassword: string };
+  };
+}
+
+/** One issued login shown on the credentials sheet (§8.5). */
+export interface CredentialsEntry {
+  name: string;
+  role: string;
+  username: string;
+  temporaryPassword: string;
+}
+
 export interface PublicUser {
   id: string;
   name: string;
@@ -58,7 +109,7 @@ export interface PublicUser {
   pendingEmail: string | null;
   role: Role;
   mustChangePassword: boolean;
-  center: { id: string; name: string; slug: string; logoUrl: string | null } | null;
+  center: CenterSummary | null;
   /** True only when the gate applies: verified-email required AND user has an unverified email. */
   emailVerificationRequired: boolean;
   createdAt: string;
@@ -486,6 +537,25 @@ export interface UpdateUserInput {
   isActive?: boolean;
   isApproved?: boolean;
   groupId?: string | null;
+}
+
+/** POST /users/bulk row (CSV headers: name,role,group,parentName,parentKey,email,username) */
+export interface BulkUserRow {
+  name?: string;
+  role?: string;
+  group?: string;
+  parentName?: string;
+  parentKey?: string;
+  email?: string;
+  username?: string;
+}
+
+export interface BulkUsersResult {
+  dryRun: boolean;
+  valid: boolean;
+  errors: Array<{ index: number; message: string }>;
+  created: Array<{ id: string | null; name: string; role: string; username: string }>;
+  credentials: CredentialsEntry[];
 }
 
 /** GET /users/email-coverage */

@@ -49,16 +49,20 @@ export class MailConfig {
   constructor(config: ConfigService) {
     const isProd = config.get<string>('NODE_ENV') === 'production';
     const driver = parseDriver(config.get<string>('MAIL_DRIVER'), isProd);
-    // Phase 0 domain consolidation (D1): canonical proficio.uz / api.proficio.uz.
-    // Legacy *.trqsh.uz hosts remain accepted via CORS/redirects during transition
-    // (human tasks H1–H4) — env vars still override these defaults in production.
-    const configuredFrom = (config.get<string>('MAIL_FROM') ?? '').trim() || 'no-reply@proficio.uz';
+    // Interim domain mode (2026-12-13 domain correction): production runs on
+    // the *.trqsh.uz hosts until the human says "CUTOVER" (docs/DOMAIN_CUTOVER.md).
+    // proficio.uz / api.proficio.uz are the CUTOVER target, not live. Env vars
+    // always override these defaults; CORS keeps both host sets meanwhile.
+    // CUTOVER target: no-reply@proficio.uz, https://proficio.uz, https://api.proficio.uz
+    // Interim MAIL_FROM default uses the SES-verified identity domain
+    // (proficio.trqsh.uz, see docs/aws-ses-email-plan.md).
+    const configuredFrom = (config.get<string>('MAIL_FROM') ?? '').trim() || 'no-reply@proficio.trqsh.uz';
     // Send-only: javob qabul qilinmaydi, shuning uchun Reply-To sukut bo'yicha yo'q.
     const replyTo = (config.get<string>('MAIL_REPLY_TO') ?? '').trim() || null;
     const webUrl = (config.get<string>('WEB_URL') ?? '').trim().replace(/\/+$/, '') ||
-      (isProd ? 'https://proficio.uz' : 'http://localhost:3000');
+      (isProd ? 'https://proficio.trqsh.uz' : 'http://localhost:3000');
     const publicUrl = (config.get<string>('PUBLIC_URL') ?? '').trim().replace(/\/+$/, '') ||
-      (isProd ? 'https://api.proficio.uz' : 'http://localhost:3001');
+      (isProd ? 'https://apiproficio.trqsh.uz' : 'http://localhost:3001');
 
     const fromAddress = configuredFrom.match(/<([^>]+)>/)?.[1] ?? configuredFrom;
     if (!EMAIL_RE.test(fromAddress) || /[\r\n]/.test(configuredFrom)) {

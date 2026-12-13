@@ -40,6 +40,8 @@ const PROTECTED_PREFIXES = [
   "/exam-builder",
   "/videos",
   "/complete-email",
+  "/platform",
+  "/setup",
 ];
 
 /** Login qilgan foydalanuvchi bu sahifalarga qaytmasligi kerak */
@@ -53,11 +55,13 @@ const ROUTE_ROLES: [string, Role[]][] = [
   ["/staff", ["admin", "super_admin"]],
   ["/groups", ["teacher", "admin", "super_admin"]],
   ["/articles", ["admin", "super_admin"]],
-  ["/gallery", ["admin", "super_admin"]],
+  ["/gallery", ["super_admin"]],
   ["/mock", ["student", "teacher", "admin", "super_admin"]],
   ["/exam-builder", ["teacher", "admin", "super_admin"]],
-  ["/settings", ["super_admin"]],
-  ["/audit", ["super_admin"]],
+  ["/settings", ["admin", "super_admin"]],
+  ["/audit", ["admin", "super_admin"]],
+  ["/platform", ["super_admin"]],
+  ["/setup", ["admin", "super_admin"]],
   ["/my", ["student", "parent"]],
   ["/children", ["parent"]],
 ];

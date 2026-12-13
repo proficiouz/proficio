@@ -30,9 +30,13 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3001
-      # Canonical (D1) first, legacy origins kept for the transition period.
-      CORS_ORIGIN: https://proficio.uz,https://api.proficio.uz,https://proficio.trqsh.uz,https://apiproficio.trqsh.uz
-      PUBLIC_URL: https://api.proficio.uz
+      # Interim domains LIVE until CUTOVER (docs/DOMAIN_CUTOVER.md); CORS keeps
+      # BOTH host sets during transition. CUTOVER targets: proficio.uz hosts.
+      CORS_ORIGIN: https://proficio.trqsh.uz,https://apiproficio.trqsh.uz,https://proficio.uz,https://api.proficio.uz
+      PUBLIC_URL: https://apiproficio.trqsh.uz
+      # CUTOVER target: PUBLIC_URL: https://api.proficio.uz
+      WEB_URL: https://proficio.trqsh.uz
+      # CUTOVER target: WEB_URL: https://proficio.uz
   frontend:
     # Loopback-only: tunnel route uses http://localhost:3000.
     ports: !override
@@ -55,8 +59,9 @@ services:
         max-file: "5"
     # Token provisioned once in Cloudflare Zero Trust (Network -> Tunnels).
     # Public hostnames are configured in the dashboard, NOT here:
-    #   proficio.uz           -> http://localhost:3000 (legacy: proficio.trqsh.uz)
-    #   api.proficio.uz       -> http://localhost:3001 (legacy: apiproficio.trqsh.uz)
+    #   proficio.trqsh.uz     -> http://localhost:3000 (interim LIVE)
+    #   apiproficio.trqsh.uz  -> http://localhost:3001 (interim LIVE)
+    #   CUTOVER targets (add routes at cutover): proficio.uz -> :3000, api.proficio.uz -> :3001
     # Host networking: `localhost` in the dashboard routes is the VPS loopback,
     # where the web services above are published.
     network_mode: host

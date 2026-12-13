@@ -22,6 +22,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/feedback";
 import { GroupFormDialog } from "@/components/groups/group-form-dialog";
+import { UserFormDialog } from "@/components/users/user-form-dialog";
 import { AdjustPointsDialog } from "@/components/students/adjust-points-dialog";
 import {
   useAddStudentToGroup,
@@ -42,12 +43,15 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
   const { data: me } = useMe();
   const settingsQ = useSettings();
   const [editOpen, setEditOpen] = React.useState(false);
+  const [createRole, setCreateRole] = React.useState<"student" | "parent" | null>(null);
   const [pointsTarget, setPointsTarget] = React.useState<{ id: string; name: string } | null>(null);
   const [search, setSearch] = React.useState("");
   const debounced = useDebouncedValue(search);
   const picker = useStudents(debounced);
 
   const isOffice = me?.user.role === "admin" || me?.user.role === "super_admin";
+  const canCreateUsers =
+    me?.user.role === "teacher" || me?.user.role === "admin" || me?.user.role === "super_admin";
   const canSeeEmails =
     me?.user.role === "teacher" || me?.user.role === "admin" || me?.user.role === "super_admin";
   const teacherLimit = me?.user.role === "teacher" ? settingsQ.data?.teacherPointLimit : undefined;
@@ -141,6 +145,18 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
           </CardTitle>
         </CardHeader>
         <CardContent>
+          {canCreateUsers && (
+            <div className="mb-3 flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={() => setCreateRole("student")}>
+                <Plus />
+                {t("newStudent")}
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setCreateRole("parent")}>
+                <Plus />
+                {t("newParent")}
+              </Button>
+            </div>
+          )}
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-subtle" />
             <Input
@@ -254,6 +270,25 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
       </Card>
 
       <GroupFormDialog open={editOpen} group={group} onClose={() => setEditOpen(false)} />
+      {createRole && (
+        <UserFormDialog
+          open={!!createRole}
+          onClose={() => setCreateRole(null)}
+          roleOptions={[createRole]}
+          defaultGroupId={group.id}
+          groups={[
+            {
+              id: group.id,
+              name: group.name,
+              teacherId: group.teacherId,
+              teacherName: group.teacherName,
+              schedule: group.schedule,
+              studentsCount: group.students.length,
+              createdAt: group.createdAt,
+            },
+          ]}
+        />
+      )}
       <AdjustPointsDialog
         open={!!pointsTarget}
         onClose={() => setPointsTarget(null)}

@@ -62,7 +62,7 @@ export const SYSTEM_SCOPE_ALLOWLIST: SystemScopeAllowlistEntry[] = [
   {
     file: 'telegram/telegram-bot.service.ts',
     reason: 'telegram-chat-resolution',
-    note: 'Resolve chat -> user for bot updates (Phase 5 scopes handling per center).',
+    note: 'Bot updates (§9.2): system scope resolves chat/token -> user only; handling then runs in runInCenter(user.centerId). Unknown chats and super_admin (centerId NULL) stay system-scoped resolution.',
   },
   {
     file: 'mail/mail-outbox.service.ts',
@@ -87,6 +87,11 @@ export const SYSTEM_SCOPE_ALLOWLIST: SystemScopeAllowlistEntry[] = [
   {
     file: 'game/game.service.ts',
     reason: 'game-rollover',
-    note: 'TEMP-PHASE2: monthly rollover is still global until Phase 5 §9.1 per-center crons.',
+    note: 'Monthly rollover (§9.1): system scope enumerates ACTIVE centers only; each center rolls inside runInCenter with its own settings/timezone. Suspended centers skipped.',
+  },
+  {
+    file: 'centers/centers.service.ts',
+    reason: 'centers-aggregate-stats',
+    note: 'Platform console (§8.1): per-center role counts are aggregate-only stats across centers; all center management itself runs in platform mode.',
   },
 ];

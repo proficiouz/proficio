@@ -1432,3 +1432,23 @@
     transform: none;
   }
 }
+
+/* Phase 4 (§8.5): credentials sheet printing — only the sheet prints. */
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  .credentials-print,
+  .credentials-print * {
+    visibility: visible !important;
+  }
+  .credentials-print {
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    width: 100% !important;
+  }
+  .credentials-card {
+    break-inside: avoid;
+  }
+}
+

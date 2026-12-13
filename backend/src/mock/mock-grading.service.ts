@@ -580,6 +580,7 @@ export class MockGradingService {
       include: {
         exam: { select: { title: true, type: true, level: true } },
         student: { include: { user: { select: { name: true } } } },
+        center: { select: { name: true } },
       },
     });
     if (!attempt) throw new AppException('MOCK_ATTEMPT_NOT_FOUND', 'Urinish topilmadi', 404);
@@ -600,6 +601,7 @@ export class MockGradingService {
       }));
 
     return {
+      centerName: attempt.center?.name ?? null,
       studentName: attempt.student.user.name,
       examTitle: attempt.exam.title,
       examType: attempt.exam.type,

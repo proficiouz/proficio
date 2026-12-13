@@ -119,7 +119,21 @@ export class MailService implements OnModuleInit {
         return { ok: true, skipped: true };
       }
 
-      const rendered = renderMail(input.template, normalizeLocale(input.locale), input.vars);
+      // Phase 4 (§8.6): brand header stays Proficio; the recipient's center
+      // name is shown in the body when known (explicit var or DB lookup).
+      let vars = input.vars;
+      if (!vars.centerName && input.userId) {
+        try {
+          const u = await this.prisma.user.findUnique({
+            where: { id: input.userId },
+            select: { center: { select: { name: true } } },
+          });
+          if (u?.center?.name) vars = { ...vars, centerName: u.center.name };
+        } catch {
+          // Platform mode / missing user — mail goes out without a center line.
+        }
+      }
+      const rendered = renderMail(input.template, normalizeLocale(input.locale), vars);
       const result = await this.deliverRaw({
         to: input.to,
         subject: rendered.subject,

@@ -14,6 +14,9 @@ const StudentDashboard = dynamic(() => import("@/components/dashboard/student-da
 const ParentDashboard = dynamic(() => import("@/components/dashboard/parent-dashboard").then((m) => m.ParentDashboard), {
   loading: () => <div className="h-64 animate-pulse rounded-[12px] bg-border/40" />,
 });
+const PlatformDashboard = dynamic(() => import("@/components/dashboard/platform-dashboard").then((m) => m.PlatformDashboard), {
+  loading: () => <div className="h-64 animate-pulse rounded-[12px] bg-border/40" />,
+});
 
 export default async function DashboardPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -21,8 +24,10 @@ export default async function DashboardPage({ params }: { params: Promise<{ loca
   const role = await getSessionRole();
 
   switch (role) {
-    case "admin":
     case "super_admin":
+      // Phase 4 (§8.3): platform mode -> centers overview; acting -> tenant dashboard.
+      return <PlatformDashboard />;
+    case "admin":
       return <AdminDashboard />;
     case "teacher":
       return <TeacherDashboard />;

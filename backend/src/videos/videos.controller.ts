@@ -123,9 +123,9 @@ export class VideosController {
     return this.videos.update(user, id, dto);
   }
 
-  /** Videoni o'chirish (fayllar bilan birga) */
+  /** Videoni o'chirish (fayllar bilan birga). App. C: center admin — own rows only (extension-scoped); super_admin — platform rows. */
   @ApiBearerAuth()
-  @Roles('super_admin')
+  @Roles('admin', 'super_admin')
   @Delete(':id')
   remove(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.videos.remove(user, id);

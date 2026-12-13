@@ -109,14 +109,47 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * Webhook va polling — ikkalasi ham shu yerga keladi.
-   * TEMP-PHASE2: whole update handling runs system-scoped (allowlisted
-   * chat->user resolution); Phase 5 §9.2 scopes handling per center.
-   * Menu role checks (H-1) still apply inside.
+   * §9.2: system scope faqat chat/token → foydalanuvchi aniqlash uchun.
+   * Bog'langan foydalanuvchining qolgan ishlovi uning markazi kontekstida
+   * (runInCenter) bajariladi; to'xtatilgan markaz foydalanuvchisiga bot
+   * javob bermaydi. Markazi yo'q (super_admin) va noma'lum chatlar system
+   * scope'da qoladi — menu today/debtors aggregatlarini shunda rad etadi.
+   * Menu rol tekshiruvlari (H-1) ichkarida ham qo'llanadi.
    */
   async handleUpdate(update: TgUpdate): Promise<void> {
-    return this.tenant.runAsSystem('telegram-chat-resolution', () =>
-      this.handleUpdateInternal(update),
-    );
+    return this.tenant.runAsSystem('telegram-chat-resolution', async () => {
+      const msg = update.message;
+      if (!msg) return;
+      const chatId = msg.chat.id;
+      const text = (msg.text ?? '').trim();
+
+      // /start <token>: markaz token orqali aniqlanadi — consumeToken
+      // attachni o'zi markaz kontekstida bajaradi (telegram-link.service).
+      if (text.startsWith('/start') && text.slice('/start'.length).trim()) {
+        await this.handleUpdateInternal(update);
+        return;
+      }
+
+      const linked = await this.prisma.user.findFirst({
+        where: { telegramChatId: String(chatId), isActive: true },
+        select: { centerId: true, center: { select: { status: true } } },
+      });
+
+      if (linked?.centerId && linked.center?.status === 'suspended') {
+        await this.telegram.sendPlain(
+          chatId,
+          "❌ Markaz faoliyati to'xtatilgan. Administratorga murojaat qiling.",
+        );
+        return;
+      }
+      if (linked?.centerId) {
+        await this.tenant.runInCenter(linked.centerId, async () =>
+          this.handleUpdateInternal(update),
+        );
+        return;
+      }
+      await this.handleUpdateInternal(update);
+    });
   }
 
   private async handleUpdateInternal(update: TgUpdate): Promise<void> {

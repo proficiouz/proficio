@@ -69,12 +69,16 @@ describe('SettingsService per-center isolation (Phase 2 §6.5)', () => {
     });
   });
 
-  it('system mode falls back to Center #1 (TEMP-PHASE2, Phase 5 per-center crons)', async () => {
+  it('system/anonymous mode throws TENANT_CONTEXT_MISSING (no Center #1 fallback, A3)', async () => {
     const { service, tenant } = setup();
-    const C1 = '00000000-0000-4000-8000-000000000001';
-    await tenant.runInCenter(C1, () => service.setNumber('monthlyFee', 555));
     await expect(
       tenant.runAsSystem('test', () => service.getNumber('monthlyFee')),
-    ).resolves.toBe(555);
+    ).rejects.toMatchObject({ code: 'TENANT_CONTEXT_MISSING' });
+    await expect(
+      tenant.runAnonymous(() => service.getNumber('monthlyFee')),
+    ).rejects.toMatchObject({ code: 'TENANT_CONTEXT_MISSING' });
+    await expect(
+      tenant.runAsSystem('test', () => service.getBandTables()),
+    ).rejects.toMatchObject({ code: 'TENANT_CONTEXT_MISSING' });
   });
 });
