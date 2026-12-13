@@ -124,12 +124,23 @@ BEGIN
     END IF;
 END $$;
 
--- Positive control for the documented Notification exception (see migration
--- 20261214000002 header comment): the platform super_admin (NULL center) can
--- still receive a Center #1 notification, as broadcast "all" requires today.
-INSERT INTO "Notification" ("id", "centerId", "userId", "type", "text")
-VALUES ('c0000000-0000-4000-8000-000000000098',
-        '00000000-0000-4000-8000-000000000001',
-        'a0000000-0000-4000-8000-000000000001',
-        'announcement', 'platform notification control');
-DELETE FROM "Notification" WHERE "id" = 'c0000000-0000-4000-8000-000000000098';
+-- A6 strict Notification trigger (migration 20261214000004): a Center #1
+-- notification FOR the platform super_admin (NULL center) must be rejected
+-- (Appendix A.2 lib=false). No app flow targets super_admin recipients.
+DO $$
+DECLARE
+    rejected boolean := false;
+BEGIN
+    BEGIN
+        INSERT INTO "Notification" ("id", "centerId", "userId", "type", "text")
+        VALUES ('c0000000-0000-4000-8000-000000000098',
+                '00000000-0000-4000-8000-000000000001',
+                'a0000000-0000-4000-8000-000000000001',
+                'announcement', 'platform notification control');
+    EXCEPTION WHEN check_violation THEN
+        rejected := true;
+    END;
+    IF NOT rejected THEN
+        RAISE EXCEPTION 'assert: Notification for NULL-center user was NOT rejected by trigger';
+    END IF;
+END $$;

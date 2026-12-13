@@ -113,11 +113,18 @@ describe('schema coverage — DERIVED paths and triggers (Phase 2 §11.2)', () =
     }
   });
 
-  it('all 20 Appendix A.2 same-center triggers exist in the Phase 1 migration', () => {
+  it('all 20 Appendix A.2 same-center triggers exist (Notification redefined strict in 0004)', () => {
     const sql = readFileSync(
       join(
         process.cwd(),
         'prisma/migrations/20261214000002_multicenter_constraints/migration.sql',
+      ),
+      'utf8',
+    );
+    const sql4 = readFileSync(
+      join(
+        process.cwd(),
+        'prisma/migrations/20261214000004_multicenter_notification_trigger_strict/migration.sql',
       ),
       'utf8',
     );
@@ -138,8 +145,8 @@ describe('schema coverage — DERIVED paths and triggers (Phase 2 §11.2)', () =
       ['trg_mockattempt_student_same_center', 'MockAttempt', 'studentId', 'StudentProfile', 'userId', 'false'],
       ['trg_videopurchase_user_same_center', 'VideoPurchase', 'userId', 'User', 'id', 'false'],
       ['trg_mockpurchase_user_same_center', 'MockPurchase', 'userId', 'User', 'id', 'false'],
-      // lib=true: documented Notification exception for super_admin recipients
-      ['trg_notification_user_same_center', 'Notification', 'userId', 'User', 'id', 'true'],
+      // A6: Notification exception removed — strict lib=false in migration 0004
+      ['trg_notification_user_same_center', 'Notification', 'userId', 'User', 'id', 'false'],
       ['trg_testattempt_test_same_center', 'TestAttempt', 'testId', 'Test', 'id', 'true'],
       ['trg_mockattempt_exam_same_center', 'MockAttempt', 'examId', 'MockExam', 'id', 'true'],
       ['trg_videopurchase_video_same_center', 'VideoPurchase', 'videoId', 'VideoLesson', 'id', 'true'],
@@ -147,11 +154,15 @@ describe('schema coverage — DERIVED paths and triggers (Phase 2 §11.2)', () =
       ['trg_newsemailcampaign_article_same_center', 'NewsEmailCampaign', 'articleId', 'Article', 'id', 'true'],
     ];
     for (const [name, child, col, parent, pk, lib] of expected) {
-      expect(sql, name).toContain(`CREATE TRIGGER "${name}"`);
-      expect(sql, `${name} child`).toContain(`ON "${child}"`);
-      expect(sql, `${name} args`).toContain(
+      // Notification trigger was dropped+recreated in 20261214000004 (A6);
+      // its effective definition is the later migration.
+      const source = name === 'trg_notification_user_same_center' ? sql4 : sql;
+      expect(source, name).toContain(`CREATE TRIGGER "${name}"`);
+      expect(source, `${name} child`).toContain(`ON "${child}"`);
+      expect(source, `${name} args`).toContain(
         `pf_assert_same_center('${col}', '${parent}', '${pk}', '${lib}')`,
       );
     }
+    expect(sql4).toContain('DROP TRIGGER IF EXISTS "trg_notification_user_same_center"');
   });
 });
