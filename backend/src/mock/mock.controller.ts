@@ -304,7 +304,11 @@ export class MockController {
     @Res() res: Response,
   ) {
     // Exam strict (qaror #4): bir marta eshitish — stream dan oldin hisoblagich.
-    if (attemptId && user) {
+    // H-7 (A4): har qanday autentifikatsiyalangan foydalanuvchi uchun chaqiramiz —
+    // xodimlar previewi xizmat ichida o'tadi, attemptId'siz o'quvchi 403 oladi
+    // (avval attemptId tashlab yuborish nazoratni chetlab o'tardi).
+    // Anonim (!user) yo'l tegilmaydi — demo gating streamMedia ichida.
+    if (user) {
       await this.attempts.recordAudioPlay(user, attemptId, groupId);
     }
     return this.authoring.streamMedia(user, groupId, 'audio', req, res);
