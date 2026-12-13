@@ -365,6 +365,25 @@ describe('platform own-account token flows (reset/verify)', () => {
     expect(seenModes).toContain('system');
   });
 
+  it('me() for an acting super_admin runs system-scoped (own NULL-center row stays visible)', async () => {
+    const prisma = basePrisma();
+    const made = makeService(prisma);
+    const seenModes: string[] = [];
+    prisma.user.findUnique.mockImplementation(async () => {
+      seenModes.push(made.tenant.current()?.mode ?? 'none');
+      return makeUser({ role: 'super_admin', centerId: null, center: null });
+    });
+    (prisma as any).notification = { count: vi.fn().mockResolvedValue(0) };
+
+    const out: any = await made.tenant.runInCenter(
+      '00000000-0000-4000-8000-000000000001',
+      async () => made.service.me({ id: 'u1' } as never),
+      { actorIsPlatform: true },
+    );
+    expect(out.user.username).toBe('proficio.ali');
+    expect(seenModes).toContain('system');
+  });
+
   it('resetPassword still runs in center context for center users', async () => {
     const prisma = basePrisma();
     prisma.user.findUnique.mockResolvedValue(makeUser());

@@ -295,6 +295,16 @@ describe.skipIf(!INTEGRATION_URL)('tenant isolation (integration, §11.5)', () =
     const emailsB = actingB.json.data.map((u: any) => u.email);
     expect(emailsB).toContain('student@b.test');
     expect(emailsB).not.toContain('student@a.test');
+
+    // Acting super_admin's OWN account stays readable (regression: me 404'd
+    // because the center scoping hid the NULL-center row).
+    const actingMe = await api('GET', '/auth/me', {
+      token: tokens.super.accessToken,
+      headers: { 'x-acting-center': A },
+    });
+    expect(actingMe.status).toBe(200);
+    expect(actingMe.json.data.user.username).toBe('platform.root');
+    expect(actingMe.json.data.user.role).toBe('super_admin');
   });
 
   it('non-super sending X-Acting-Center is ignored', async () => {

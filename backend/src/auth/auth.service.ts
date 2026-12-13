@@ -99,14 +99,21 @@ export class AuthService {
    * reliably survive threadpool awaits (bcrypt) mid-handler.
    */
   /**
-   * Platform-mode own-account operations (me/updateMe/changePassword/
-   * notificationPrefs): the platform super_admin has no center, so USER/
-   * DIRECT models throw 409 by design — but their OWN account must stay
+   * Platform / acting own-account operations (me/updateMe/changePassword/
+   * notificationPrefs): the platform super_admin has no center of their
+   * own, so USER/DIRECT models throw 409 (platform) or hide the
+   * NULL-center row (acting) by design — but their OWN account must stay
    * readable/writable. Runs system-scoped strictly by the guard-verified
    * auth.id (allowlisted 'auth-me-platform').
    */
   private ownAccount<T>(fn: () => Promise<T>): Promise<T> {
-    if (this.tenant.current()?.mode === 'platform') {
+    const ctx = this.tenant.current();
+    // Acting platform owner (center mode + actorIsPlatform): own-account
+    // rows belong to the NULL-center super_admin, which the center-scoped
+    // extension hides (GET /auth/me returned 404 USER_NOT_FOUND while
+    // acting, breaking the whole app shell). Same system-scope treatment
+    // as pure platform mode, strictly by guard-verified auth.id.
+    if (ctx?.mode === 'platform' || (ctx?.mode === 'center' && ctx.actorIsPlatform)) {
       return this.tenant.runAsSystem('auth-me-platform', fn);
     }
     return fn();
