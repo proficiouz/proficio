@@ -51,6 +51,21 @@ describe('CentersService platform-mode assertion (§8.1)', () => {
     ).rejects.toMatchObject({ code: 'CENTER_CONTEXT_REQUIRED', status: 409 });
   });
 
+  it('listAdmins returns center admins in platform mode only', async () => {
+    const tenant = new TenantService();
+    const admins = [{ id: 'a1', username: 'x.admin', name: 'A', email: null, isActive: true, createdAt: new Date() }];
+    const prisma = {
+      center: { findUnique: vi.fn().mockResolvedValue({ id: 'c1' }) },
+      user: { findMany: vi.fn().mockResolvedValue(admins) },
+    };
+    const service = new CentersService(prisma as never, tenant, {} as never, {} as never);
+    const out = await tenant.runPlatform(() => service.listAdmins('c1'));
+    expect(out).toEqual(admins);
+    await expect(
+      tenant.runInCenter('c1', async () => service.listAdmins('c1')),
+    ).rejects.toMatchObject({ code: 'CENTER_CONTEXT_REQUIRED', status: 409 });
+  });
+
   it('list rejects non-platform contexts', async () => {
     const { service, tenant } = setup();
     await expect(

@@ -46,6 +46,7 @@ export const ROUTE_TENANCY_MANIFEST: Record<string, RouteTenancyEntry> = {
   'POST /v1/centers/:id/suspend': { class: 'PLATFORM_ONLY' },
   'POST /v1/centers/:id/resume': { class: 'PLATFORM_ONLY' },
   'POST /v1/centers/:id/admins': { class: 'PLATFORM_ONLY' },
+  'GET /v1/centers/:id/admins': { class: 'PLATFORM_ONLY' },
   'POST /v1/centers/:id/admins/:userId/reset-password': { class: 'PLATFORM_ONLY' },
   'GET /v1/centers/slug-preview': { class: 'PLATFORM_ONLY' },
   'GET /v1/centers/me': { class: 'AUTH_CENTER' },

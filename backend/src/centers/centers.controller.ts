@@ -96,6 +96,12 @@ export class CentersController {
     return this.centers.createAdmin(user, id, dto);
   }
 
+  @Get(':id/admins')
+  @Roles('super_admin')
+  listAdmins(@Param('id') id: string) {
+    return this.centers.listAdmins(id);
+  }
+
   @Post(':id/admins/:userId/reset-password')
   @Roles('super_admin')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })

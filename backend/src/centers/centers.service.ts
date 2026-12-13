@@ -354,6 +354,26 @@ export class CentersService {
     return { user, credentials: { username, temporaryPassword } };
   }
 
+  /** Admins of a center for the platform detail page (aggregate read). */
+  async listAdmins(centerId: string) {
+    this.assertPlatform();
+    await this.getCenterRow(centerId);
+    return this.tenant.runAsSystem('centers-aggregate-stats', async () =>
+      this.prisma.user.findMany({
+        where: { centerId, role: 'admin' },
+        select: {
+          id: true,
+          username: true,
+          name: true,
+          email: true,
+          isActive: true,
+          createdAt: true,
+        },
+        orderBy: { createdAt: 'asc' },
+      }),
+    );
+  }
+
   async resetAdminPassword(actor: AuthUser, centerId: string, userId: string) {
     this.assertPlatform();
     await this.getCenterRow(centerId);
