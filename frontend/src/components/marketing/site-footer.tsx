@@ -6,11 +6,12 @@ import { Reveal } from "./reveal";
 
 export function SiteFooter() {
   const t = useTranslations("marketing");
+  const tl = useTranslations("legal");
   return (
     <footer className="site-footer section-ink">
       <div className="site-container pt-16 pb-28 sm:pt-20 sm:pb-32">
         <Reveal>
-          <div className="grid gap-12 border-b border-current/20 pb-14 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr]">
+          <div className="grid gap-12 border-b border-current/20 pb-14 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
             <div>
               <Link href="/" className="text-4xl font-extrabold tracking-tight">
                 Proficio<span className="text-highlight">.</span>
@@ -35,6 +36,23 @@ export function SiteFooter() {
                   <li key={item.key}>
                     <Link href={item.href} className="footer-link">
                       {t(item.key)}
+                      <ArrowUpRight className="size-4" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <h3 className="section-eyebrow opacity-50">{tl("footerLegal")}</h3>
+              <ul className="mt-5 space-y-3">
+                {[
+                  { href: "/privacy", key: "privacyTitle" },
+                  { href: "/terms", key: "termsTitle" },
+                  { href: "/cookies", key: "cookiesTitle" },
+                ].map((item) => (
+                  <li key={item.key}>
+                    <Link href={item.href} className="footer-link">
+                      {tl(item.key)}
                       <ArrowUpRight className="size-4" />
                     </Link>
                   </li>

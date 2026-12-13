@@ -575,6 +575,20 @@
     "viewCenters": "Markazlarni ko'rish",
     "totalCenters": "Jami markazlar"
   },
+  "legal": {
+    "eyebrow": "Huquqiy hujjatlar",
+    "lastUpdated": "Yangilangan sana",
+    "contents": "Mundarija",
+    "contactTitle": "Savollaringiz bormi?",
+    "contactText": "Maxfiylik, shartlar yoki cookie'lar bo'yicha savollaringiz uchun bizga Telegram orqali yozing yoki markazimizga tashrif buyuring — yordam berishdan mamnunmiz.",
+    "footerLegal": "Huquqiy",
+    "privacyTitle": "Maxfiylik siyosati",
+    "privacyDesc": "Proficio platformasi shaxsiy ma'lumotlarni qanday yig'ishi, ishlatishi va himoya qilishi haqida.",
+    "termsTitle": "Foydalanish shartlari",
+    "termsDesc": "Proficio platformasidan foydalanish qoidalari: akkauntlar, o'quvchilar majburiyatlari, to'lovlar va kontent.",
+    "cookiesTitle": "Cookie siyosati",
+    "cookiesDesc": "Platformada ishlatiladigan cookie'lar: turlari, muddatlari va ularni boshqarish usullari."
+  },
   "credentials": {
     "title": "Kirish ma'lumotlari",
     "warning": "Bu parollar faqat bir marta ko'rsatiladi. Hozir chop eting yoki CSV yuklab oling — keyin faqat parolni tiklash orqali qayta olinadi.",
