@@ -87,6 +87,22 @@ export async function clearSessionCookies(req?: RequestLike) {
   jar.set(COOKIE.access, "", sessionCookieOptions(req, 0));
   jar.set(COOKIE.refresh, "", sessionCookieOptions(req, 0));
   jar.set(COOKIE.role, "", sessionCookieOptions(req, 0));
+  jar.set(COOKIE.acting, "", sessionCookieOptions(req, 0));
+}
+
+/** Phase 4 (§8.2): acting-mode cookie helpers (server-side only). */
+export async function getActingCenterId(): Promise<string | undefined> {
+  return (await cookies()).get(COOKIE.acting)?.value;
+}
+
+export async function setActingCenterCookie(centerId: string, req?: RequestLike) {
+  const jar = await cookies();
+  jar.set(COOKIE.acting, centerId, sessionCookieOptions(req, REFRESH_MAX_AGE));
+}
+
+export async function clearActingCenterCookie(req?: RequestLike) {
+  const jar = await cookies();
+  jar.set(COOKIE.acting, "", sessionCookieOptions(req, 0));
 }
 
 export async function getAccessToken(): Promise<string | undefined> {

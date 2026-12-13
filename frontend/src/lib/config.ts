@@ -44,4 +44,7 @@ export const COOKIE = {
   access: "pf_at",
   refresh: "pf_rt",
   role: "pf_role",
+  /** Phase 4 (§8.2): super_admin acting-mode center id (httpOnly; the
+   *  backend proxy turns it into the X-Acting-Center header). */
+  acting: "pf_ac",
 } as const;

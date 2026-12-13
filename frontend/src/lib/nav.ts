@@ -1,6 +1,7 @@
 import {
   Bell,
   BookOpen,
+  Building2,
   CalendarCheck,
   ClipboardCheck,
   GraduationCap,
@@ -46,14 +47,15 @@ const NAV: NavItem[] = [
   { href: "/exam-builder", key: "examBuilder", icon: SquarePen, roles: STAFF },
   { href: "/videos", key: "videos", icon: PlaySquare, roles: ALL },
   { href: "/articles", key: "articles", icon: Newspaper, roles: OFFICE },
-  { href: "/gallery", key: "gallery", icon: Images, roles: OFFICE },
+  { href: "/gallery", key: "gallery", icon: Images, roles: SUPER },
+  { href: "/platform/centers", key: "platformCenters", icon: Building2, roles: SUPER },
   { href: "/leaderboard", key: "leaderboard", icon: Trophy, roles: ["student", "teacher"], mobile: true },
   { href: "/children", key: "children", icon: GraduationCap, roles: ["parent"], mobile: true },
   // Eslatma: notifications ataylab primary emas — AppTopbar'dagi qo'ng'iroqcha
   // (NotificationsBell) barcha viewport'larda mavjud, slotni keraksiz egallamasin.
   { href: "/notifications", key: "notifications", icon: Bell, roles: ALL },
-  { href: "/settings", key: "settings", icon: Settings, roles: SUPER },
-  { href: "/audit", key: "audit", icon: ScrollText, roles: SUPER },
+  { href: "/settings", key: "settings", icon: Settings, roles: OFFICE },
+  { href: "/audit", key: "audit", icon: ScrollText, roles: OFFICE },
 ];
 
 export function navForRole(role: Role): NavItem[] {

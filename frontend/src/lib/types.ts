@@ -46,6 +46,22 @@ export type ApiResponse<T> =
 
 /* ── Auth ────────────────────────────────────────────────────────────────── */
 
+/** Phase 4 (§8.1): center payload on /auth/me and /centers/me. */
+export interface CenterSummary {
+  id: string;
+  name: string;
+  slug: string;
+  status: string | null;
+  timezone: string | null;
+  locale: string | null;
+  phone: string | null;
+  address: string | null;
+  telegramUrl: string | null;
+  instagramUrl: string | null;
+  logoUrl: string | null;
+  setupCompletedAt: string | null;
+}
+
 export interface PublicUser {
   id: string;
   name: string;
@@ -58,7 +74,7 @@ export interface PublicUser {
   pendingEmail: string | null;
   role: Role;
   mustChangePassword: boolean;
-  center: { id: string; name: string; slug: string; logoUrl: string | null } | null;
+  center: CenterSummary | null;
   /** True only when the gate applies: verified-email required AND user has an unverified email. */
   emailVerificationRequired: boolean;
   createdAt: string;

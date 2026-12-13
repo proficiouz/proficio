@@ -505,7 +505,13 @@
     "examBuilder": "Imtihon konstruktori",
     "collapseSidebar": "Yon panelni yig‘ish",
     "expandSidebar": "Yon panelni ochish",
-    "more": "Yana"
+    "more": "Yana",
+    "platformCenters": "Platforma markazlari"
+  },
+  "platform": {
+    "actingAs": "Siz {center} markazi sifatida ishlamoqdasiz",
+    "exitActing": "Chiqish",
+    "suspended": "To'xtatilgan"
   },
   "roles": {
     "super_admin": "Super admin",

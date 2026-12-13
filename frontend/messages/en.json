@@ -505,7 +505,13 @@
     "examBuilder": "Exam Builder",
     "collapseSidebar": "Collapse sidebar",
     "expandSidebar": "Expand sidebar",
-    "more": "More"
+    "more": "More",
+    "platformCenters": "Platform centers"
+  },
+  "platform": {
+    "actingAs": "Acting as {center}",
+    "exitActing": "Exit",
+    "suspended": "Suspended"
   },
   "roles": {
     "super_admin": "Super admin",
