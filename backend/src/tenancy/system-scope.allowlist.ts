@@ -87,6 +87,6 @@ export const SYSTEM_SCOPE_ALLOWLIST: SystemScopeAllowlistEntry[] = [
   {
     file: 'game/game.service.ts',
     reason: 'game-rollover',
-    note: 'TEMP-PHASE2: monthly rollover is still global until Phase 5 §9.1 per-center crons.',
+    note: 'Monthly rollover (§9.1): system scope enumerates ACTIVE centers only; each center rolls inside runInCenter with its own settings/timezone. Suspended centers skipped.',
   },
 ];

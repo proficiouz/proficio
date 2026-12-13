@@ -38,6 +38,23 @@ export class GameService implements OnModuleInit {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   }
 
+  /** Davr kaliti berilgan timezone bo'yicha (markazning Center.timezone). */
+  static periodKeyInTz(d = new Date(), timeZone: string): string {
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone,
+        year: 'numeric',
+        month: '2-digit',
+      }).formatToParts(d);
+      const year = parts.find((p) => p.type === 'year')?.value;
+      const month = parts.find((p) => p.type === 'month')?.value;
+      if (year && month) return `${year}-${month}`;
+    } catch {
+      // Noto'g'ri timezone — server-local kalitga tushamiz.
+    }
+    return GameService.periodKey(d);
+  }
+
   private static parsePeriod(key: string): { year: number; month: number } {
     const [year, month] = key.split('-').map(Number);
     return { year, month };
@@ -65,23 +82,48 @@ export class GameService implements OnModuleInit {
   /**
    * pointsPeriod joriy oydan farq qiladigan barcha o'quvchilarni arxivlab reset qiladi.
    * Idempotent — bir necha marta chaqirilsa ham xavfsiz (upsert + shartli update).
-   * TEMP-PHASE2: cron/init entry runs system-scoped (allowlisted) until
-   * Phase 5 §9.1 makes rollover per-center.
+   *
+   * §9.1 per-center rollover: system scope is used ONLY to enumerate active
+   * centers; each center's students are rolled inside runInCenter with that
+   * center's settings and timezone period. Suspended centers are skipped.
+   * One center (or student) failing must not abort the rest.
    */
   async rolloverStale(): Promise<number> {
-    return this.tenant.runAsSystem('game-rollover', () => this.rolloverStaleInternal());
+    return this.tenant.runAsSystem('game-rollover', async () => {
+      const centers = await this.prisma.center.findMany({
+        where: { status: 'active' },
+        select: { id: true, timezone: true },
+      });
+      let rolled = 0;
+      for (const center of centers) {
+        try {
+          rolled += await this.tenant.runInCenter(center.id, async () =>
+            this.rolloverCenter(center.id, center.timezone),
+          );
+        } catch (e) {
+          this.logger.error(`Oylik reset markazda bajarilmadi (${center.id}): ${String(e)}`);
+        }
+      }
+      return rolled;
+    });
   }
 
-  private async rolloverStaleInternal(): Promise<number> {
-    const current = GameService.periodKey();
+  private async rolloverCenter(centerId: string, timeZone: string): Promise<number> {
+    const current = GameService.periodKeyInTz(new Date(), timeZone);
     const stale = await this.prisma.studentProfile.findMany({
       where: { OR: [{ pointsPeriod: { not: current } }, { pointsPeriod: null }] },
       select: { userId: true },
     });
     let rolled = 0;
     for (const s of stale) {
-      const done = await this.prisma.$transaction((tx) => this.ensureCurrentPeriod(tx, s.userId));
-      if (done) rolled++;
+      try {
+        const done = await this.prisma.$transaction((tx) =>
+          this.ensureCurrentPeriod(tx, s.userId, current),
+        );
+        if (done) rolled++;
+      } catch (e) {
+        this.logger.error(`Oylik reset o'quvchida bajarilmadi (${centerId}/${s.userId}): ${String(e)}`);
+      }
     }
     return rolled;
   }
@@ -97,13 +139,24 @@ export class GameService implements OnModuleInit {
   async ensureCurrentPeriod(
     client: Prisma.TransactionClient,
     studentUserId: string,
+    periodOverride?: string,
   ): Promise<boolean> {
-    const current = GameService.periodKey();
     const student = await client.studentProfile.findUnique({
       where: { userId: studentUserId },
       select: { userId: true, centerId: true, pointsPeriod: true, currentPoints: true, gameQualified: true },
     });
-    if (!student || student.pointsPeriod === current) return false;
+    if (!student) return false;
+    // Davr kaliti o'quvchi markazining timezone'i bo'yicha hisoblanadi
+    // (rollover chaqiruvchisi allaqachon hisoblab bergan bo'lishi mumkin).
+    let current = periodOverride;
+    if (!current) {
+      const center = await client.center.findUnique({
+        where: { id: student.centerId },
+        select: { timezone: true },
+      });
+      current = GameService.periodKeyInTz(new Date(), center?.timezone ?? 'Asia/Tashkent');
+    }
+    if (student.pointsPeriod === current) return false;
 
     // Feature'dan oldin yaratilган o'quvchi (pointsPeriod hali yo'q):
     // ballini saqlagan holda joriy oyga "qabul qilamiz", arxivlamaymiz.
