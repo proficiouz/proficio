@@ -15,7 +15,9 @@ import { tenantPrismaExtension } from '../tenancy/prisma-extension';
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   constructor() {
     super();
-    const extended = this.$extends(tenantPrismaExtension);
+    let extendedRef: any;
+    const extended = this.$extends(tenantPrismaExtension(() => extendedRef));
+    extendedRef = extended;
     const service = extended as unknown as PrismaService;
     // The returned object is not a PrismaService prototype instance, so
     // re-attach the lifecycle hooks Nest looks for on the instance.

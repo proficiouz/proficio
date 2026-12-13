@@ -1,6 +1,7 @@
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
-import { getSessionRole } from "@/lib/auth";
+import { getAccessToken } from "@/lib/auth";
+import { API_URL } from "@/lib/config";
 import { ARTICLES_TAG, GALLERY_TAG, TEACHERS_TAG } from "@/lib/public-api";
 
 /**
@@ -10,13 +11,31 @@ import { ARTICLES_TAG, GALLERY_TAG, TEACHERS_TAG } from "@/lib/public-api";
  * Admin yangi maqola qo'shsa/o'zgartirsa, brauzer shu route'ga POST yuboradi va
  * `articles` tegi darhol eskiradi — shunda yangilik saytda o'sha zahoti ko'rinadi.
  *
- * Bu faqat keshni yangilaydi (hech qanday maxfiy ma'lumot ochilmaydi), shuning uchun
- * xavfsiz. Faqat oldindan ruxsat berilgan teglar qabul qilinadi.
+ * §9.4: rol imzolanmagan pf_role cookie'dan emas, BACKEND orqali tekshiriladi
+ * (GET /auth/me Bearer bilan). Faqat oldindan ruxsat berilgan teglar qabul qilinadi.
  */
 const ALLOWED_TAGS = new Set<string>([ARTICLES_TAG, GALLERY_TAG, TEACHERS_TAG]);
 
+async function verifiedBackendRole(): Promise<string | undefined> {
+  const token = await getAccessToken();
+  if (!token) return undefined;
+  try {
+    const res = await fetch(`${API_URL}/auth/me`, {
+      headers: { authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return undefined;
+    const json = (await res.json().catch(() => null)) as {
+      data?: { user?: { role?: string } };
+    } | null;
+    return json?.data?.user?.role;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function POST(request: Request) {
-  const role = await getSessionRole();
+  const role = await verifiedBackendRole();
   if (role !== "admin" && role !== "super_admin") {
     return NextResponse.json(
       {

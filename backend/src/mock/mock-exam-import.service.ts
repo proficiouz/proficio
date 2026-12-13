@@ -1,11 +1,14 @@
 import { createHash } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { AppException } from '../common/app.exception';
 import { AuthUser } from '../common/types';
 import { PrismaService } from '../prisma/prisma.service';
+import { TenantService } from '../tenancy/tenant.service';
 import { requireCenterId } from '../tenancy/tenant-context';
+import { StorageService } from '../videos/storage.service';
 import { sanitizeMockContent } from './mock-content';
 import { canonicalChecksum, validateImportPackage, type ImportReport } from './mock-import-validate';
 
@@ -65,10 +68,42 @@ export interface CommitResult {
 
 @Injectable()
 export class MockExamImportService {
+  private readonly logger = new Logger(MockExamImportService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly storage: StorageService,
+    private readonly tenant: TenantService,
   ) {}
+
+  /**
+   * §9.4: daily purge of EXPIRED, UNCLAIMED staged uploads — rows deleted
+   * and their files unlinked (previously both leaked forever). Claimed
+   * rows are exam media now and are never touched here.
+   */
+  async purgeExpiredStagedMedia(now: Date = new Date()): Promise<number> {
+    const expired = await this.prisma.mockStagedMedia.findMany({
+      where: { expiresAt: { lt: now }, claimedAt: null },
+      select: { id: true, storageKey: true },
+    });
+    if (expired.length === 0) return 0;
+    await this.prisma.mockStagedMedia.deleteMany({
+      where: { id: { in: expired.map((r) => r.id) } },
+    });
+    for (const row of expired) {
+      this.storage.delete(row.storageKey);
+    }
+    return expired.length;
+  }
+
+  @Cron('15 3 * * *', { timeZone: 'Asia/Tashkent' })
+  async purgeExpiredStagedMediaCron(): Promise<void> {
+    return this.tenant.runAsSystem('mock-staged-purge', async () => {
+      const n = await this.purgeExpiredStagedMedia();
+      if (n > 0) this.logger.log(`Muddati o'tgan staged media tozalandi: ${n} ta`);
+    });
+  }
 
   /** Dry-run: normalize + report, hech narsa persist qilinmaydi. */
   async validateDryRun(

@@ -22,6 +22,7 @@ function setup() {
     mockStagedMedia: {
       findMany: vi.fn(async () => []),
       updateMany: vi.fn(),
+      deleteMany: vi.fn(async () => ({ count: 0 })),
     },
   };
   const prisma: Record<string, any> = {
@@ -34,9 +35,11 @@ function setup() {
     $transaction: vi.fn(async (fn: any) => fn(tx)),
   };
   const audit = { log: vi.fn() };
-  const service = new MockExamImportService(prisma as never, audit as never);
+  const storage = { delete: vi.fn() };
+  const tenant = { runAsSystem: vi.fn(async (_reason: string, fn: () => Promise<unknown>) => fn()) };
+  const service = new MockExamImportService(prisma as never, audit as never, storage as never, tenant as never);
   const actor = { id: 'teacher-1', role: 'teacher' } as never;
-  return { service, prisma, tx, audit, actor };
+  return { service, prisma, tx, audit, actor, storage, tenant };
 }
 
 describe('mock exam JSON import (RED)', () => {
@@ -326,5 +329,39 @@ describe('mock exam JSON import (RED)', () => {
     const staffView = shapeExam(row, true, 'http://x/v1') as any;
     expect(staffView.sections[0].groups[0].questions[0].correctAnswers).toEqual(['answer']);
     expect(staffView.sections[0].groups[0].audioScript).toBe('secret transcript');
+  });
+});
+
+describe('purgeExpiredStagedMedia (§9.4)', () => {
+  it('deletes expired unclaimed rows and unlinks their files', async () => {
+    const { service, prisma, storage } = setup();
+    const now = new Date('2026-12-13T00:00:00Z');
+    (prisma as any).mockStagedMedia.findMany.mockResolvedValue([
+      { id: 's1', storageKey: 'mock/a.mp3' },
+      { id: 's2', storageKey: 'mock/b.png' },
+    ]);
+
+    const n = await service.purgeExpiredStagedMedia(now);
+
+    expect(n).toBe(2);
+    expect((prisma as any).mockStagedMedia.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { expiresAt: { lt: now }, claimedAt: null },
+      }),
+    );
+    expect((prisma as any).mockStagedMedia.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: ['s1', 's2'] } },
+    });
+    expect(storage.delete).toHaveBeenCalledTimes(2);
+    expect(storage.delete).toHaveBeenCalledWith('mock/a.mp3');
+    expect(storage.delete).toHaveBeenCalledWith('mock/b.png');
+  });
+
+  it('no-op when nothing expired', async () => {
+    const { service, prisma, storage } = setup();
+    const n = await service.purgeExpiredStagedMedia(new Date());
+    expect(n).toBe(0);
+    expect((prisma as any).mockStagedMedia.deleteMany).not.toHaveBeenCalled();
+    expect(storage.delete).not.toHaveBeenCalled();
   });
 });

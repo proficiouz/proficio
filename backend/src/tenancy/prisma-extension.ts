@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { AppException } from '../common/app.exception';
 import { DERIVED_TERMINAL_CLASS, MODEL_TENANCY_CLASS, TENANCY } from './tenancy.config';
 import { TenantContext, getTenantContext } from './tenant-context';
@@ -24,7 +25,18 @@ export interface TenantQueryInfo {
   operation: string;
   args: Row;
   query: QueryFn;
+  /** Extended Prisma client (set by the extension factory; used by RLS wrapping). */
+  client?: any;
 }
+
+/** RLS rollout mode (§9.3): 'off' (default, no behavior change), 'shadow', 'enforce'. */
+export function rlsMode(): 'off' | 'shadow' | 'enforce' {
+  const v = (process.env.RLS_MODE ?? 'off').trim().toLowerCase();
+  return v === 'shadow' || v === 'enforce' ? v : 'off';
+}
+
+/** Re-entry guard: the RLS wrapper re-dispatches on the tx client once. */
+const rlsWrapped = new AsyncLocalStorage<boolean>();
 
 const READ_OPS = new Set([
   'findUnique',
@@ -288,13 +300,46 @@ export async function applyTenantScoping(info: TenantQueryInfo): Promise<any> {
   }
 }
 
-/** The $extends argument used by PrismaService (query extension only). */
-export const tenantPrismaExtension = {
-  query: {
-    $allModels: {
-      async $allOperations({ model, operation, args, query }: TenantQueryInfo & { query: QueryFn }) {
-        return applyTenantScoping({ model, operation, args, query });
+/**
+ * The $extends argument used by PrismaService (query extension only).
+ * `getClient` resolves the extended client (assigned after $extends runs).
+ *
+ * RLS (§9.3): when RLS_MODE=shadow|enforce, each operation runs inside a
+ * transaction that first sets app.center_id/app.mode/app.shadow_mode
+ * (transaction-local), then re-dispatches on the tx client exactly once
+ * (guard flag prevents re-wrapping). The DB-side pf_rls_config decides
+ * off/shadow/enforce; the env var must match it (both default off).
+ * This file is the ONLY place raw SQL (set_config) is used for RLS.
+ */
+export function tenantPrismaExtension(getClient: () => any) {
+  return {
+    query: {
+      $allModels: {
+        async $allOperations(info: TenantQueryInfo & { query: QueryFn }) {
+          const { model, operation, args, query } = info;
+          const mode = rlsMode();
+          if (mode === 'off' || !model || rlsWrapped.getStore()) {
+            return applyTenantScoping({ model, operation, args, query });
+          }
+          const ctx = getTenantContext();
+          if (!ctx) return applyTenantScoping({ model, operation, args, query });
+          const client = info.client ?? getClient();
+          if (!client?.$transaction) return applyTenantScoping({ model, operation, args, query });
+
+          const centerId = ctx.mode === 'center' ? ctx.centerId : '';
+          const dbMode = mode === 'shadow' ? 'shadow' : ctx.mode;
+          return client.$transaction(async (tx: any) => {
+            await tx.$executeRawUnsafe(
+              `SELECT set_config('app.center_id', $1, true), set_config('app.mode', $2, true), set_config('app.shadow_mode', $3, true)`,
+              centerId,
+              dbMode,
+              ctx.mode,
+            );
+            const delegate = model.charAt(0).toLowerCase() + model.slice(1);
+            return rlsWrapped.run(true, async () => (tx as any)[delegate][operation](args));
+          });
+        },
       },
     },
-  },
-};
+  };
+}

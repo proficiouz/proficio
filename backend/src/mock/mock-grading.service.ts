@@ -184,11 +184,20 @@ export class MockGradingService {
     // Phase 2: explicit same-center student visibility (extension already
     // scopes the load above; this keeps the check obvious at the call site).
     await this.access.assertCanViewStudent(admin, attempt.studentId);
+    // §9.4: collect speaking-audio keys BEFORE deleting rows so the recorded
+    // files are unlinked too (previously orphaned on disk).
+    const answers = await this.prisma.mockAnswer.findMany({
+      where: { attemptId },
+      select: { audioKey: true },
+    });
     await this.prisma.$transaction([
       this.prisma.mockAnswer.deleteMany({ where: { attemptId } }),
       this.prisma.mockCheatEvent.deleteMany({ where: { attemptId } }),
       this.prisma.mockAttempt.delete({ where: { id: attemptId } }),
     ]);
+    for (const a of answers) {
+      if (a.audioKey) this.storage.delete(a.audioKey);
+    }
     await this.audit.log({
       userId: admin.id,
       action: 'mock.attempt.delete',
