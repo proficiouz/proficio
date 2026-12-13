@@ -889,11 +889,14 @@ export class MockAuthoringService {
   // ─────────────────────────── Clone / readiness / preview ───────────────────────────
 
   /**
-   * Imtihonni to'liq nusxalash — har qanday staff boshqa imtihonni O'Z qoralamasiga
-   * ko'chiradi. Yangisi har doim isPublished=false, createdById=cloner.
-   * Media fayllar (audio/image) nusxalanmaydi — umumiy fayl o'chib ketmasligi uchun.
+   * Imtihonni to'liq nusxalash. Muallif qoidasi (assertCanAuthor): teacher
+   * faqat o'zi yaratgan imtihonni nusxalay oladi; admin/super esa
+   * ko'rinadigan barcha imtihonlarni. Yangisi har doim isPublished=false,
+   * createdById=cloner. Media fayllar (audio/image) nusxalanmaydi — umumiy
+   * fayl o'chib ketmasligi uchun.
    */
   async cloneExam(actor: AuthUser, id: string) {
+    await this.assertCanAuthor(actor, id);
     const source = await this.prisma.mockExam.findUnique({
       where: { id },
       include: {

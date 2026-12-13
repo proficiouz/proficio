@@ -462,7 +462,7 @@ export class MockController {
   }
 
   @ApiBearerAuth()
-  @Roles('super_admin')
+  @Roles('admin', 'super_admin')
   @Delete('exams/:id')
   deleteExam(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.authoring.deleteExam(user, id);
