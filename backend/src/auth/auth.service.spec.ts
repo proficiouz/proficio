@@ -45,6 +45,7 @@ function makeService(prismaMock: Record<string, unknown>) {
     settings: { webUrl: 'http://web' },
   };
   const emailTokens = { issue: vi.fn().mockResolvedValue('raw-token') };
+  const tenant = new TenantService();
   const service = new AuthService(
     prismaMock as never,
     jwt as never,
@@ -53,10 +54,10 @@ function makeService(prismaMock: Record<string, unknown>) {
     audit as never,
     mail as never,
     emailTokens as never,
-    new TenantService(),
-    new IdentityService(prismaMock as never, new TenantService()),
+    tenant,
+    new IdentityService(prismaMock as never, tenant),
   );
-  return { service, jwt, mail, emailTokens, notifications };
+  return { service, jwt, mail, emailTokens, notifications, tenant };
 }
 
 function basePrisma() {
@@ -321,5 +322,67 @@ describe('AuthService.login identifier (Phase 3)', () => {
       'INVALID_CREDENTIALS',
       401,
     );
+  });
+});
+
+describe('platform own-account token flows (reset/verify)', () => {
+  function setupPlatformUser() {
+    const prisma = basePrisma();
+    const made = makeService(prisma);
+    const seenModes: string[] = [];
+    prisma.user.findUnique.mockResolvedValue(
+      makeUser({ role: 'super_admin', centerId: null, center: null, email: 'root@platform.test' }),
+    );
+    (prisma.user.update as any).mockImplementation(async () => {
+      seenModes.push(made.tenant.current()?.mode ?? 'none');
+      return {};
+    });
+    const tx: any = {
+      user: { update: prisma.user.update },
+      emailToken: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
+    };
+    prisma.$transaction.mockImplementation(async (arg: any) =>
+      Array.isArray(arg) ? Promise.all(arg) : arg(tx),
+    );
+    (made.emailTokens as any).consume = vi
+      .fn()
+      .mockResolvedValue({ userId: 'u1', email: 'root@platform.test' });
+    return { ...made, prisma, seenModes };
+  }
+
+  it('resetPassword works for platform super_admin (system-scoped own-account write)', async () => {
+    const { service, seenModes, prisma } = setupPlatformUser();
+    const out = await service.resetPassword({ token: 'tok', password: 'NewPass123!' } as never);
+    expect(out).toEqual({ reset: true });
+    expect(seenModes).toContain('system');
+    expect(prisma.user.update).toHaveBeenCalled();
+  });
+
+  it('verifyEmail works for platform super_admin', async () => {
+    const { service, seenModes } = setupPlatformUser();
+    const out = await service.verifyEmail({ token: 'tok' } as never);
+    expect(out.verified).toBe(true);
+    expect(seenModes).toContain('system');
+  });
+
+  it('resetPassword still runs in center context for center users', async () => {
+    const prisma = basePrisma();
+    prisma.user.findUnique.mockResolvedValue(makeUser());
+    prisma.$transaction.mockImplementation(async (arg: any) =>
+      Array.isArray(arg) ? Promise.all(arg) : arg(prisma),
+    );
+    const made = makeService(prisma);
+    const seen: string[] = [];
+    (prisma.user.update as any).mockImplementation(async () => {
+      seen.push(made.tenant.current()?.mode ?? 'none');
+      return {};
+    });
+    (made.emailTokens as any).consume = vi
+      .fn()
+      .mockResolvedValue({ userId: 'u1', email: 'ali@example.com' });
+
+    const out = await made.service.resetPassword({ token: 'tok', password: 'NewPass123!' } as never);
+    expect(out).toEqual({ reset: true });
+    expect(seen).toContain('center');
   });
 });
