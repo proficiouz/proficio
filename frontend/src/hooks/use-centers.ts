@@ -140,6 +140,19 @@ export function useUpdateMyCenter() {
   });
 }
 
+/** POST /centers/me/logo — multipart upload (field `file`, jpg/png/webp ≤5MB). */
+export function useUploadCenterLogo() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (form: FormData) => api.post<CenterSummary>("/centers/me/logo", form),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["my-center"] });
+      qc.invalidateQueries({ queryKey: ["me"] });
+      qc.invalidateQueries({ queryKey: ["acting-center"] });
+    },
+  });
+}
+
 /** POST /centers/me/complete-setup — onboarding wizard finish (§8.4). */
 export function useCompleteSetup() {
   const qc = useQueryClient();

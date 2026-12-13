@@ -95,6 +95,21 @@ export const SYSTEM_SCOPE_ALLOWLIST: SystemScopeAllowlistEntry[] = [
     note: 'Platform console (§8.1): per-center role counts are aggregate-only stats across centers; all center management itself runs in platform mode.',
   },
   {
+    file: 'centers/centers.service.ts',
+    reason: 'centers-admin-list',
+    note: 'Platform console (§8.1): row-level (non-aggregate) read of one center\'s admins by id for the platform detail page; strict platform-mode callers.',
+  },
+  {
+    file: 'centers/centers.service.ts',
+    reason: 'centers-create',
+    note: 'Atomic center provisioning (single interactive tx): GLOBAL Center create is forbidden in center mode and DIRECT/USER creates throw in platform mode, so Center + default Settings + first admin run system-scoped with explicit centerId on every row.',
+  },
+  {
+    file: 'centers/centers.service.ts',
+    reason: 'centers-logo-public',
+    note: 'Public logo stream (GET /centers/:id/logo): anonymous mode throws for the GLOBAL Center model; resolve the center by id system-scoped and stream only its logoKey file (404 otherwise).',
+  },
+  {
     file: 'mock/mock-exam-import.service.ts',
     reason: 'mock-staged-purge',
     note: 'Daily purge (§9.4) of expired unclaimed staged uploads across centers; deletes rows + unlinks files. Claimed rows untouched.',

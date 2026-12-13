@@ -103,7 +103,13 @@
     "bandsAddRow": "Qator qo‘shish",
     "bandsReset": "Standartga qaytarish",
     "bandsResetConfirm": "Band jadvallari standartga qaytarilsinmi?",
-    "saved": "Sozlamalar saqlandi"
+    "saved": "Sozlamalar saqlandi",
+    "logo": "Markaz logotipi",
+    "logoHint": "JPG, PNG yoki WebP, 5 MB gacha",
+    "logoUpload": "Logotipni yuklash",
+    "logoSaved": "Logotip yangilandi",
+    "logoInvalidType": "Iltimos, JPG, PNG yoki WebP rasm tanlang",
+    "logoTooLarge": "Logotip 5 MB dan katta bo‘lmasligi kerak"
   },
   "audit": {
     "title": "Audit jurnali",
@@ -114,7 +120,11 @@
     "when": "Qachon",
     "details": "Tafsilot",
     "empty": "Yozuvlar yo‘q",
-    "filterAction": "Amal bo‘yicha filtr"
+    "filterAction": "Amal bo‘yicha filtr",
+    "viaPlatform": "Platforma orqali",
+    "filterAll": "Hammasi",
+    "filterViaPlatform": "Platforma orqali",
+    "filterDirect": "Bevosita"
   },
   "articles": {
     "title": "Yangiliklar boshqaruvi",
@@ -685,8 +695,6 @@
     "agreeToTerms": "Men <terms>Foydalanish shartlari</terms> va <privacy>Maxfiylik siyosatini</privacy> qabul qilaman",
     "agreeRequired": "Davom etish uchun shartlarni qabul qiling.",
     "agreeAria": "Foydalanish shartlari va Maxfiylik siyosatini qabul qilish",
-    "registerTitle": "Keling, boshlaymiz.",
-    "registerSubtitle": "Hisob yarating va keyingi darajangiz sari ilk qadamni qo‘ying.",
     "password": "Parol",
     "passwordPlaceholder": "Kamida 8 belgi",
     "fullName": "Ism va familiya",
@@ -695,7 +703,6 @@
     "asStudent": "O‘quvchiman",
     "asParent": "Ota-onaman",
     "loginButton": "Kirish",
-    "registerButton": "Ro‘yxatdan o‘tish",
     "noAccount": "Hali hisobingiz yo‘qmi?",
     "haveAccount": "Hisobingiz bormi?",
     "loggingIn": "Kirilmoqda...",
@@ -1117,7 +1124,7 @@
     "demoEmptyHint": "Ochiq sinov imtihonlari shu yerda paydo bo‘ladi. Hozircha kurslarimiz bilan tanishishingiz mumkin.",
     "demoStart": "Sinovni boshlash",
     "demoOpen": "Ochish",
-    "demoTryHint": "Natija qurilmangizda saqlanadi — tarixni saqlash uchun ro‘yxatdan o‘ting.",
+    "demoTryHint": "Natija qurilmangizda saqlanadi — tarixni saqlash uchun markaz hisobingiz bilan kiring.",
     "demoLogin": "Kirish",
     "demoRegister": "Ro‘yxatdan o‘tish",
     "demoLoginCta": "Natijani saqlash",

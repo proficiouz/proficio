@@ -181,8 +181,7 @@ export class JwtAuthGuard implements CanActivate {
     req.user = {
       id: user.id,
       name: user.name,
-      // TEMP-PHASE2: AuthUser.email stays string until Phase 3 (see types.ts).
-      email: user.email ?? '',
+      email: user.email,
       role: user.role,
       username: user.username,
       centerId: user.centerId,

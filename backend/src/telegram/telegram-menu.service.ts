@@ -98,11 +98,13 @@ export class TelegramMenuService {
     private readonly tenant: TenantService,
   ) {}
 
-  /** Menyuni ko'rsatish (bog'langandan keyin va /menu da) */
-  async showMenu(chatId: number, role: Role, name: string): Promise<void> {
+  /** Menyuni ko'rsatish (bog'langandan keyin va /menu da).
+   *  centerName berilsa — foydalanuvchining markazi nomi bilan (bot resolve qiladi). */
+  async showMenu(chatId: number, role: Role, name: string, centerName?: string): Promise<void> {
+    const centerLine = centerName ? `\n🏫 <b>${escapeTelegramHtml(centerName)}</b>` : '';
     await this.telegram.sendMenu(
       chatId,
-      `👋 Xush kelibsiz, <b>${escapeTelegramHtml(name)}</b>!\n\nQuyidagi tugmalardan foydalaning:`,
+      `👋 Xush kelibsiz, <b>${escapeTelegramHtml(name)}</b>!${centerLine}\n\nQuyidagi tugmalardan foydalaning:`,
       menuFor(role),
     );
   }

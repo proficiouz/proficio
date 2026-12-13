@@ -12,6 +12,9 @@ import { PageHeader } from "@/components/app/page-header";
 import { useAuditLogs } from "@/hooks/use-audit";
 import { useDebouncedValue } from "@/hooks/use-users";
 import type { AuditLogItem } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+type ViaFilter = "all" | "via" | "direct";
 
 function tone(action: string): "success" | "danger" | "warning" | "info" | "neutral" {
   if (action.includes("create")) return "success";
@@ -27,9 +30,19 @@ export function AuditView() {
   const format = useFormatter();
   const [search, setSearch] = React.useState("");
   const debounced = useDebouncedValue(search);
+  const [viaFilter, setViaFilter] = React.useState<ViaFilter>("all");
   const { data, isLoading, isError, refetch } = useAuditLogs(debounced);
 
-  const items = data ?? [];
+  const allItems = data ?? [];
+  // Cheap client-side filter over the fetched page (the action search above
+  // is server-side; `viaPlatform` has no backend query param in the contract).
+  const items = allItems.filter((item) =>
+    viaFilter === "all"
+      ? true
+      : viaFilter === "via"
+        ? item.viaPlatform === true
+        : item.viaPlatform !== true,
+  );
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -43,6 +56,25 @@ export function AuditView() {
           placeholder={t("filterAction")}
           className="pl-9"
         />
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label={t("viaPlatform")}>
+        {(["all", "via", "direct"] as ViaFilter[]).map((f) => (
+          <button
+            key={f}
+            type="button"
+            aria-pressed={viaFilter === f}
+            onClick={() => setViaFilter(f)}
+            className={cn(
+              "rounded-full border px-3 py-1.5 text-sm font-medium",
+              viaFilter === f
+                ? "border-fg bg-highlight text-fg"
+                : "border-border text-fg-muted hover:bg-surface",
+            )}
+          >
+            {f === "all" ? t("filterAll") : f === "via" ? t("filterViaPlatform") : t("filterDirect")}
+          </button>
+        ))}
       </div>
 
       {isError ? (
@@ -70,7 +102,7 @@ export function AuditView() {
               month: "short",
               hour: "2-digit",
               minute: "2-digit",
-            })} entityLabel={t("entity")} />
+            })} entityLabel={t("entity")} viaPlatformLabel={t("viaPlatform")} />
           ))}
         </Card>
       )}
@@ -82,17 +114,22 @@ function AuditRow({
   item,
   time,
   entityLabel,
+  viaPlatformLabel,
 }: {
   item: AuditLogItem;
   time: string;
   entityLabel: string;
+  viaPlatformLabel: string;
 }) {
   const hasDetails = item.oldValue != null || item.newValue != null;
   return (
     <div className="px-4 py-3">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <Badge variant={tone(item.action)}>{item.action}</Badge>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Badge variant={tone(item.action)} className="shrink-0">{item.action}</Badge>
+          {item.viaPlatform && (
+            <Badge variant="info" className="shrink-0">{viaPlatformLabel}</Badge>
+          )}
           <span className="truncate text-sm text-fg-muted">
             {item.entity}
             {item.entityId ? ` · ${item.entityId.slice(0, 8)}` : ""}

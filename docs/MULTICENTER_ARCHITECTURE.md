@@ -103,9 +103,10 @@ tests: DERIVED library-subtree reads are NULL-scoped in platform/anonymous
 modes (public demo lists, platform authoring); USER-terminal DERIVED rows
 in platform mode filter to NULL-center users (super_admin's own
 tokens/login events); video streaming re-checks visibility in the token
-owner's context. Route tenancy for all 173 routes is classified in
+owner's context. Route tenancy for all 189 routes is classified in
 `route-tenancy.manifest.ts` (route-coverage test); isolation is proven by
-the env-gated real-Postgres suite (`isolation.integration.spec.ts`, 16 tests).
+the env-gated real-Postgres suite (`isolation.integration.spec.ts`, 24 tests,
+plus 5 RLS tests in `rls.integration.spec.ts`).
 
 Resolved in the Phase 4 round (A1–A3): game rollover is per-center
 (`runInCenter`, §9.1), Telegram handling is per-center (§9.2), and the
@@ -145,7 +146,8 @@ retires with old pf-tauri builds (§10, separate repo/PR after this merges).
 
 ## Phase 4 — platform console, acting mode, onboarding, branding
 
-Branch `feat/multicenter-phase-4-console`. Domain mode is **interim**
+Branch `feat/multicenter-phase-4-console` (merged, PR #29; this section is
+historical — see the superseded note at its end). Domain mode is **interim**
 (production on `*.trqsh.uz` until the human says CUTOVER; see
 `DOMAIN_CUTOVER.md`) — every public host comes from env, and printed
 credentials use the configured `NEXT_PUBLIC_WEB_URL`.
@@ -188,6 +190,14 @@ Deliberately not in this round: Postgres RLS (§9.3, human task H8),
 cleanups (§9.4), per-center storage accounting, center logo upload (A8
 stretch), and all pf-tauri changes (§10).
 
+> **Superseded by Phase 5 / follow-up partials:** RLS policies + extension
+> wrapping shipped (the enforce flip remains human task H8),
+> `/api/revalidate` verification and the orphan-file cleanups are done,
+> new uploads are center-prefixed with storage-usage accounting (legacy
+> flat files still need an inventory pass — see Known limitations), center
+> logo upload (A8) is implemented, and pf-tauri identity/login + allowlists
+> have merged (release/retirement remains H10).
+
 ## Developer tenancy rules (final, §9.4)
 
 - **New model?** Classify it in `backend/src/tenancy/tenancy.config.ts`
@@ -226,7 +236,11 @@ stretch), and all pf-tauri changes (§10).
   and env must agree, and **enforce requires human task H8** (separate
   `proficio_app` role without BYPASSRLS; `proficio_migrator` with
   BYPASSRLS for migrations/dumps). Never set `app.*` session vars manually
-  outside the extension.
+  outside the extension. Known weakening in shadow/enforce mode: the
+  extension wraps **each operation** in its own `$transaction` (to set the
+  transaction-local `app.*` vars), so a nested `$transaction` commits
+  per-operation and is not atomic — multi-write flows must not rely on
+  rollback across operations when RLS is on.
 - **Migrations are forward-only**: never edit an applied migration; add a
   new one. Triggers/policies not modeled in Prisma live in migration SQL
   (Prisma does not diff them).
@@ -240,22 +254,28 @@ stretch), and all pf-tauri changes (§10).
   extension + DB triggers/CHECKs. RLS shadow/enforce is implemented and
   integration-tested, but flipping `pf_rls_config` to enforce is a human
   decision after H8 (DB roles + app connection string).
-- **Storage accounting deferred**: legacy files live in flat
-  `videos/thumbnails/teachers/gallery/mock` dirs without per-center
-  prefixes or recorded sizes, so exact per-center byte accounting needs a
-  media-inventory pass first. Optional `centers/<centerId>/` prefix for new
-  uploads is likewise not yet implemented (not needed for isolation).
-- **pf-tauri**: identifier login + must-change flow are implemented on
-  branch `feat/multicenter-phase-5-identity` (sibling repo); installed
-  builds keep working via the backend `{email,password}` alias until
-  they are retired (H10).
+- **Storage accounting (new uploads prefixed; legacy unattributed)**:
+  new uploads are now prefixed `centers/<centerId>/…`
+  (videos/thumbnails/mock/teachers/gallery/logo) and accounted via
+  `GET /centers/me/storage-usage`. LEGACY flat files
+  (`videos/thumbnails/teachers/gallery/mock` dirs) still have no per-center
+  prefix or recorded sizes (they remain readable), so exact legacy
+  accounting still needs a media-inventory pass.
+- **Center logo upload (A8)**: implemented on the own-center
+  (`/centers/me`) logo endpoint; logo files live under the center prefix
+  and are included in storage-usage accounting like other new uploads.
+- **pf-tauri**: identifier login + must-change flow are implemented and
+  the branch has merged to pf-tauri `main` (PR #13); only the
+  release/retirement round remains (H10). Installed builds keep working
+  via the backend `{email,password}` alias until they are retired.
 
 ## Open items carried forward
 
 - `recordAudioPlay` play counting is resolved for the omitted-`attemptId`
-  bypass (Phase 4 round A4); the increment itself remains read-modify-write
-  (race) — a later hardening candidate.
-- Video stream tokens re-check user existence/`isActive` only (Phase 0 scope);
-  purchase/access re-validation at stream time is a later candidate.
-- Editing a platform-library exam while students are mid-attempt: known risk,
-  not solved (prompt §6.6).
+  bypass (Phase 4 round A4) and the increment is now CAS-atomic
+  (conditional `updateMany` on the value read).
+- Video stream purchase/access re-validation at stream time is done
+  (stream tokens are no longer a user-existence/`isActive`-only re-check).
+- Editing a platform-library (NULL-center) exam while students are
+  mid-attempt: metadata/delete are now locked for NULL exams, but content
+  edits remain a known risk (partial lock, prompt §6.6).

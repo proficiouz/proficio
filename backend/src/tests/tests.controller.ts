@@ -247,10 +247,10 @@ export class TestsController {
 
   // ---------- Test (':id' bilan) ----------
 
-  /** Test tafsiloti (xodimlar savollarni javoblari bilan ko'radi) */
-  @ApiBearerAuth()
+  /** Test tafsiloti (xodimlar savollarni javoblari bilan; mehmon/o'quvchi faqat meta) */
+  @OptionalAuth()
   @Get(':id')
-  getOne(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+  getOne(@CurrentUser() user: AuthUser | undefined, @Param('id') id: string) {
     return this.tests.getOne(user, id);
   }
 

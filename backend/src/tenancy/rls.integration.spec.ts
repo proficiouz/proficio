@@ -63,7 +63,7 @@ describe.skipIf(!INTEGRATION_URL)('RLS enforcement (integration, §9.3)', () => 
     return { status: res.status, json, text };
   }
 
-  async function scopedEmails(mode: string, centerId: string): Promise<string[]> {
+  async function scopedEmails(mode: string, centerId: string): Promise<(string | null)[]> {
     return appRaw.$transaction(async (tx) => {
       await tx.$executeRawUnsafe(
         `SELECT set_config('app.mode', $1, true), set_config('app.center_id', $2, true), set_config('app.shadow_mode', $3, true)`,

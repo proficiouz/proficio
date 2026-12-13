@@ -158,7 +158,7 @@ export class TelegramLinkService {
     };
 
     if (row.user.centerId) {
-      await this.tenant.runInCenter(row.user.centerId, doAttach);
+      await this.tenant.runInCenter(row.user.centerId, async () => doAttach());
     } else {
       // super_admin (centerId NULL): attach system scope'da — chatning
       // global egalik almashinuvi (attach) butun tizim bo'yicha ishlashi kerak.

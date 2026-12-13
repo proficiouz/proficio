@@ -49,7 +49,7 @@ export function AppSidebar({ role }: { role: Role }) {
   const pathname = usePathname();
   // §8.3/§8.6: platform-idle super_admin sees platform nav only; branding
   // name comes from the acting/own center, platform brand otherwise.
-  const { idle, displayName } = usePlatformBranding(role);
+  const { idle, displayName, logoUrl } = usePlatformBranding(role);
   const brandName = displayName ?? CENTER.name;
   const items = navForRole(role).filter(
     (item) => !idle || item.href === "/dashboard" || item.href === "/platform/centers",
@@ -84,8 +84,12 @@ export function AppSidebar({ role }: { role: Role }) {
           aria-hidden
           className="pointer-events-none absolute -top-10 left-0 h-24 w-40 rounded-full bg-brand/10 blur-2xl"
         />
-        <Link href="/" aria-label={brandName} className="relative transition-transform hover:scale-[1.02]">
-          {collapsed ? <Brand variant="mark" showText={false} size="sm" /> : <Brand />}
+        <Link href="/" aria-label={brandName} className="relative min-w-0 transition-transform hover:scale-[1.02]">
+          {collapsed ? (
+            <Brand variant="mark" showText={false} size="sm" centerName={displayName} logoUrl={logoUrl} />
+          ) : (
+            <Brand centerName={displayName} logoUrl={logoUrl} />
+          )}
         </Link>
       </div>
 

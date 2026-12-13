@@ -105,6 +105,7 @@ export function MobileNav({ role }: { role: Role }) {
         primaryHrefs={primaryHrefs}
         open={moreOpen}
         onOpenChange={setMoreOpen}
+        idle={idle}
       />
     </>
   );

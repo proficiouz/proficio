@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Center, Prisma } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import { Response } from 'express';
+import * as path from 'path';
 import { AuditService } from '../audit/audit.service';
 import { IdentityService, transliterateName } from '../auth/identity.service';
 import { AppException } from '../common/app.exception';
@@ -8,6 +10,7 @@ import { Paginated } from '../common/pagination';
 import { AuthUser } from '../common/types';
 import { PrismaService } from '../prisma/prisma.service';
 import { SETTING_DEFAULTS } from '../settings/settings.service';
+import { StorageService } from '../videos/storage.service';
 import { CenterContextRequiredError } from '../tenancy/tenant.errors';
 import { TenantService } from '../tenancy/tenant.service';
 import {
@@ -50,6 +53,7 @@ export class CentersService {
     private readonly tenant: TenantService,
     private readonly identity: IdentityService,
     private readonly audit: AuditService,
+    private readonly storage: StorageService,
   ) {}
 
   // ---------- helpers ----------
@@ -74,7 +78,8 @@ export class CentersService {
       address: center.address,
       telegramUrl: center.telegramUrl,
       instagramUrl: center.instagramUrl,
-      logoUrl: null as string | null,
+      // Identical minting to auth.service toPublicUser (cross-slice contract).
+      logoUrl: center.id && center.logoKey ? `/api/backend/centers/${center.id}/logo` : null,
       setupCompletedAt: center.setupCompletedAt,
       suspendedAt: center.suspendedAt,
       suspendedReason: center.suspendedReason,
@@ -199,43 +204,43 @@ export class CentersService {
     const passwordHash = await bcrypt.hash(temporaryPassword, 12);
     const username = await this.identity.generateUsername(slug, 'Admin');
 
-    const center = await this.prisma.center.create({
-      data: { slug, name: dto.name.trim() },
-    });
-
-    let adminUser: { id: string; username: string; name: string; email: string | null; role: string } | null =
-      null;
-    try {
-      await this.tenant.runInCenter(center.id, async () =>
-        this.prisma.$transaction(async (tx) => {
-          await tx.setting.createMany({
-            data: Object.entries(SETTING_DEFAULTS).map(([key, value]) => ({
-              centerId: center.id,
-              key,
-              value,
-            })),
-          });
-          adminUser = await tx.user.create({
-            data: {
-              centerId: center.id,
-              username,
-              name: dto.adminName.trim(),
-              email: adminEmail,
-              emailVerifiedAt: adminEmail ? new Date() : null,
-              role: 'admin',
-              passwordHash,
-              mustChangePassword: true,
-              isActive: true,
-            },
-            select: { id: true, username: true, name: true, email: true, role: true },
-          });
-        }),
-      );
-    } catch (e) {
-      // Keep creation atomic from the caller's perspective.
-      await this.prisma.center.delete({ where: { id: center.id } }).catch(() => undefined);
-      throw e;
-    }
+    // Atomic provisioning in ONE interactive transaction. Extension
+    // semantics force the system scope here: Center is GLOBAL (create is
+    // forbidden in center mode) while Setting/User creates throw in
+    // platform mode, so neither ambient mode admits all three writes.
+    // System mode passes the extension through (allowlisted
+    // 'centers-create'); explicit centerId from the just-created row is
+    // stamped on every child row, so a failure anywhere rolls back the
+    // whole center — no compensating delete needed.
+    const { center, adminUser } = await this.tenant.runAsSystem('centers-create', async () =>
+      this.prisma.$transaction(async (tx) => {
+        const created = await tx.center.create({
+          data: { slug, name: dto.name.trim() },
+        });
+        await tx.setting.createMany({
+          data: Object.entries(SETTING_DEFAULTS).map(([key, value]) => ({
+            centerId: created.id,
+            key,
+            value,
+          })),
+        });
+        const admin = await tx.user.create({
+          data: {
+            centerId: created.id,
+            username,
+            name: dto.adminName.trim(),
+            email: adminEmail,
+            emailVerifiedAt: adminEmail ? new Date() : null,
+            role: 'admin',
+            passwordHash,
+            mustChangePassword: true,
+            isActive: true,
+          },
+          select: { id: true, username: true, name: true, email: true, role: true },
+        });
+        return { center: created, adminUser: admin };
+      }),
+    );
 
     await this.audit.log({
       userId: actor.id,
@@ -354,11 +359,11 @@ export class CentersService {
     return { user, credentials: { username, temporaryPassword } };
   }
 
-  /** Admins of a center for the platform detail page (aggregate read). */
+  /** Admins of a center for the platform detail page (row-level read). */
   async listAdmins(centerId: string) {
     this.assertPlatform();
     await this.getCenterRow(centerId);
-    return this.tenant.runAsSystem('centers-aggregate-stats', async () =>
+    return this.tenant.runAsSystem('centers-admin-list', async () =>
       this.prisma.user.findMany({
         where: { centerId, role: 'admin' },
         select: {
@@ -449,5 +454,60 @@ export class CentersService {
       entityId: centerId,
     });
     return this.toCenterDto(center);
+  }
+
+  /** POST /centers/me/logo — multer already wrote the file under
+   *  centers/<centerId>/logo/ (see center-logo.multer). */
+  async uploadMyLogo(actor: AuthUser, file?: Express.Multer.File) {
+    if (!file) throw new AppException('FILE_REQUIRED', 'Logo fayli yuklanmadi', 400);
+    const centerId = this.tenant.requireCenterId();
+    const before = await this.getCenterRow(centerId);
+    const logoKey = `centers/${centerId}/logo/${file.filename}`;
+    let center: Center;
+    try {
+      center = await this.prisma.center.update({ where: { id: centerId }, data: { logoKey } });
+    } catch (e) {
+      this.storage.delete(logoKey); // do not orphan the upload on DB failure
+      throw e;
+    }
+    if (before.logoKey && before.logoKey !== logoKey) {
+      this.storage.delete(before.logoKey);
+    }
+    await this.audit.log({
+      userId: actor.id,
+      action: 'center.logo.update',
+      entity: 'center',
+      entityId: centerId,
+      newValue: { logoKey },
+    });
+    return this.toCenterDto(center);
+  }
+
+  /** GET /centers/:id/logo — public branding asset (no tenant context). */
+  async logo(id: string, res: Response): Promise<void> {
+    // Anonymous mode throws for the GLOBAL Center model in the extension,
+    // so the by-id lookup runs system-scoped (allowlisted); only the
+    // logoKey file is streamed, everything else 404s.
+    const center = await this.tenant.runAsSystem('centers-logo-public', async () =>
+      this.prisma.center.findUnique({ where: { id }, select: { logoKey: true } }),
+    );
+    if (!center?.logoKey || !this.storage.exists(center.logoKey)) {
+      throw new AppException('LOGO_NOT_FOUND', 'Logo topilmadi', 404);
+    }
+    const ext = path.extname(center.logoKey).toLowerCase();
+    const contentType =
+      ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+    res.writeHead(200, {
+      'Content-Type': contentType,
+      'Cache-Control': 'private, no-cache, must-revalidate',
+    });
+    this.storage.createReadStream(center.logoKey).pipe(res);
+  }
+
+  /** GET /centers/me/storage-usage — disk usage under centers/<centerId>/. */
+  async getMyStorageUsage() {
+    const centerId = this.tenant.requireCenterId();
+    const usage = this.storage.getCenterUsage(centerId);
+    return { centerId, prefix: usage.prefix, bytes: usage.bytes, files: usage.files };
   }
 }

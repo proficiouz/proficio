@@ -310,6 +310,15 @@ export async function applyTenantScoping(info: TenantQueryInfo): Promise<any> {
  * (guard flag prevents re-wrapping). The DB-side pf_rls_config decides
  * off/shadow/enforce; the env var must match it (both default off).
  * This file is the ONLY place raw SQL (set_config) is used for RLS.
+ *
+ * Known weakening (enforce mode): wrapping is PER OPERATION. Inside a
+ * user-level interactive $transaction, each operation still commits in its
+ * own short RLS transaction (set_config is tx-local to that inner tx), so
+ * RLS config does not span the outer transaction's lifetime and a rollback
+ * of the outer tx cannot undo an already-committed inner RLS tx. App-level
+ * tenant scoping (withWhere/forceCreate) is unaffected — it rewrites args
+ * before dispatch. Accept for now; revisit if outer-tx-spanning RLS config
+ * is needed (would require detecting an ambient interactive tx).
  */
 export function tenantPrismaExtension(getClient: () => any) {
   return {

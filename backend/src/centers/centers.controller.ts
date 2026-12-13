@@ -1,9 +1,23 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Res,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { CurrentUser } from '../common/decorators';
+import { Response } from 'express';
+import { CurrentUser, Public } from '../common/decorators';
 import { Roles } from '../common/decorators';
 import { AuthUser } from '../common/types';
+import { centerLogoMulterOptions } from './center-logo.multer';
 import { CentersService } from './centers.service';
 import {
   CreateCenterAdminDto,
@@ -42,6 +56,20 @@ export class CentersController {
     return this.centers.completeSetup(user);
   }
 
+  @Post('me/logo')
+  @ApiConsumes('multipart/form-data')
+  @Roles('admin', 'super_admin')
+  @UseInterceptors(FileInterceptor('file', centerLogoMulterOptions()))
+  uploadLogo(@CurrentUser() user: AuthUser, @UploadedFile() file?: Express.Multer.File) {
+    return this.centers.uploadMyLogo(user, file);
+  }
+
+  @Get('me/storage-usage')
+  @Roles('admin', 'super_admin')
+  storageUsage() {
+    return this.centers.getMyStorageUsage();
+  }
+
   @Get('slug-preview')
   @Roles('super_admin')
   slugPreview(@Query('name') name: string) {
@@ -65,6 +93,13 @@ export class CentersController {
   @Roles('super_admin')
   getOne(@Param('id') id: string) {
     return this.centers.getOne(id);
+  }
+
+  /** Public logo asset — minted logoUrl points here (see toCenterDto). */
+  @Public()
+  @Get(':id/logo')
+  logo(@Param('id') id: string, @Res() res: Response) {
+    return this.centers.logo(id, res);
   }
 
   @Patch(':id')

@@ -65,9 +65,10 @@ Also update the commented target lines in `docker-compose.yml` / `docker-compose
 ## 5. GitHub + desktop release (pf-tauri, separate repo)
 
 1. Repo variables: `VITE_API_URL=https://api.proficio.uz/v1`, `VITE_WEB_URL=https://proficio.uz`.
-2. pf-tauri code (later round): `browser.rs` allowlist and origin checks must accept
-   **both** host sets during transition; release-desktop workflow must fail loud on
-   missing `VITE_WEB_URL`.
+2. pf-tauri code: **done and merged** (pf-tauri PR #13) — `browser.rs` allowlist
+   and origin checks accept **both** host sets during transition; the
+   release-desktop workflow fails loud on missing `VITE_WEB_URL`. Only the
+   release itself (H10) remains.
 3. Ship a desktop release built with target vars. **Keep the legacy API host
    (`apiproficio.trqsh.uz`) alive** — already-shipped builds point there and are only
    retired by user update.

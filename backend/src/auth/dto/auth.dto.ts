@@ -61,7 +61,8 @@ export class UpdateMeDto {
   name: string;
 }
 
-/** Parolni unutdim — identifier (username yoki email) orqali; email deprecated alias. */
+/** Parolni unutdim — identifier (username yoki email) orqali; email deprecated alias.
+ * Exactly one of identifier/email must be present (checked in service). */
 export class ForgotPasswordDto {
   @IsOptional()
   @IsString()

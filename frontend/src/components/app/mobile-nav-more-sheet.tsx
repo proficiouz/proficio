@@ -18,15 +18,22 @@ export function MobileNavMoreSheet({
   primaryHrefs,
   open,
   onOpenChange,
+  idle = false,
 }: {
   role: Role;
   primaryHrefs: string[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** §8.3: platform-idle super_admin — tenant nav hidden (mirrors the primary bar). */
+  idle?: boolean;
 }) {
   const t = useTranslations("nav");
   const pathname = usePathname();
-  const overflow = navForRole(role).filter((item) => !primaryHrefs.includes(item.href));
+  const overflow = navForRole(role)
+    .filter((item) => !primaryHrefs.includes(item.href))
+    .filter(
+      (item) => !idle || item.href === "/dashboard" || item.href === "/platform/centers",
+    );
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>

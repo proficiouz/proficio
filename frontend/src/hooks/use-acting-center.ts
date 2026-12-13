@@ -33,19 +33,22 @@ export function useActingCenter(isPlatform: boolean | undefined) {
 /**
  * Phase 4 (§8.3/§8.6): platform-idle detection + branding name.
  * `idle` = super_admin NOT acting on any center (tenant nav hidden,
- * dashboard shows the platform overview). `displayName` = acting center
- * name, else own center name, else null (platform branding applies).
+ * dashboard shows the platform overview). `displayName`/`logoUrl`/`center`
+ * = acting center, else own center, else null (platform branding applies).
  */
 export function usePlatformBranding(role: Role | undefined) {
   const me = useMe();
   const acting = useActingCenter(role === "super_admin");
-  const displayName =
-    acting.data?.name ?? me.data?.user.center?.name ?? null;
+  // Acting center wins over the user's own center (platform support mode).
+  const center: CenterSummary | null =
+    acting.data ?? me.data?.user.center ?? null;
+  const displayName = center?.name ?? null;
+  const logoUrl = center?.logoUrl ?? null;
   const idle = Boolean(
     role === "super_admin" &&
       me.data?.user.role === "super_admin" &&
       !acting.data &&
       !acting.isLoading,
   );
-  return { idle, displayName };
+  return { idle, displayName, logoUrl, center };
 }

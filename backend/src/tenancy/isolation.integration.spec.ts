@@ -578,7 +578,7 @@ describe.skipIf(!INTEGRATION_URL)('tenant isolation (integration, §11.5)', () =
   it('platform console: list/create centers, acting into the new center, suspend blocks login (support acting allowed)', async () => {
     const list = await api('GET', '/centers?limit=100', { token: tokens.super.accessToken });
     expect(list.status).toBe(200);
-    const bySlug = new Map(list.json.data.map((c: any) => [c.slug, c]));
+    const bySlug = new Map<string, any>(list.json.data.map((c: any) => [c.slug, c]));
     expect(bySlug.get('testa')?.counts?.student).toBe(2);
     expect(bySlug.get('testb')?.counts?.student).toBe(1);
 

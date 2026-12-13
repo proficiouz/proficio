@@ -7,6 +7,7 @@ import { AuditService } from '../audit/audit.service';
 import { AppException } from '../common/app.exception';
 import { AuthUser } from '../common/types';
 import { PrismaService } from '../prisma/prisma.service';
+import { getTenantContext } from '../tenancy/tenant-context';
 import { StorageService } from '../videos/storage.service';
 import { CreateTeacherDto, UpdateTeacherDto } from './dto/teachers.dto';
 
@@ -18,6 +19,13 @@ export class TeachersService {
     private readonly audit: AuditService,
     private readonly config: ConfigService,
   ) {}
+
+  // Teacher PLATFORM_ONLY (centerId yo'q): markaz kontekstida markaz papkasi,
+  // platform rejimdagi super_admin yuklamasi uchun platform/ prefiks.
+  private mediaPrefix(): string {
+    const ctx = getTenantContext();
+    return ctx?.mode === 'center' ? `centers/${ctx.centerId}` : 'platform';
+  }
 
   private publicUrl(): string {
     const url =
@@ -81,6 +89,13 @@ export class TeachersService {
   }
 
   async create(actor: AuthUser, dto: CreateTeacherDto, photo?: Express.Multer.File) {
+    // Yangi rasm markaz papkasiga ko'chiriladi; DB'da yakuniy kalit saqlanadi
+    const photoKey = photo
+      ? this.storage.move(
+          `teachers/${photo.filename}`,
+          `${this.mediaPrefix()}/teachers/${photo.filename}`,
+        )
+      : null;
     const teacher = await this.prisma.teacher.create({
       data: {
         name: dto.name.trim(),
@@ -91,7 +106,7 @@ export class TeachersService {
         socialUrl: dto.socialUrl?.trim() || null,
         sortOrder: dto.sortOrder ?? 0,
         isActive: dto.isActive ?? true,
-        photoKey: photo ? `teachers/${photo.filename}` : null,
+        photoKey,
       },
     });
     await this.audit.log({
@@ -116,7 +131,12 @@ export class TeachersService {
     if (dto.socialUrl !== undefined) data.socialUrl = dto.socialUrl.trim() || null;
     if (dto.sortOrder !== undefined) data.sortOrder = dto.sortOrder;
     if (dto.isActive !== undefined) data.isActive = dto.isActive;
-    if (photo) data.photoKey = `teachers/${photo.filename}`;
+    if (photo) {
+      data.photoKey = this.storage.move(
+        `teachers/${photo.filename}`,
+        `${this.mediaPrefix()}/teachers/${photo.filename}`,
+      );
+    }
 
     const updated = await this.prisma.teacher.update({ where: { id }, data });
 

@@ -183,7 +183,7 @@ export class MailOutboxService {
    * any tenant context exists; the update then acts on that user only.
    */
   async unsubscribe(rawToken?: string): Promise<{ unsubscribed: true }> {
-    return this.tenant.runAsSystem('mail-unsubscribe-lookup', () =>
+    return this.tenant.runAsSystem('mail-unsubscribe-lookup', async () =>
       this.unsubscribeInternal(rawToken),
     );
   }
@@ -213,7 +213,7 @@ export class MailOutboxService {
    *  (allowlisted): the outbox worker is global by design (§6.2/§9.1). */
   @Cron('*/10 * * * * *')
   async processQueue(): Promise<void> {
-    return this.tenant.runAsSystem('mail-outbox-worker', () => this.processQueueInternal());
+    return this.tenant.runAsSystem('mail-outbox-worker', async () => this.processQueueInternal());
   }
 
   private async processQueueInternal(): Promise<void> {
@@ -393,7 +393,7 @@ export class MailOutboxService {
    *  System-scoped (allowlisted) like the outbox worker. */
   @Cron('30 3 * * *', { timeZone: 'Asia/Tashkent' })
   async cleanup(): Promise<void> {
-    return this.tenant.runAsSystem('mail-outbox-worker', () => this.cleanupInternal());
+    return this.tenant.runAsSystem('mail-outbox-worker', async () => this.cleanupInternal());
   }
 
   private async cleanupInternal(): Promise<void> {

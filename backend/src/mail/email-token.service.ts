@@ -37,7 +37,7 @@ export class EmailTokenService {
     email: string | null,
     ttlMs: number,
   ): Promise<string> {
-    return this.tenant.runAsSystem('email-token-issue', () =>
+    return this.tenant.runAsSystem('email-token-issue', async () =>
       this.issueInternal(userId, type, email, ttlMs),
     );
   }
@@ -73,7 +73,7 @@ export class EmailTokenService {
   /** System-scoped (allowlisted): lookup/claim by token hash happens before
    *  any tenant context exists (public verify/reset links). */
   async consume(raw: string, allowed: EmailTokenType[]): Promise<EmailToken> {
-    return this.tenant.runAsSystem('email-token-consume', () =>
+    return this.tenant.runAsSystem('email-token-consume', async () =>
       this.consumeInternal(raw, allowed),
     );
   }

@@ -95,7 +95,7 @@ npm run dev
 Open **http://localhost:3000**.
 
 - `/` — public marketing site
-- `/login`, `/register` — authentication
+- `/login` — authentication (identifier login: username or email; accounts are provided by the center — there is no public registration)
 - After login you land on `/dashboard` (role‑aware).
 
 ---
@@ -155,7 +155,7 @@ the JWT can live in a **secure, httpOnly cookie** (unreadable by JavaScript, so 
   `401`, it silently calls `/auth/refresh` with the refresh token, retries once, and sets a fresh cookie.
   If refresh also fails, it clears the session cookies and the client redirects to `/login`.
 
-- **`src/app/api/auth/{login,register,logout}/route.ts`** — thin auth handlers that call the backend,
+- **`src/app/api/auth/{login,logout}/route.ts`** — thin auth handlers that call the backend,
   store the returned tokens in httpOnly cookies, and return **only** the public user object to the browser.
 
 - **`src/lib/api-client.ts`** — the browser‑side client (`api.get/post/put/patch/delete`) that always hits
@@ -229,7 +229,7 @@ Navigation is generated per role from **`src/lib/nav.ts`**; route access is enfo
 
 - `/` — landing page (hero, courses, features, latest news, contact)
 - `/news`, `/news/[id]` — public articles
-- `/login`, `/register` — auth (register is student/parent only; staff are created by admins)
+- `/login` — auth (identifier = username or email; accounts are provided by the center/staff — there is no public registration)
 
 **App (authenticated, under the sidebar/bottom‑nav shell):**
 
@@ -262,7 +262,7 @@ frontend/
 │  ├─ app/
 │  │  ├─ [locale]/               # all pages live here (root layout with <html>/<body>)
 │  │  │  ├─ (marketing)/         # public site: /, /news, /news/[id]
-│  │  │  ├─ (auth)/              # /login, /register
+│  │  │  ├─ (auth)/              # /login
 │  │  │  └─ (app)/               # authenticated shell + all app pages
 │  │  └─ api/
 │  │     ├─ backend/[...path]/   # the proxy to the NestJS backend
@@ -321,8 +321,7 @@ If the backend database was seeded with the default script, these accounts exist
 > If your database already has **your own** data (not the seed), use your real credentials instead —
 > the seed passwords only exist in a freshly seeded database.
 
-New **student** and **parent** accounts can self‑register at `/register`.
-**Teachers and admins are created by an admin** from `/staff`.
+There is **no public registration**: **student, parent, teacher and admin accounts are all created/provided by the center** (admins from `/staff`, bulk import, or credential hand-out). Users log in at `/login` with their username or email, and must change the temporary password on first login.
 
 ---
 
@@ -333,7 +332,7 @@ npm run build     # compiles + type‑checks + prerenders static pages
 npm run start     # serves the production build on port 3000
 ```
 
-- Marketing pages (`/`, `/news`, `/login`, `/register`) are **statically generated** (SSG + ISR, 5‑min revalidate).
+- Marketing pages (`/`, `/news`, `/login`) are **statically generated** (SSG + ISR, 5‑min revalidate).
 - All authenticated pages are **dynamic** (they read the session cookie), so they render on demand.
 - Set `API_URL` to your real backend URL in the deployment environment.
 - The app runs anywhere Node.js runs (Vercel, a Node server, a container). The `/api/*` routes require a

@@ -103,7 +103,13 @@
     "bandsAddRow": "Add row",
     "bandsReset": "Reset to defaults",
     "bandsResetConfirm": "Reset band tables to defaults?",
-    "saved": "Settings saved"
+    "saved": "Settings saved",
+    "logo": "Center logo",
+    "logoHint": "JPG, PNG or WebP, up to 5 MB",
+    "logoUpload": "Upload logo",
+    "logoSaved": "Logo updated",
+    "logoInvalidType": "Please choose a JPG, PNG or WebP image",
+    "logoTooLarge": "Logo must be 5 MB or smaller"
   },
   "audit": {
     "title": "Audit log",
@@ -114,7 +120,11 @@
     "when": "When",
     "details": "Details",
     "empty": "No records",
-    "filterAction": "Filter by action"
+    "filterAction": "Filter by action",
+    "viaPlatform": "Via platform",
+    "filterAll": "All",
+    "filterViaPlatform": "Via platform",
+    "filterDirect": "Direct"
   },
   "articles": {
     "title": "News management",
@@ -685,8 +695,6 @@
     "agreeToTerms": "I agree to the <terms>Terms of Service</terms> and the <privacy>Privacy Policy</privacy>",
     "agreeRequired": "Please accept the terms to continue.",
     "agreeAria": "Accept the Terms of Service and Privacy Policy",
-    "registerTitle": "Create account",
-    "registerSubtitle": "Register a new account",
     "password": "Password",
     "passwordPlaceholder": "At least 8 characters",
     "fullName": "Full name",
@@ -695,7 +703,6 @@
     "asStudent": "Student",
     "asParent": "Parent",
     "loginButton": "Sign in",
-    "registerButton": "Sign up",
     "noAccount": "Don't have an account?",
     "haveAccount": "Already have an account?",
     "loggingIn": "Signing in...",
@@ -1117,7 +1124,7 @@
     "demoEmptyHint": "Our team is preparing demo exams — check back soon.",
     "demoStart": "Start demo",
     "demoOpen": "Open",
-    "demoTryHint": "Results are saved locally — register to keep your history.",
+    "demoTryHint": "Results are saved locally — sign in with your center account to keep your history.",
     "demoLogin": "Log in",
     "demoRegister": "Create account",
     "demoLoginCta": "Save your progress",

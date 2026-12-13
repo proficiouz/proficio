@@ -98,6 +98,11 @@ export function BrandImage({
  * Proficio brand lockup. `showText={false}` renders only the icon.
  * `variant="mark"` uses the inline vector mark (sidebar / compact chrome)
  * while `variant="image"` uses the supplied official lockup.
+ *
+ * Phase 4 (§8.6): when `centerName` is given (own/acting center context),
+ * the center lockup is shown instead — `logoUrl` image when present, an
+ * initial tile otherwise — with a small "Proficio" caption. Platform-idle
+ * callers pass neither prop and keep the static Proficio brand.
  */
 export function Brand({
   className,
@@ -106,6 +111,8 @@ export function Brand({
   animated = false,
   variant = "image",
   tone = "light",
+  centerName,
+  logoUrl,
 }: {
   className?: string;
   size?: keyof typeof SIZE;
@@ -113,8 +120,49 @@ export function Brand({
   animated?: boolean;
   variant?: "image" | "mark";
   tone?: "dark" | "light";
+  /** Center display name (own or acting center); null = Proficio brand. */
+  centerName?: string | null;
+  /** Center logo URL (e.g. `/api/backend/centers/<id>/logo`); null = initial tile. */
+  logoUrl?: string | null;
 }) {
   const s = SIZE[size];
+  const trimmedCenterName = centerName?.trim() ? centerName.trim() : null;
+
+  if (trimmedCenterName) {
+    const centerMark = logoUrl ? (
+      <span className="inline-flex shrink-0" role="img" aria-label={trimmedCenterName}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- dynamic center logo URL; next/image optimizer cannot handle, plain img is intentional (matches gallery previews) */}
+        <img src={logoUrl} alt="" className={cn(s.mark, "rounded-md object-contain")} />
+      </span>
+    ) : (
+      <span
+        role="img"
+        aria-label={trimmedCenterName}
+        className={cn(
+          s.mark,
+          "inline-flex shrink-0 items-center justify-center rounded-md bg-brand text-base font-extrabold text-white",
+        )}
+      >
+        {trimmedCenterName.charAt(0).toUpperCase()}
+      </span>
+    );
+
+    if (!showText) return centerMark;
+
+    return (
+      <span className={cn("inline-flex min-w-0 items-center gap-2.5", className)}>
+        {centerMark}
+        <span className="flex min-w-0 flex-col leading-tight">
+          <span className={cn("truncate font-extrabold tracking-tight text-fg", s.text)}>
+            {trimmedCenterName}
+          </span>
+          <span className="truncate text-[10px] font-medium uppercase tracking-wide text-fg-subtle">
+            Proficio
+          </span>
+        </span>
+      </span>
+    );
+  }
 
   if (!showText) {
     if (variant === "mark") {

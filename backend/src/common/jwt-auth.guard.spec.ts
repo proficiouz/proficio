@@ -154,11 +154,13 @@ describe('JwtAuthGuard email gate', () => {
   });
 
   it('does not gate users without an email (Phase 2 §6.4)', async () => {
-    const { guard, context } = makeGuard({
+    const { guard, context, request } = makeGuard({
       flag: 'true',
       user: { ...unverifiedUser, email: null },
     });
     await expect(guard.canActivate(context as never)).resolves.toBe(true);
+    // Phase 3: AuthUser.email is the DB value (null), not a '' fallback.
+    expect(request.user).toMatchObject({ email: null });
   });
 });
 

@@ -20,7 +20,7 @@ export class StorageService implements OnModuleInit {
   }
 
   onModuleInit() {
-    for (const dir of ['videos', 'thumbnails', 'teachers', 'gallery']) {
+    for (const dir of ['videos', 'thumbnails', 'teachers', 'gallery', 'centers', 'platform']) {
       fs.mkdirSync(path.join(this.baseDir, dir), { recursive: true });
     }
   }
@@ -51,6 +51,49 @@ export class StorageService implements OnModuleInit {
     } catch {
       // fayl allaqachon yo'q bo'lsa ham davom etamiz
     }
+  }
+
+  /** Faylni ko'chirish: ota papka yaratiladi, rename; EXDEV/xatoda nusxa+o'chirish. */
+  move(srcKey: string, dstKey: string): string {
+    const src = this.resolve(srcKey);
+    const dst = this.resolve(dstKey);
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    try {
+      fs.renameSync(src, dst);
+    } catch {
+      // Boshqa diskda (EXDEV) rename ishlamasligi mumkin — nusxa olib, eskisini o'chiramiz
+      fs.copyFileSync(src, dst);
+      fs.unlinkSync(src);
+    }
+    return dstKey;
+  }
+
+  /** Markaz storage hajmi: centers/<centerId>/ ostidagi barcha fayllar (rekursiv). */
+  getCenterUsage(centerId: string): { bytes: number; files: number; prefix: string } {
+    // centerId DB'dan keladi (UUID), lekin segment sifatida ham tekshiramiz
+    if (!centerId || centerId === '.' || centerId === '..' || /[/\\]/.test(centerId)) {
+      throw new AppException('INVALID_FILE_KEY', "Fayl manzili noto'g'ri", 400);
+    }
+    const prefix = `centers/${centerId}/`;
+    const dir = this.resolve(`centers/${centerId}`);
+    if (!fs.existsSync(dir)) {
+      return { bytes: 0, files: 0, prefix };
+    }
+    let bytes = 0;
+    let files = 0;
+    const walk = (current: string): void => {
+      for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+        const full = path.join(current, entry.name);
+        if (entry.isDirectory()) {
+          walk(full);
+        } else if (entry.isFile()) {
+          bytes += fs.statSync(full).size;
+          files += 1;
+        }
+      }
+    };
+    walk(dir);
+    return { bytes, files, prefix };
   }
 }
 

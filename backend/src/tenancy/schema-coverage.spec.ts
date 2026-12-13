@@ -1,45 +1,37 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { getDMMF } from '@prisma/internals';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { DERIVED_TERMINAL_CLASS, MODEL_TENANCY_CLASS, TENANCY } from './tenancy.config';
 
 /**
- * Phase 1 skeleton of the §11.2 schema-coverage test.
+ * §11.2 schema-coverage test, parsed from Prisma DMMF
+ * (`@prisma/internals` getDMMF on prisma/schema.prisma; dev-only dep,
+ * version pinned to prisma 5.22 — keep them in lockstep).
  *
- * Checks implemented now: every Prisma model is classified in exactly one
- * TENANCY bucket; DIRECT_REQUIRED models carry a required `centerId`;
- * USER/LIBRARY/LOG models carry an optional `centerId`; PLATFORM_ONLY and
- * DERIVED models carry no `centerId` of their own. An unclassified new model
- * fails here (invariant I12).
- *
- * Phase 2 upgrades the schema parsing to Prisma DMMF (prompt §11.2) when
- * `@prisma/internals` becomes available, and adds DERIVED-path resolution +
- * trigger presence checks. The parser below is brace-aware (not a naive
- * line regex) but is still a skeleton.
+ * Checks: every Prisma model is classified in exactly one TENANCY bucket;
+ * DIRECT_REQUIRED models carry a required `centerId`; USER/LIBRARY/LOG
+ * models carry an optional `centerId`; PLATFORM_ONLY and DERIVED models
+ * carry no `centerId` of their own. DERIVED paths resolve through real
+ * FK-side relations. (Trigger presence is still text-checked against the
+ * migration SQL — DMMF covers the datamodel only.)
+ * An unclassified new model fails here (invariant I12).
  */
-function parseModels(schema: string): Map<string, string> {
-  const models = new Map<string, string>();
-  const re = /^model\s+(\w+)\s*\{/gm;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(schema)) !== null) {
-    const name = m[1];
-    let depth = 1;
-    let i = re.lastIndex;
-    const start = i;
-    while (i < schema.length && depth > 0) {
-      if (schema[i] === '{') depth++;
-      else if (schema[i] === '}') depth--;
-      i++;
-    }
-    models.set(name, schema.slice(start, i - 1));
-  }
-  return models;
-}
+type DmmfModel = Awaited<ReturnType<typeof getDMMF>>['datamodel']['models'][number];
 
 const schema = readFileSync(join(process.cwd(), 'prisma/schema.prisma'), 'utf8');
-const models = parseModels(schema);
+const models = new Map<string, DmmfModel>();
 
-describe('schema coverage (Phase 1 skeleton, §11.2)', () => {
+beforeAll(async () => {
+  const dmmf = await getDMMF({ datamodel: schema });
+  for (const model of dmmf.datamodel.models) models.set(model.name, model);
+});
+
+function centerIdField(name: string) {
+  return models.get(name)?.fields.find((f) => f.name === 'centerId');
+}
+
+describe('schema coverage (§11.2, DMMF)', () => {
   it('parses all models including the new Center', () => {
     expect(models.size).toBe(41); // 40 pre-existing + Center
     expect(models.has('Center')).toBe(true);
@@ -68,31 +60,35 @@ describe('schema coverage (Phase 1 skeleton, §11.2)', () => {
   it('DIRECT_REQUIRED models have a required centerId', () => {
     for (const name of TENANCY.DIRECT_REQUIRED) {
       // Required String (not String?, no TEMP default since §6.10)
-      expect(models.get(name), name).toMatch(/^\s*centerId\s+String\s*$/m);
+      const field = centerIdField(name);
+      expect(field, name).toMatchObject({ kind: 'scalar', type: 'String', isRequired: true, isList: false });
     }
   });
 
   it('USER / LIBRARY / LOG models have an optional centerId', () => {
     for (const name of [...TENANCY.USER, ...TENANCY.LIBRARY_NULLABLE, ...TENANCY.LOG_NULLABLE]) {
-      expect(models.get(name), name).toMatch(/^\s*centerId\s+String\?/m);
+      const field = centerIdField(name);
+      expect(field, name).toMatchObject({ kind: 'scalar', type: 'String', isRequired: false });
     }
   });
 
   it('PLATFORM_ONLY and DERIVED models have no own centerId', () => {
     for (const name of [...TENANCY.PLATFORM_ONLY, ...Object.keys(TENANCY.DERIVED)]) {
-      expect(models.get(name), name).not.toMatch(/^\s*centerId\s/m);
+      expect(centerIdField(name), name).toBeUndefined();
     }
   });
 });
 
-/** FK-side relations per model: field name -> target model (from @relation lines). */
+/** FK-side relations per model: field name -> target model.
+ *  FK side = object field with relationFromFields (the @relation(fields:…) side). */
 function parseRelations(): Map<string, Map<string, string>> {
   const out = new Map<string, Map<string, string>>();
-  for (const [name, block] of models) {
+  for (const [name, model] of models) {
     const fields = new Map<string, string>();
-    for (const line of block.split('\n')) {
-      const m = line.match(/^\s*(\w+)\s+(\w+)\??\s+@relation\b/);
-      if (m) fields.set(m[1], m[2]);
+    for (const f of model.fields) {
+      if (f.kind === 'object' && f.relationFromFields && f.relationFromFields.length > 0) {
+        fields.set(f.name, f.type);
+      }
     }
     out.set(name, fields);
   }
