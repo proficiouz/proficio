@@ -5,6 +5,7 @@ import { AppSidebar } from "@/components/app/app-sidebar";
 import { AppTopbar } from "@/components/app/app-topbar";
 import { EmailGate } from "@/components/app/email-gate";
 import { MobileNav } from "@/components/app/mobile-nav";
+import { SetupGate } from "@/components/app/setup-gate";
 import { getSessionRole } from "@/lib/auth";
 
 export default async function AppLayout({
@@ -28,7 +29,9 @@ export default async function AppLayout({
         <AppTopbar role={role} />
         <ActingBanner />
         <main className="app-main flex-1 px-4 pt-6 pb-24 sm:px-6 lg:pb-8">
-          <EmailGate>{children}</EmailGate>
+          <SetupGate>
+            <EmailGate>{children}</EmailGate>
+          </SetupGate>
         </main>
       </div>
       <MobileNav role={role} />

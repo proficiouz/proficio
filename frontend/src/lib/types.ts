@@ -539,6 +539,25 @@ export interface UpdateUserInput {
   groupId?: string | null;
 }
 
+/** POST /users/bulk row (CSV headers: name,role,group,parentName,parentKey,email,username) */
+export interface BulkUserRow {
+  name?: string;
+  role?: string;
+  group?: string;
+  parentName?: string;
+  parentKey?: string;
+  email?: string;
+  username?: string;
+}
+
+export interface BulkUsersResult {
+  dryRun: boolean;
+  valid: boolean;
+  errors: Array<{ index: number; message: string }>;
+  created: Array<{ id: string | null; name: string; role: string; username: string }>;
+  credentials: CredentialsEntry[];
+}
+
 /** GET /users/email-coverage */
 export interface EmailCoverage {
   total: number;

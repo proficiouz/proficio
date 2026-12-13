@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Ban, MailCheck, MailWarning, Pencil, Plus, Search, UserCog, Users } from "lucide-react";
+import { Ban, KeyRound, MailCheck, MailWarning, Pencil, Plus, Search, UserCog, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -20,20 +20,25 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/app/page-header";
 import { EmailCoverageCard } from "@/components/users/email-coverage-card";
+import { BulkImportLauncher } from "@/components/users/bulk-import-dialog";
+import { CredentialsSheet } from "@/components/users/credentials-sheet";
 import { UserFormDialog } from "@/components/users/user-form-dialog";
 import {
   useUsersList,
   useDeactivateUser,
   useDebouncedValue,
+  useResetUserPassword,
 } from "@/hooks/use-users";
 import { useMe } from "@/hooks/use-me";
-import type { EmailStatusFilter, Role, UserListItem } from "@/lib/types";
+import { ApiError } from "@/lib/api-client";
+import type { CredentialsEntry, EmailStatusFilter, Role, UserListItem } from "@/lib/types";
 
 type StaffRole = "teacher" | "admin" | "parent";
 
 export function StaffView() {
   const t = useTranslations("staff");
   const tc = useTranslations("common");
+  const tp = useTranslations("platform");
   const { data: me } = useMe();
   const isSuper = me?.user.role === "super_admin";
 
@@ -48,6 +53,8 @@ export function StaffView() {
     emailStatus === "all" ? undefined : emailStatus,
   );
   const deactivate = useDeactivateUser();
+  const resetPassword = useResetUserPassword();
+  const [credentials, setCredentials] = React.useState<CredentialsEntry[] | null>(null);
 
   const [createOpen, setCreateOpen] = React.useState(false);
   const [editUser, setEditUser] = React.useState<UserListItem | null>(null);
@@ -56,6 +63,23 @@ export function StaffView() {
   // Phase 3: center admins may also create other admins (A2, audited);
   // teachers create students/parents from group views (Phase 4 entry points).
   const roleOptions: ("teacher" | "admin" | "parent")[] = ["teacher", "admin", "parent"];
+
+  function onResetPassword(u: UserListItem) {
+    if (!confirm(tp("resetPasswordConfirm"))) return;
+    resetPassword.mutate(u.id, {
+      onSuccess: (data) =>
+        setCredentials([
+          {
+            name: u.name,
+            role: u.role,
+            username: data.credentials.username,
+            temporaryPassword: data.credentials.temporaryPassword,
+          },
+        ]),
+      onError: (e) =>
+        toast.error(e instanceof ApiError ? e.message : tc("unknownError")),
+    });
+  }
 
   function onDeactivate(u: UserListItem) {
     if (!confirm(t("deactivateConfirm"))) return;
@@ -70,10 +94,13 @@ export function StaffView() {
       <PageHeader
         title={t("title")}
         actions={
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus />
-            {t("create")}
-          </Button>
+          <>
+            <BulkImportLauncher />
+            <Button size="sm" onClick={() => setCreateOpen(true)}>
+              <Plus />
+              {t("create")}
+            </Button>
+          </>
         }
       />
 
@@ -149,6 +176,18 @@ export function StaffView() {
                 </p>
               </div>
               {!u.isActive && <Badge variant="danger">{t("inactive")}</Badge>}
+              {u.isActive && u.id !== me?.user.id && (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={tp("resetPassword")}
+                  title={tp("resetPassword")}
+                  loading={resetPassword.isPending && resetPassword.variables === u.id}
+                  onClick={() => onResetPassword(u)}
+                >
+                  <KeyRound />
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="icon-sm"
@@ -157,7 +196,7 @@ export function StaffView() {
               >
                 <Pencil />
               </Button>
-              {isSuper && u.isActive && u.id !== me?.user.id && u.role !== "super_admin" && (
+              {(isSuper || me?.user.role === "admin") && u.isActive && u.id !== me?.user.id && u.role !== "super_admin" && (
                 <Button
                   variant="ghost"
                   size="icon-sm"
@@ -183,6 +222,7 @@ export function StaffView() {
         editUser={editUser}
         roleOptions={roleOptions}
       />
+      <CredentialsSheet credentials={credentials} onClose={() => setCredentials(null)} />
     </div>
   );
 }

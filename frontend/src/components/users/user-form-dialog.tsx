@@ -20,7 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { RefreshCw } from "lucide-react";
+import { CredentialsSheet } from "@/components/users/credentials-sheet";
 import { useMe } from "@/hooks/use-me";
 import {
   useCreateUser,
@@ -30,7 +30,13 @@ import {
   useUpdateUser,
 } from "@/hooks/use-users";
 import { ApiError } from "@/lib/api-client";
-import type { CreateUserInput, GroupListItem, Role, UserListItem } from "@/lib/types";
+import type {
+  CreateUserInput,
+  CredentialsEntry,
+  GroupListItem,
+  Role,
+  UserListItem,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type CreatableRole = Exclude<Role, "super_admin">;
@@ -41,6 +47,7 @@ export function UserFormDialog({
   editUser,
   roleOptions,
   groups = [],
+  defaultGroupId,
 }: {
   open: boolean;
   onClose: () => void;
@@ -49,42 +56,40 @@ export function UserFormDialog({
   /** Yaratishda tanlanadigan rollar */
   roleOptions: CreatableRole[];
   groups?: GroupListItem[];
+  /** Yaratishda oldindan tanlangan guruh (group-detail "add" tugmalari). */
+  defaultGroupId?: string;
 }) {
   const t = useTranslations("staff");
   const isEdit = !!editUser;
+  // Phase 4 (§8.5): after create, the server-returned temporary password is
+  // shown ONCE on the credentials sheet — never generated client-side.
+  const [createdCredentials, setCreatedCredentials] = React.useState<CredentialsEntry[] | null>(
+    null,
+  );
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{isEdit ? t("updated") : t("create")}</DialogTitle>
-        </DialogHeader>
-        {open && (
-          <UserFormFields
-            key={editUser?.id ?? "new"}
-            editUser={editUser}
-            roleOptions={roleOptions}
-            groups={groups}
-            onClose={onClose}
-          />
-        )}
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{isEdit ? t("updated") : t("create")}</DialogTitle>
+          </DialogHeader>
+          {open && (
+            <UserFormFields
+              key={editUser?.id ?? "new"}
+              editUser={editUser}
+              roleOptions={roleOptions}
+              groups={groups}
+              defaultGroupId={defaultGroupId}
+              onClose={onClose}
+              onCreated={(entry) => setCreatedCredentials([entry])}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+      <CredentialsSheet credentials={createdCredentials} onClose={() => setCreatedCredentials(null)} />
+    </>
   );
-}
-
-const TEMP_PASSWORD_ALPHABET =
-  "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
-
-/** Client-side temporary password (same alphabet as the backend generator). */
-function generateTempPassword(): string {
-  for (;;) {
-    const bytes = new Uint8Array(10);
-    crypto.getRandomValues(bytes);
-    let out = "";
-    for (const b of bytes) out += TEMP_PASSWORD_ALPHABET[b % TEMP_PASSWORD_ALPHABET.length];
-    if (/[A-Za-z]/.test(out) && /[0-9]/.test(out)) return out;
-  }
 }
 
 const PREVIEW_MAP: Record<string, string> = {
@@ -118,12 +123,16 @@ function UserFormFields({
   editUser,
   roleOptions,
   groups,
+  defaultGroupId,
   onClose,
+  onCreated,
 }: {
   editUser?: UserListItem | null;
   roleOptions: CreatableRole[];
   groups: GroupListItem[];
+  defaultGroupId?: string;
   onClose: () => void;
+  onCreated: (entry: CredentialsEntry) => void;
 }) {
   const t = useTranslations("staff");
   const tc = useTranslations("common");
@@ -144,9 +153,9 @@ function UserFormFields({
   const [email, setEmail] = React.useState(editUser?.email ?? "");
   const [usernameOverride, setUsernameOverride] = React.useState<string | null>(null);
   const [studentIds, setStudentIds] = React.useState<string[]>([]);
-  const [password, setPassword] = React.useState(() =>
-    editUser ? "" : generateTempPassword(),
-  );
+  // Edit mode only: optional manual password reset. Create mode never sends
+  // a password — the server generates a temporary one (§8.5).
+  const [password, setPassword] = React.useState("");
 
   // Auto-preview until the admin types a custom username.
   const username =
@@ -154,7 +163,9 @@ function UserFormFields({
   const [role, setRole] = React.useState<CreatableRole>(
     editUser ? (editUser.role === "super_admin" ? "admin" : editUser.role) : (roleOptions[0] ?? "student"),
   );
-  const [groupId, setGroupId] = React.useState(editUser?.student?.groupId ?? "none");
+  const [groupId, setGroupId] = React.useState(
+    editUser?.student?.groupId ?? defaultGroupId ?? "none",
+  );
   const [isActive, setIsActive] = React.useState(editUser?.isActive ?? true);
   const [isApproved, setIsApproved] = React.useState(editUser?.student?.isApproved ?? false);
   const [error, setError] = React.useState<string | null>(null);
@@ -195,20 +206,35 @@ function UserFormFields({
         onSettled,
       );
     } else {
-      if (password.length < 8) return setError(t("passwordShort"));
       if (role === "parent" && studentIds.length === 0) {
         return setError(t("studentRequired"));
       }
+      // No password field on create (Phase 4 §8.5): the server generates a
+      // temporary password and returns it once in `credentials`.
       const input: CreateUserInput = {
         name: name.trim(),
         ...(normalizedEmail ? { email: normalizedEmail } : {}),
         ...(username.trim() ? { username: username.trim().toLowerCase() } : {}),
-        password,
         role,
         ...(role === "student" && groupId !== "none" ? { groupId } : {}),
         ...(role === "parent" && studentIds.length > 0 ? { studentIds } : {}),
       };
-      create.mutate(input, onSettled);
+      create.mutate(input, {
+        onSuccess: (data) => {
+          toast.success(t("created"));
+          if (data.credentials.temporaryPassword) {
+            onCreated({
+              name: data.user.name,
+              role: data.user.role,
+              username: data.user.username ?? data.credentials.username,
+              temporaryPassword: data.credentials.temporaryPassword,
+            });
+          }
+          onClose();
+        },
+        onError: (e: unknown) =>
+          setError(e instanceof ApiError ? e.message : tc("unknownError")),
+      });
     }
   }
 
@@ -328,34 +354,23 @@ function UserFormFields({
           </div>
         )}
 
-        <Field
-          label={isEdit ? t("passwordReset") : t("password")}
-          hint={isEdit ? undefined : t("passwordGeneratedHint")}
-          htmlFor="upass"
-        >
-          <div className="flex gap-2">
+        {isEdit ? (
+          <Field label={t("passwordReset")} htmlFor="upass">
             <Input
               id="upass"
-              type={isEdit ? "password" : "text"}
+              type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="new-password"
-              placeholder={isEdit ? "••••••" : tc("save")}
+              placeholder="••••••"
               className="font-mono"
             />
-            {!isEdit && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setPassword(generateTempPassword())}
-                aria-label={t("regeneratePassword")}
-                title={t("regeneratePassword")}
-              >
-                <RefreshCw className="size-4" />
-              </Button>
-            )}
-          </div>
-        </Field>
+          </Field>
+        ) : (
+          <p className="rounded-[8px] border border-border bg-bg-subtle px-3 py-2 text-xs text-fg-muted">
+            {t("passwordGeneratedHint")}
+          </p>
+        )}
 
         {!isEdit && role === "parent" && (
           <Field label={t("children")} hint={t("childrenHint")}>

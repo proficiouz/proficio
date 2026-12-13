@@ -128,6 +128,30 @@ export function useResetCenterAdminPassword(centerId: string) {
   });
 }
 
+/** PATCH /centers/me — own center profile (center admin / acting super). */
+export function useUpdateMyCenter() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateCenterInput) => api.patch<CenterSummary>("/centers/me", input),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["my-center"] });
+      qc.invalidateQueries({ queryKey: ["me"] });
+    },
+  });
+}
+
+/** POST /centers/me/complete-setup — onboarding wizard finish (§8.4). */
+export function useCompleteSetup() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<CenterSummary>("/centers/me/complete-setup"),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["my-center"] });
+      qc.invalidateQueries({ queryKey: ["me"] });
+    },
+  });
+}
+
 /** Own center (badge/setup flows) — GET /centers/me in the caller's context. */
 export function useMyCenter() {
   return useQuery({
