@@ -10,6 +10,8 @@ const SECTION_LABELS: Record<string, string> = {
 };
 
 export interface CertificateData {
+  /** Phase 4 (§8.6): attempt owner's center name; env fallback when absent. */
+  centerName?: string | null;
   studentName: string;
   testTitle: string;
   testType: string;
@@ -34,7 +36,7 @@ export class CertificateService {
       doc.on('end', () => resolve(Buffer.concat(chunks))),
     );
 
-    const centerName = this.config.get<string>('CENTER_NAME') ?? "O'quv Markazi";
+    const centerName = data.centerName ?? this.config.get<string>('CENTER_NAME') ?? "O'quv Markazi";
     const pageW = doc.page.width;
 
     // Ramka

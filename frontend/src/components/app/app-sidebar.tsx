@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 import { Brand } from "@/components/brand";
+import { usePlatformBranding } from "@/hooks/use-acting-center";
 import { navForRole, isActive } from "@/lib/nav";
 import { CENTER } from "@/lib/config";
 import type { Role } from "@/lib/types";
@@ -46,7 +47,13 @@ function writeCollapsedSetting(next: boolean) {
 export function AppSidebar({ role }: { role: Role }) {
   const t = useTranslations("nav");
   const pathname = usePathname();
-  const items = navForRole(role);
+  // §8.3/§8.6: platform-idle super_admin sees platform nav only; branding
+  // name comes from the acting/own center, platform brand otherwise.
+  const { idle, displayName } = usePlatformBranding(role);
+  const brandName = displayName ?? CENTER.name;
+  const items = navForRole(role).filter(
+    (item) => !idle || item.href === "/dashboard" || item.href === "/platform/centers",
+  );
   // Browser-only state via external store: SSR always renders expanded
   // (matches server HTML), client restores the saved state after hydration.
   const collapsed = React.useSyncExternalStore(
@@ -77,7 +84,7 @@ export function AppSidebar({ role }: { role: Role }) {
           aria-hidden
           className="pointer-events-none absolute -top-10 left-0 h-24 w-40 rounded-full bg-brand/10 blur-2xl"
         />
-        <Link href="/" aria-label={CENTER.name} className="relative transition-transform hover:scale-[1.02]">
+        <Link href="/" aria-label={brandName} className="relative transition-transform hover:scale-[1.02]">
           {collapsed ? <Brand variant="mark" showText={false} size="sm" /> : <Brand />}
         </Link>
       </div>
@@ -129,7 +136,7 @@ export function AppSidebar({ role }: { role: Role }) {
       >
         {!collapsed && (
           <p className="truncate text-xs text-fg-subtle">
-            {CENTER.name}
+            {brandName}
           </p>
         )}
         <button

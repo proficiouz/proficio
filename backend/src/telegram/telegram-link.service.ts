@@ -107,7 +107,7 @@ export class TelegramLinkService {
             name: true,
             isActive: true,
             centerId: true,
-            center: { select: { status: true } },
+            center: { select: { status: true, name: true } },
           },
         },
       },
@@ -141,7 +141,11 @@ export class TelegramLinkService {
 
       await this.telegram.sendPlain(
         chatId,
-        `✅ <b>Bog'landi!</b>\n\nAkkaunt: <b>${escapeTelegramHtml(row.user.name)}</b>\n\n` +
+        `✅ <b>Bog'landi!</b>\n\n` +
+          (row.user.center?.name
+            ? `Markaz: <b>${escapeTelegramHtml(row.user.center.name)}</b>\n\n`
+            : ``) +
+          `Akkaunt: <b>${escapeTelegramHtml(row.user.name)}</b>\n\n` +
           `Endi ball, davomat, to'lov va test natijalari haqidagi xabarlar shu yerga keladi.`,
       );
       await this.audit.log({

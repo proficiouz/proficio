@@ -7,17 +7,20 @@ import { LanguageSwitcher } from "@/components/language-switcher";
 import { NotificationsBell } from "./notifications-bell";
 import { UserMenu } from "./user-menu";
 import { navForRole, isActive } from "@/lib/nav";
+import { usePlatformBranding } from "@/hooks/use-acting-center";
+import { CENTER } from "@/lib/config";
 import type { Role } from "@/lib/types";
 
 export function AppTopbar({ role }: { role: Role }) {
   const t = useTranslations("nav");
   const pathname = usePathname();
+  const { displayName } = usePlatformBranding(role);
   const current = navForRole(role).find((i) => isActive(pathname, i.href));
 
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b-2 border-fg/15 bg-bg/95 px-4 backdrop-blur sm:px-6">
       <div className="flex min-w-0 items-center gap-3">
-        <Link href="/" className="lg:hidden" aria-label="PROFICIO EC">
+        <Link href="/" className="lg:hidden" aria-label={displayName ?? CENTER.name}>
           <Brand showText={false} />
         </Link>
         <h1 className="hidden truncate text-base font-semibold text-fg lg:block">
