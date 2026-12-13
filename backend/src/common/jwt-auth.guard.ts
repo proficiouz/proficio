@@ -97,7 +97,7 @@ export class JwtAuthGuard implements CanActivate {
         currentPoints: number;
       } | null;
     } | null = null;
-    let actingCenter: { id: string } | null = null;
+    let actingCenter: { id: string; status: string } | null = null;
 
     try {
       const payload = await this.jwt.verifyAsync<{ sub: string }>(token, {
@@ -123,13 +123,13 @@ export class JwtAuthGuard implements CanActivate {
             },
           },
         });
-        let acting: { id: string } | null = null;
+        let acting: { id: string; status: string } | null = null;
         const actingHeader = req.headers['x-acting-center'];
         const actingId = Array.isArray(actingHeader) ? actingHeader[0] : actingHeader;
         if (found?.role === 'super_admin' && actingId) {
           acting = await this.prisma.center.findUnique({
             where: { id: actingId },
-            select: { id: true },
+            select: { id: true, status: true },
           });
           if (!acting) {
             this.logger.warn(`X-Acting-Center ${actingId} ignored: center not found`);
@@ -152,7 +152,16 @@ export class JwtAuthGuard implements CanActivate {
       throw new AppException('UNAUTHORIZED', 'Token yaroqsiz yoki muddati tugagan', 401);
     }
 
-    // Suspended center blocks every API call immediately (invariant I10).
+    // Suspended center blocks its own users immediately (invariant I10):
+    // login, refresh and every API call. Deliberate exception (A7): a
+    // super_admin ACTING on a suspended center is allowed — platform support
+    // must inspect/fix a suspended tenant. The acting banner shows the
+    // suspended state so this is never silent.
+    if (actingCenter?.status === 'suspended') {
+      this.logger.warn(
+        `super_admin ${user.id} acting on SUSPENDED center ${actingCenter.id} (support access, allowed)`,
+      );
+    }
     if (user.centerId && user.center?.status === 'suspended') {
       throw new AppException('CENTER_SUSPENDED', 'Bu markaz to\'xtatilgan', 403);
     }

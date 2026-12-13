@@ -85,9 +85,14 @@ Callbacks passed to `runAsSystem`/`runInCenter` MUST be `async` functions —
 a bare PrismaPromise return defers execution outside `als.run` and loses
 the context (verified empirically; see tenant.service.ts).
 
-Guard also enforces suspended-center 403, must-change-password 403
+Guard also enforces suspended-center 403 **for the center's own users**
+(login, refresh, every API call — invariant I10), must-change-password 403
 (`@AllowMustChangePassword` on me/password/logout), and the verified-email
-gate only when an email exists. Settings are per-center (cache keys
+gate only when an email exists. **I10 exception (A7):** a `super_admin`
+acting on a suspended center (`X-Acting-Center`) is *allowed* — platform
+support must be able to inspect/fix a suspended tenant; the acting banner
+shows the suspended state and the guard logs it. Suspension blocks users,
+never the platform owner. Settings are per-center (cache keys
 `${centerId}:${key}`); platform mode resolves to 409
 `CENTER_CONTEXT_REQUIRED`. TEMP defaults removed (§6.10 migration +
 explicit centerId at all 24 create sites the compiler enumerated).
@@ -101,9 +106,10 @@ owner's context. Route tenancy for all 173 routes is classified in
 `route-tenancy.manifest.ts` (route-coverage test); isolation is proven by
 the env-gated real-Postgres suite (`isolation.integration.spec.ts`, 16 tests).
 
-Still temporary until later phases: register in system scope (Phase 3
-removes), game rollover + telegram handling system-scoped (Phase 5),
-settings system-mode Center #1 fallback (Phase 5 per-center crons).
+Resolved in the Phase 4 round (A1–A3): game rollover is per-center
+(`runInCenter`, §9.1), Telegram handling is per-center (§9.2), and the
+settings system-mode Center #1 fallback is removed — settings without a
+center context throw (fail closed).
 
 ## Phase 3 — identity
 

@@ -31,6 +31,7 @@ function makeGuard(options: {
   metadata?: Record<string, boolean>;
   jwtError?: boolean;
   headers?: Record<string, string>;
+  actingCenterStatus?: string;
 }) {
   const metadata = options.metadata ?? {};
   const jwt = {
@@ -40,7 +41,12 @@ function makeGuard(options: {
   };
   const prisma = {
     user: { findUnique: vi.fn().mockResolvedValue(options.user ?? verifiedUser) },
-    center: { findUnique: vi.fn().mockResolvedValue({ id: CENTER_ID }) },
+    center: {
+      findUnique: vi.fn().mockResolvedValue({
+        id: CENTER_ID,
+        status: options.actingCenterStatus ?? 'active',
+      }),
+    },
   };
   const tenant = {
     runAsSystem: vi.fn(async (_reason: string, fn: () => Promise<unknown>) => fn()),
@@ -234,6 +240,28 @@ describe('JwtAuthGuard tenant context (Phase 2)', () => {
       });
       expect((error as AppException).getStatus()).toBe(403);
     }
+  });
+
+  it('super_admin acting on a SUSPENDED center is allowed (support exception, A7)', async () => {
+    const superUser = {
+      ...verifiedUser,
+      role: 'super_admin' as const,
+      centerId: null,
+      center: null,
+    };
+    const { guard, context, tenant, request } = makeGuard({
+      flag: 'false',
+      user: superUser,
+      headers: { 'x-acting-center': CENTER_ID },
+      actingCenterStatus: 'suspended',
+    });
+    await expect(guard.canActivate(context as never)).resolves.toBe(true);
+    expect(tenant.enter).toHaveBeenCalledWith({
+      mode: 'center',
+      centerId: CENTER_ID,
+      actorIsPlatform: true,
+    });
+    expect(request.user).toMatchObject({ isPlatform: true, actingCenterId: CENTER_ID });
   });
 
   it('mustChangePassword blocks normal routes but allows decorated ones', async () => {
