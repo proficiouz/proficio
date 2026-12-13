@@ -101,10 +101,19 @@ describe('AuthService.login (email identity)', () => {
     prisma.user.findFirst.mockResolvedValue(makeUser());
     const { service } = makeService(prisma);
     const result = await service.login({ email: '  ALI@Example.com ', password: PASSWORD });
-    // Phase 2: login lookup also loads center status (suspension check)
+    // Phase 2: login lookup also loads center status (suspension check);
+    // Phase 4: adds branding/onboarding fields (timezone, contacts, setup).
     expect(prisma.user.findFirst).toHaveBeenCalledWith({
       where: { email: { equals: 'ali@example.com', mode: 'insensitive' } },
-      include: { center: { select: { id: true, name: true, slug: true, status: true } } },
+      include: {
+        center: {
+          select: {
+            id: true, name: true, slug: true, status: true, timezone: true, locale: true,
+            phone: true, address: true, telegramUrl: true, instagramUrl: true,
+            logoKey: true, setupCompletedAt: true,
+          },
+        },
+      },
     });
     expect(result.accessToken).toBe('access-token');
     expect(result.user.email).toBe('ali@example.com');

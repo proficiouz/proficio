@@ -31,6 +31,7 @@ import { TenancyModule } from './tenancy/tenancy.module';
 import { TestsModule } from './tests/tests.module';
 import { UsersModule } from './users/users.module';
 import { VideosModule } from './videos/videos.module';
+import { CentersModule } from './centers/centers.module';
 
 @Module({
   imports: [
@@ -61,6 +62,7 @@ import { VideosModule } from './videos/videos.module';
     TeachersModule,
     GalleryModule,
     StatsModule,
+    CentersModule,
   ],
   controllers: [AppController],
   providers: [

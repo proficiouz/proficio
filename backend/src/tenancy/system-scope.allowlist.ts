@@ -89,4 +89,9 @@ export const SYSTEM_SCOPE_ALLOWLIST: SystemScopeAllowlistEntry[] = [
     reason: 'game-rollover',
     note: 'Monthly rollover (§9.1): system scope enumerates ACTIVE centers only; each center rolls inside runInCenter with its own settings/timezone. Suspended centers skipped.',
   },
+  {
+    file: 'centers/centers.service.ts',
+    reason: 'centers-aggregate-stats',
+    note: 'Platform console (§8.1): per-center role counts are aggregate-only stats across centers; all center management itself runs in platform mode.',
+  },
 ];
