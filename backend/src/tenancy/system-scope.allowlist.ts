@@ -94,4 +94,9 @@ export const SYSTEM_SCOPE_ALLOWLIST: SystemScopeAllowlistEntry[] = [
     reason: 'centers-aggregate-stats',
     note: 'Platform console (§8.1): per-center role counts are aggregate-only stats across centers; all center management itself runs in platform mode.',
   },
+  {
+    file: 'mock/mock-exam-import.service.ts',
+    reason: 'mock-staged-purge',
+    note: 'Daily purge (§9.4) of expired unclaimed staged uploads across centers; deletes rows + unlinks files. Claimed rows untouched.',
+  },
 ];
