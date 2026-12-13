@@ -37,7 +37,6 @@ function makeUser(overrides: Record<string, unknown> = {}) {
 function makeService(prismaMock: Record<string, unknown>) {
   const jwt = { signAsync: vi.fn().mockResolvedValue('access-token') };
   const config = { get: (_key: string) => undefined };
-  const settings = { getNumber: vi.fn().mockResolvedValue(100) };
   const notifications = { notify: vi.fn().mockResolvedValue(undefined) };
   const audit = { log: vi.fn().mockResolvedValue(undefined) };
   const mail = {
@@ -50,7 +49,6 @@ function makeService(prismaMock: Record<string, unknown>) {
     prismaMock as never,
     jwt as never,
     config as never,
-    settings as never,
     notifications as never,
     audit as never,
     mail as never,

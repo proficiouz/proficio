@@ -25,7 +25,6 @@ import { MailService } from '../mail/mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { IdentityService } from './identity.service';
-import { SETTING_KEYS, SettingsService } from '../settings/settings.service';
 import {
   ChangePasswordDto,
   DesktopAuthorizeDto,
@@ -72,7 +71,6 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
-    private readonly settings: SettingsService,
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
     private readonly mail: MailService,

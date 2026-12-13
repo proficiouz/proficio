@@ -41,13 +41,6 @@ const NUMERIC_SETTING_KEYS: ReadonlyArray<string> = [
   SETTING_KEYS.gameThreshold,
 ];
 
-/**
- * TEMP-PHASE2: system-scope callers (game rollover cron, still global until
- * Phase 5 §9.1 per-center crons) read Center #1 settings. HTTP center
- * contexts always resolve their own center below.
- */
-const TEMP_SYSTEM_CENTER_ID = '00000000-0000-4000-8000-000000000001';
-
 @Injectable()
 export class SettingsService {
   // Per-center cache keys `${centerId}:${key}` — a key-only cache would leak
@@ -60,13 +53,15 @@ export class SettingsService {
     private readonly tenant: TenantService,
   ) {}
 
+  // Fail closed (A3): settings exist only inside a center context.
+  // Platform mode -> 409; system/anonymous/no-context -> missing-context
+  // error. There is NO system-scope fallback to Center #1 anymore —
+  // background jobs must run inside runInCenter (see game rollover §9.1).
   private resolveCenterId(): string {
     const ctx = this.tenant.current();
-    if (!ctx) throw new TenantContextMissingError();
-    if (ctx.mode === 'center') return ctx.centerId;
-    if (ctx.mode === 'platform') throw new CenterContextRequiredError();
-    if (ctx.mode === 'anonymous') throw new TenantContextMissingError();
-    return TEMP_SYSTEM_CENTER_ID;
+    if (ctx?.mode === 'center') return ctx.centerId;
+    if (ctx?.mode === 'platform') throw new CenterContextRequiredError();
+    throw new TenantContextMissingError();
   }
 
   private cacheKey(centerId: string, key: string): string {
