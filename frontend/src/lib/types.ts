@@ -587,6 +587,8 @@ export interface AuditLogItem {
   entityId: string | null;
   oldValue: unknown;
   newValue: unknown;
+  /** Phase 4: true when a platform super_admin acted via acting mode. */
+  viaPlatform?: boolean;
   createdAt: string;
 }
 

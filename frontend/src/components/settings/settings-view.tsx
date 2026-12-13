@@ -9,6 +9,9 @@ import { Field, Input } from "@/components/ui/input";
 import { ErrorState, Skeleton } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/app/page-header";
 import { useIeltsBands, useResetIeltsBands, useSettings, useUpdateIeltsBands, useUpdateSettings } from "@/hooks/use-settings";
+import { useActingCenter } from "@/hooks/use-acting-center";
+import { useMe } from "@/hooks/use-me";
+import { CenterLogoUpload } from "@/components/settings/center-logo-upload";
 import type { BandTable, IeltsBandsResponse, Settings } from "@/lib/types";
 
 export function SettingsView() {
@@ -16,6 +19,10 @@ export function SettingsView() {
   const tc = useTranslations("common");
   const { data, isLoading, isError, refetch } = useSettings();
   const bands = useIeltsBands();
+  const me = useMe();
+  const acting = useActingCenter(me.data?.user.role === "super_admin");
+  // Own center, or the acting center for a platform super_admin in support mode.
+  const center = acting.data ?? me.data?.user.center ?? null;
 
   const failed = isError || bands.isError;
   const loading = isLoading || !data || bands.isLoading || !bands.data;
@@ -37,6 +44,14 @@ export function SettingsView() {
         <Skeleton className="h-80" />
       ) : (
         <>
+          {center && (
+            <Card>
+              <CardContent className="space-y-5 pt-5">
+                <p className="text-sm font-semibold text-fg">{center.name}</p>
+                <CenterLogoUpload logoUrl={center.logoUrl} centerName={center.name} idSuffix="settings" />
+              </CardContent>
+            </Card>
+          )}
           <SettingsForm
             key={`${data.teacherPointLimit}|${data.initialPoints}|${data.monthlyFee}|${data.gameThreshold}`}
             data={data}

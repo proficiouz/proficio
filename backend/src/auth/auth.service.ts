@@ -114,7 +114,7 @@ export class AuthService {
     // acting, breaking the whole app shell). Same system-scope treatment
     // as pure platform mode, strictly by guard-verified auth.id.
     if (ctx?.mode === 'platform' || (ctx?.mode === 'center' && ctx.actorIsPlatform)) {
-      return this.tenant.runAsSystem('auth-me-platform', fn);
+      return this.tenant.runAsSystem('auth-me-platform', async () => fn());
     }
     return fn();
   }
@@ -127,8 +127,8 @@ export class AuthService {
    */
   private runForUser<T>(user: { centerId: string | null }, fn: () => Promise<T>): Promise<T> {
     return user.centerId
-      ? this.tenant.runWithContext(this.contextForUser(user), fn)
-      : this.tenant.runAsSystem('auth-me-platform', fn);
+      ? this.tenant.runWithContext(this.contextForUser(user), async () => fn())
+      : this.tenant.runAsSystem('auth-me-platform', async () => fn());
   }
 
   private async loadUserSystem(userId: string): Promise<User | null> {
@@ -190,7 +190,10 @@ export class AuthService {
             address: user.center.address ?? null,
             telegramUrl: user.center.telegramUrl ?? null,
             instagramUrl: user.center.instagramUrl ?? null,
-            logoUrl: null as string | null,
+            logoUrl:
+              user.centerId && user.center.logoKey
+                ? `/api/backend/centers/${user.centerId}/logo`
+                : null,
             setupCompletedAt: user.center.setupCompletedAt ?? null,
           }
         : null,
@@ -253,13 +256,23 @@ export class AuthService {
     throw new AppException('LINK_CODE_GENERATION_FAILED', 'Kod yaratib bo\'lmadi, qayta urinib ko\'ring', 500);
   }
 
+  /** Exactly one of identifier/email (email = deprecated alias); see LoginDto. */
+  private resolveIdentifier(dto: { identifier?: string; email?: string }): string {
+    const identifier = dto.identifier?.trim() ?? '';
+    const email = dto.email?.trim() ?? '';
+    if (identifier && email) {
+      throw new AppException('VALIDATION_ERROR', 'Login yoki emaildan faqat bittasini kiriting', 400);
+    }
+    if (!identifier && !email) {
+      throw new AppException('VALIDATION_ERROR', 'Login yoki email kiriting', 400);
+    }
+    return this.identity.normalizeIdentifier(identifier || email);
+  }
+
   async login(dto: LoginDto, meta?: RequestMeta) {
     // Phase 3 (§7.2): identifier is username or email (case-insensitive);
     // `email` remains as a deprecated alias for installed pf-tauri builds.
-    const identifier = this.identity.normalizeIdentifier(dto.identifier ?? dto.email);
-    if (!identifier) {
-      throw new AppException('VALIDATION_ERROR', 'Login yoki email kiriting', 400);
-    }
+    const identifier = this.resolveIdentifier(dto);
     const failureKey = this.loginFailureKey(identifier, meta?.ip ?? 'unknown');
     this.assertLoginNotLimited(failureKey);
     // Email — asosiy identifikator. Saqlangan manzillar normalizeEmail bilan
@@ -313,7 +326,7 @@ export class AuthService {
   async refresh(dto: RefreshDto) {
     // System-scoped rotation (allowlisted): token-hash lookup precedes any
     // tenant context; suspended centers are rejected inside the transaction.
-    return this.tenant.runAsSystem('auth-refresh-lookup', () => this.refreshInternal(dto));
+    return this.tenant.runAsSystem('auth-refresh-lookup', async () => this.refreshInternal(dto));
   }
 
   private async refreshInternal(dto: RefreshDto) {
@@ -427,7 +440,7 @@ export class AuthService {
   async exchangeDesktopCode(dto: DesktopExchangeDto) {
     // System-scoped (allowlisted): PKCE exchange by hashed code is a public
     // credential flow that precedes any tenant context.
-    return this.tenant.runAsSystem('auth-desktop-exchange', () =>
+    return this.tenant.runAsSystem('auth-desktop-exchange', async () =>
       this.exchangeDesktopCodeInternal(dto),
     );
   }
@@ -854,13 +867,15 @@ export class AuthService {
    * mavjudligini oshkor qilmaydi.
    */
   async forgotPassword(dto: ForgotPasswordDto) {
+    // Exactly-one check stays outside the catch-all below so a malformed
+    // request still gets a 400 (lookup/send failures stay silent).
+    const identifier = this.resolveIdentifier(dto);
     try {
       // System-scoped (allowlisted) lookup+send; suspended centers fail
       // silently into the same {sent:true} response (no existence leak).
       await this.tenant.runAsSystem('auth-forgot-password-lookup', async () => {
       // Phase 3: identifier may be username or email (email = deprecated alias);
       // a reset mail is issued only when the account has a verified email.
-      const identifier = this.identity.normalizeIdentifier(dto.identifier ?? dto.email);
       const user = identifier
         ? await this.prisma.user.findFirst({
             where: {

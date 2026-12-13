@@ -161,6 +161,25 @@ describe('AuthService.forgotPassword (email only)', () => {
     expect(mail.sendTransactional).not.toHaveBeenCalled();
   });
 
+  it('both identifier and email -> 400 VALIDATION_ERROR (not swallowed)', async () => {
+    const prisma = basePrisma();
+    prisma.user.findFirst.mockResolvedValue(makeUser());
+    const { service, mail } = makeService(prisma);
+    await expectCode(
+      service.forgotPassword({ identifier: 'proficio.ali', email: 'ali@example.com' }),
+      'VALIDATION_ERROR',
+      400,
+    );
+    expect(mail.sendTransactional).not.toHaveBeenCalled();
+  });
+
+  it('neither identifier nor email -> 400 VALIDATION_ERROR', async () => {
+    const prisma = basePrisma();
+    const { service, mail } = makeService(prisma);
+    await expectCode(service.forgotPassword({}), 'VALIDATION_ERROR', 400);
+    expect(mail.sendTransactional).not.toHaveBeenCalled();
+  });
+
   it('unverified user -> no mail (response unchanged)', async () => {
     const prisma = basePrisma();
     prisma.user.findFirst.mockResolvedValue(makeUser({ emailVerifiedAt: null }));
@@ -289,6 +308,58 @@ describe('AuthService.login identifier (Phase 3)', () => {
     );
     expect(result.accessToken).toBe('access-token');
     expect(result.user.username).toBeDefined();
+  });
+
+  it('both identifier and email -> 400 VALIDATION_ERROR (no lookup)', async () => {
+    const prisma = basePrisma();
+    prisma.user.findFirst.mockResolvedValue(makeUser());
+    const { service } = makeService(prisma);
+    await expectCode(
+      service.login({ identifier: 'proficio.ali', email: 'ali@example.com', password: PASSWORD }),
+      'VALIDATION_ERROR',
+      400,
+    );
+    expect(prisma.user.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('neither identifier nor email -> 400 VALIDATION_ERROR', async () => {
+    const prisma = basePrisma();
+    const { service } = makeService(prisma);
+    await expectCode(service.login({ password: PASSWORD }), 'VALIDATION_ERROR', 400);
+    await expectCode(
+      service.login({ identifier: '   ', password: PASSWORD }),
+      'VALIDATION_ERROR',
+      400,
+    );
+    expect(prisma.user.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('center logoUrl is built from centerId + logoKey, else null', async () => {
+    const prisma = basePrisma();
+    const center = {
+      id: '00000000-0000-4000-8000-000000000001',
+      name: 'Proficio',
+      slug: 'proficio',
+      status: 'active',
+      timezone: 'Asia/Tashkent',
+      locale: 'uz',
+      phone: null,
+      address: null,
+      telegramUrl: null,
+      instagramUrl: null,
+      logoKey: 'centers/c1/logo.png',
+      setupCompletedAt: null,
+    };
+    prisma.user.findFirst.mockResolvedValue(makeUser({ center }));
+    const { service } = makeService(prisma);
+    const withLogo = await service.login({ identifier: 'proficio.ali', password: PASSWORD });
+    expect(withLogo.user.center?.logoUrl).toBe(
+      '/api/backend/centers/00000000-0000-4000-8000-000000000001/logo',
+    );
+
+    prisma.user.findFirst.mockResolvedValue(makeUser({ center: { ...center, logoKey: null } }));
+    const withoutLogo = await service.login({ identifier: 'proficio.ali', password: PASSWORD });
+    expect(withoutLogo.user.center?.logoUrl).toBeNull();
   });
 
   it('legacy {email} alias still works for installed builds', async () => {

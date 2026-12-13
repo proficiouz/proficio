@@ -114,4 +114,19 @@ describe('TestsService.getOne visibility (H-3)', () => {
     const out: any = await service.getOne(viewer('admin'), 'test-1');
     expect(out.questions).toHaveLength(1);
   });
+
+  it('guest (viewer undefined) sees an active test as meta only — no questions', async () => {
+    const { service } = setup(null, testRow(true));
+    const out: any = await service.getOne(undefined, 'test-1');
+    expect(out.id).toBe('test-1');
+    expect(out.questions).toBeUndefined();
+  });
+
+  it('guest cannot see an inactive test (404)', async () => {
+    const { service } = setup(null, testRow(false));
+    await expect(service.getOne(undefined, 'test-1')).rejects.toMatchObject({
+      code: 'TEST_NOT_FOUND',
+      status: 404,
+    });
+  });
 });

@@ -123,11 +123,17 @@ export class MockExamImportService {
     const kind = file.mimetype.startsWith('audio/') ? 'audio' : file.mimetype.startsWith('image/') ? 'image' : null;
     if (!kind) throw new AppException('INVALID_FILE_TYPE', 'Audio yoki rasm yuklang', 400);
     const checksum = createHash('sha256').update(`${file.filename}:${file.size}`).digest('hex');
+    const centerId = requireCenterId();
+    // Multer tekis `mock/` ga yozadi — markaz prefiksiga ko'chiramiz (DB final kalitni saqlaydi).
+    const storageKey = this.storage.move(
+      `mock/${file.filename}`,
+      `centers/${centerId}/mock/${file.filename}`,
+    );
     const staged = await this.prisma.mockStagedMedia.create({
       data: {
-        centerId: requireCenterId(),
+        centerId,
         ownerId: actor.id,
-        storageKey: `mock/${file.filename}`,
+        storageKey,
         fileName: file.originalname.slice(0, 255),
         mimeType: file.mimetype,
         sizeBytes: file.size,

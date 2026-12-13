@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { MockExamImportService, resolveIssueSource } from './mock-exam-import.service';
 import { canonicalChecksum } from './mock-import-validate';
+import { runWithTenantContext } from '../tenancy/tenant-context';
 
 function sample() {
   const p = path.join(__dirname, '..', '..', '..', 'docs', 'ai-test-import', 'example-reading.json');
@@ -21,6 +22,7 @@ function setup() {
     mockImportReviewIssue: { createMany: vi.fn() },
     mockStagedMedia: {
       findMany: vi.fn(async () => []),
+      create: vi.fn(async ({ data }: any) => ({ id: 'staged-1', ...data })),
       updateMany: vi.fn(),
       deleteMany: vi.fn(async () => ({ count: 0 })),
     },
@@ -35,12 +37,28 @@ function setup() {
     $transaction: vi.fn(async (fn: any) => fn(tx)),
   };
   const audit = { log: vi.fn() };
-  const storage = { delete: vi.fn() };
+  const storage = { delete: vi.fn(), move: vi.fn((_src: string, dst: string) => dst) };
   const tenant = { runAsSystem: vi.fn(async (_reason: string, fn: () => Promise<unknown>) => fn()) };
   const service = new MockExamImportService(prisma as never, audit as never, storage as never, tenant as never);
   const actor = { id: 'teacher-1', role: 'teacher' } as never;
   return { service, prisma, tx, audit, actor, storage, tenant };
 }
+
+describe('stageMedia center-prefixed key', () => {
+  it('moves staged upload under centers/<centerId>/mock/ and stores the final key', async () => {
+    const { service, tx, actor, storage } = setup();
+    const file = {
+      filename: 'f.mp3', mimetype: 'audio/mpeg', size: 42, originalname: 'f.mp3',
+    } as never;
+    await runWithTenantContext({ mode: 'center', centerId: 'c1', actorIsPlatform: false }, () =>
+      service.stageMedia(actor, file),
+    );
+    expect(storage.move).toHaveBeenCalledWith('mock/f.mp3', 'centers/c1/mock/f.mp3');
+    const data = (tx.mockStagedMedia.create as ReturnType<typeof vi.fn>).mock.calls[0][0].data;
+    expect(data.storageKey).toBe('centers/c1/mock/f.mp3');
+    expect(data.centerId).toBe('c1');
+  });
+});
 
 describe('mock exam JSON import (RED)', () => {
   it('dry-run validates without persisting anything', async () => {

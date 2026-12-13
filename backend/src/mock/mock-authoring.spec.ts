@@ -110,7 +110,7 @@ describe('import-aware readiness and optimistic save version', () => {
     const { service, prisma } = setup();
     (prisma as any).mockExam = {
       ...(prisma as any).mockExam,
-      findUnique: vi.fn().mockResolvedValue({ id: 'exam', type: 'multilevel', sections: [] }),
+      findUnique: vi.fn().mockResolvedValue({ id: 'exam', type: 'multilevel', createdById: 'owner', centerId: 'c1', sections: [] }),
     };
     (prisma as any).mockImportReviewIssue = { count: vi.fn().mockResolvedValue(2) };
     const ready = await (service as any).readiness({ id: 'owner', role: 'teacher' }, 'exam');
@@ -197,7 +197,7 @@ describe('profile-aware readiness (single-skill publish)', () => {
     const service = new MockAuthoringService(prisma as never, audit as never, {} as never, {} as never, { get: () => undefined } as never);
     return service;
   }
-  const base = { id: 'exam', type: 'ielts_academic' };
+  const base = { id: 'exam', type: 'ielts_academic', createdById: 'owner', centerId: 'c1' };
   const actor = { id: 'owner', role: 'teacher' } as never;
   const keysOf = (report: { items: Array<{ key: string }> }) => report.items.map((i) => i.key);
 
@@ -276,5 +276,106 @@ describe('exam starter structure', () => {
     expect(prisma.mockExam.create.mock.calls[0][0].data.sections).toBeUndefined();
     await service.createExam(actor, { type: 'ielts_general', title: 'Prepared exam', starterStructure: true });
     expect(prisma.mockExam.create.mock.calls[1][0].data.sections.create).toHaveLength(4);
+  });
+});
+
+describe('preview/readiness author guard + library metadata lock', () => {
+  function authoringService(exam: Record<string, unknown>, attemptCount: number) {
+    const storage = { delete: vi.fn(), move: vi.fn((_s: string, d: string) => d) };
+    const prisma: Record<string, any> = {
+      mockExam: {
+        findUnique: vi.fn().mockResolvedValue(exam),
+        update: vi.fn().mockImplementation(async ({ data }: any) => ({ ...exam, ...data })),
+        delete: vi.fn().mockResolvedValue({}),
+      },
+      mockAttempt: { count: vi.fn().mockResolvedValue(attemptCount) },
+      mockImportReviewIssue: { count: vi.fn().mockResolvedValue(0) },
+      mockSection: { findUnique: vi.fn().mockResolvedValue({ examId: 'exam' }) },
+      mockQuestionGroup: {
+        findUnique: vi.fn().mockResolvedValue({ id: 'g1', sectionId: 's1', audioKey: null, imageKey: null, section: { examId: 'exam' } }),
+        update: vi.fn().mockImplementation(async ({ data }: any) => ({ id: 'g1', imageKey: null, ...data })),
+      },
+    };
+    const service = new MockAuthoringService(
+      prisma as never, { log: vi.fn() } as never, storage as never, {} as never,
+      { get: () => undefined } as never,
+    );
+    return { service, prisma, storage };
+  }
+
+  const exam = (over: Record<string, unknown> = {}) => ({
+    id: 'exam', type: 'ielts_academic', title: 'T', description: null, level: null,
+    isPublished: false, isDemo: false, price: 0, isFreeForApproved: true,
+    createdById: 'owner', centerId: 'c1', profile: 'practice',
+    sections: [{ skill: 'reading', groups: [{ partNumber: null, audioKey: null, passageText: 'P', questions: [{ number: 1, type: 'short_answer', correctAnswers: ['a'], points: 1 }] }] }],
+    ...over,
+  });
+  const otherTeacher = { id: 'other', role: 'teacher' } as never;
+  const admin = { id: 'admin1', role: 'admin' } as never;
+
+  it('readiness/preview reject another teacher (author guard)', async () => {
+    const { service } = authoringService(exam(), 0);
+    await expect(service.readiness(otherTeacher, 'exam')).rejects.toMatchObject({ code: 'MOCK_NOT_OWNER', status: 403 });
+    await expect(service.preview(otherTeacher, 'exam')).rejects.toMatchObject({ code: 'MOCK_NOT_OWNER', status: 403 });
+  });
+
+  it('readiness/preview pass for owner and admin', async () => {
+    const { service } = authoringService(exam(), 0);
+    const owner = { id: 'owner', role: 'teacher' } as never;
+    expect((await service.readiness(owner, 'exam')).items.length).toBeGreaterThan(0);
+    expect((await service.preview(admin, 'exam')).access).toBe('granted');
+  });
+
+  it('library exam (centerId=null) with attempts: updateExam locked 409, no write', async () => {
+    const { service, prisma } = authoringService(exam({ centerId: null }), 3);
+    await expect(service.updateExam(admin, 'exam', { title: 'New' } as never)).rejects.toMatchObject({
+      code: 'MOCK_CONTENT_LOCKED',
+      status: 409,
+    });
+    expect(prisma.mockExam.update).not.toHaveBeenCalled();
+  });
+
+  it('library exam (centerId=null) with attempts: deleteExam locked 409, no delete', async () => {
+    const { service, prisma, storage } = authoringService(exam({ centerId: null, sections: [{ groups: [] }] }), 1);
+    await expect(service.deleteExam(admin, 'exam')).rejects.toMatchObject({
+      code: 'MOCK_CONTENT_LOCKED',
+      status: 409,
+    });
+    expect(prisma.mockExam.delete).not.toHaveBeenCalled();
+    expect(storage.delete).not.toHaveBeenCalled();
+  });
+
+  it('library exam without attempts can be updated/deleted', async () => {
+    const { service, prisma } = authoringService(exam({ centerId: null, sections: [{ groups: [] }] }), 0);
+    await expect(service.updateExam(admin, 'exam', { title: 'New' } as never)).resolves.toMatchObject({ title: 'New' });
+    expect(prisma.mockExam.update).toHaveBeenCalledTimes(1);
+    await expect(service.deleteExam(admin, 'exam')).resolves.toEqual({ deleted: true });
+    expect(prisma.mockExam.delete).toHaveBeenCalledTimes(1);
+  });
+
+  it('center-owned exam with attempts keeps previous behaviour (no metadata lock)', async () => {
+    const { service, prisma } = authoringService(exam({ centerId: 'c1' }), 5);
+    await expect(service.updateExam(admin, 'exam', { title: 'New' } as never)).resolves.toMatchObject({ title: 'New' });
+    expect(prisma.mockExam.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('setGroupMedia moves uploads under centers/<exam centerId>/mock/ and stores final key', async () => {
+    const { service, prisma, storage } = authoringService(exam(), 0);
+    const owner = { id: 'owner', role: 'teacher' } as never;
+    const file = { filename: 'a.mp3', mimetype: 'audio/mpeg', size: 1, originalname: 'a.mp3' } as never;
+    await service.setGroupMedia(owner, 'g1', { audio: [file] });
+    expect(storage.move).toHaveBeenCalledWith('mock/a.mp3', 'centers/c1/mock/a.mp3');
+    expect(prisma.mockQuestionGroup.update).toHaveBeenCalledWith({
+      where: { id: 'g1' },
+      data: { audioKey: 'centers/c1/mock/a.mp3' },
+    });
+  });
+
+  it('setGroupMedia uses platform/ prefix for library exams (centerId=null)', async () => {
+    const { service, prisma, storage } = authoringService(exam({ centerId: null }), 0);
+    const file = { filename: 'a.mp3', mimetype: 'audio/mpeg', size: 1, originalname: 'a.mp3' } as never;
+    await service.setGroupMedia(admin, 'g1', { audio: [file] });
+    expect(storage.move).toHaveBeenCalledWith('mock/a.mp3', 'platform/mock/a.mp3');
+    expect(prisma.mockQuestionGroup.update.mock.calls[0][0].data.audioKey).toBe('platform/mock/a.mp3');
   });
 });

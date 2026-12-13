@@ -377,8 +377,9 @@ export class UsersService {
     const rows = dto.rows ?? [];
     const dryRun = dto.dryRun ?? false;
     const createMissingGroups = dto.createMissingGroups ?? false;
-    const errors: Array<{ index: number; message: string }> = [];
-    const fail = (index: number, message: string) => errors.push({ index, message });
+    const errors: Array<{ index: number; message: string; code?: string }> = [];
+    const fail = (index: number, message: string, code?: string) =>
+      errors.push(code ? { index, message, code } : { index, message });
 
     // Global uniqueness space (system-scoped, allowlisted): emails + usernames.
     const globalUsers = await this.tenant.runAsSystem('users-bulk-validation', async () =>
@@ -436,7 +437,9 @@ export class UsersService {
 
     // Assign usernames against the simulated taken-set.
     const takenUsernames = new Set(globalUsernames.keys());
-    const assignUsername = (base: string): string => {
+    // Null when base + suffixes 2-99 are all taken (mirrors
+    // IdentityService.generateUsername, but reported as a per-row error).
+    const assignUsername = (base: string): string | null => {
       if (!takenUsernames.has(base)) {
         takenUsernames.add(base);
         return base;
@@ -449,10 +452,10 @@ export class UsersService {
           return candidate;
         }
       }
-      return base;
+      return null;
     };
     // Existing center parents reusable by generated username.
-    const parentResolution = new Map<string, { username: string; reusableId: string | null }>();
+    const parentResolution = new Map<string, { username: string | null; reusableId: string | null }>();
     for (const def of parentDefs.values()) {
       const wanted = def.explicitUsername
         ? this.identity.normalizeUsername(def.explicitUsername)
@@ -462,7 +465,46 @@ export class UsersService {
         parentResolution.set(def.key, { username: wanted, reusableId: found.id });
         takenUsernames.add(wanted);
       } else {
-        parentResolution.set(def.key, { username: assignUsername(wanted), reusableId: null });
+        const username = assignUsername(wanted);
+        if (!username) fail(def.rowIndex, "Login yaratib bo'lmadi", 'USERNAME_UNAVAILABLE');
+        parentResolution.set(def.key, { username, reusableId: null });
+      }
+    }
+
+    // Teacher lone-parent guard (mirrors create()): a parent row needs a
+    // student row in this payload or an existing child they can view.
+    // Reused parents' existing links are checked against the same
+    // teacher-group rule as AccessService.assertCanViewStudent.
+    const viewableParentKeys = new Set<string>();
+    if (isTeacher) {
+      const reusableIds = [
+        ...new Set(
+          [...parentResolution.values()].map((r) => r.reusableId).filter((id): id is string => id !== null),
+        ),
+      ];
+      if (reusableIds.length > 0) {
+        const links = await this.prisma.parentStudent.findMany({
+          where: { parentUserId: { in: reusableIds } },
+          select: { parentUserId: true, studentId: true },
+        });
+        const studentIds = [...new Set(links.map((l) => l.studentId))];
+        const profiles = studentIds.length
+          ? await this.prisma.studentProfile.findMany({
+              where: { userId: { in: studentIds } },
+              select: { userId: true, group: { select: { teacherId: true } } },
+            })
+          : [];
+        const viewableStudents = new Set(
+          profiles.filter((p) => p.group?.teacherId === actor.id).map((p) => p.userId),
+        );
+        for (const [key, resolution] of parentResolution) {
+          if (
+            resolution.reusableId &&
+            links.some((l) => l.parentUserId === resolution.reusableId && viewableStudents.has(l.studentId))
+          ) {
+            viewableParentKeys.add(key);
+          }
+        }
       }
     }
 
@@ -480,8 +522,17 @@ export class UsersService {
       if (isTeacher && role === 'teacher') {
         return fail(i, "O'qituvchi o'qituvchi yarata olmaydi");
       }
-      if (isTeacher && role === 'parent' && !rowParentKey(row, i)) {
-        return fail(i, "Ota-ona kamida bitta o'quvchiga bog'lanishi kerak");
+      if (isTeacher && role === 'parent') {
+        // rowParentKey() synthesizes __self_<i> for unkeyed parent rows, so
+        // test real linkage: a student row sharing this key, or an existing
+        // child of a reused parent that this teacher can view.
+        const key = rowParentKey(row, i) as string;
+        const linkedInPayload = rows.some(
+          (r, j) => j !== i && r.role === 'student' && rowParentKey(r, j) === key,
+        );
+        if (!linkedInPayload && !viewableParentKeys.has(key)) {
+          return fail(i, "Ota-ona kamida bitta o'quvchiga bog'lanishi kerak");
+        }
       }
       // Email format + global/batch duplicates.
       let email: string | null = null;
@@ -492,9 +543,16 @@ export class UsersService {
         seenEmails.add(email);
       }
       // Username assignment (explicit validated, else generated).
+      const failUsernameUnavailable = () => {
+        if (!errors.some((e) => e.index === i && e.code === 'USERNAME_UNAVAILABLE')) {
+          fail(i, "Login yaratib bo'lmadi", 'USERNAME_UNAVAILABLE');
+        }
+      };
       let username: string;
       if (role === 'parent' && row.parentKey && parentDefs.has(row.parentKey)) {
-        username = parentResolution.get(row.parentKey)?.username ?? '';
+        const resolved = parentResolution.get(row.parentKey)?.username;
+        if (!resolved) return failUsernameUnavailable();
+        username = resolved;
       } else if (row.username) {
         username = this.identity.normalizeUsername(row.username);
         if (!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(username)) return fail(i, "Login formati noto'g'ri");
@@ -502,9 +560,13 @@ export class UsersService {
         takenUsernames.add(username);
       } else if (role === 'parent') {
         const key = rowParentKey(row, i) as string;
-        username = parentResolution.get(key)?.username ?? assignUsername(usernameBaseFromName(center.slug, name));
+        const resolved = parentResolution.get(key)?.username;
+        if (!resolved) return failUsernameUnavailable();
+        username = resolved;
       } else {
-        username = assignUsername(usernameBaseFromName(center.slug, name));
+        const assigned = assignUsername(usernameBaseFromName(center.slug, name));
+        if (!assigned) return failUsernameUnavailable();
+        username = assigned;
       }
       assignedRowUsernames.set(i, username);
 
@@ -534,12 +596,6 @@ export class UsersService {
           if (!parentDefs.has(key) || !parentResolution.has(key)) {
             return fail(i, "Ota-ona ma'lumoti to'liq emas (parentName kerak)");
           }
-        }
-      }
-      if (role === 'parent' && row.parentKey) {
-        const usedByStudent = rows.some((r, j) => j !== i && r.role === 'student' && r.parentKey === row.parentKey);
-        if (isTeacher && !usedByStudent) {
-          return fail(i, "Ota-ona kamida bitta o'quvchiga bog'lanishi kerak");
         }
       }
     });
@@ -585,6 +641,9 @@ export class UsersService {
         if (resolution.reusableId) {
           parentIdByKey.set(def.key, resolution.reusableId);
           continue;
+        }
+        if (!resolution.username) {
+          throw new AppException('USERNAME_UNAVAILABLE', "Login yaratib bo'lmadi", 409);
         }
         const temporaryPassword = this.identity.generateTemporaryPassword();
         const passwordHash = await bcrypt.hash(temporaryPassword, 12);

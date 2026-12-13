@@ -43,8 +43,23 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
     private readonly tenant: TenantService,
   ) {}
 
-  private get centerName(): string {
+  /** Env fallback branding — used for unlinked/platform chats only. */
+  private get envCenterName(): string {
     return this.config.get<string>('CENTER_NAME') ?? "O'quv markaz";
+  }
+
+  /** Branding for welcome texts: the linked user's own center when handling
+   *  runs in a center context (runInCenter in handleUpdate), else env. */
+  private async displayCenterName(): Promise<string> {
+    const ctx = this.tenant.current();
+    if (ctx?.mode === 'center') {
+      const center = await this.prisma.center.findUnique({
+        where: { id: ctx.centerId },
+        select: { name: true },
+      });
+      if (center?.name) return center.name;
+    }
+    return this.envCenterName;
   }
 
   private get mode(): 'off' | 'polling' | 'webhook' {
@@ -182,13 +197,13 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
         }
         // Tokensiz /start: allaqachon bog'langan bo'lsa — menyu, aks holda taklif
         if (await this.showMenuIfLinked(chatId)) return;
-        await this.telegram.sendPlain(chatId, welcome(this.centerName));
+        await this.telegram.sendPlain(chatId, welcome(await this.displayCenterName()));
         return;
       }
 
       if (text.startsWith('/menu')) {
         if (!(await this.showMenuIfLinked(chatId))) {
-          await this.telegram.sendPlain(chatId, welcome(this.centerName));
+          await this.telegram.sendPlain(chatId, welcome(await this.displayCenterName()));
         }
         return;
       }
@@ -213,7 +228,7 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
 
       // 4) Tushunarsiz xabar
       if (await this.showMenuIfLinked(chatId)) return;
-      await this.telegram.sendPlain(chatId, welcome(this.centerName));
+      await this.telegram.sendPlain(chatId, welcome(await this.displayCenterName()));
     } catch (e) {
       this.logger.error(`Update ishlanmadi (chat ${chatId}): ${String(e)}`);
     }
@@ -223,10 +238,10 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
   private async showMenuIfLinked(chatId: number): Promise<boolean> {
     const user = await this.prisma.user.findFirst({
       where: { telegramChatId: String(chatId), isActive: true },
-      select: { name: true, role: true },
+      select: { name: true, role: true, center: { select: { name: true } } },
     });
     if (!user) return false;
-    await this.menu.showMenu(chatId, user.role, user.name);
+    await this.menu.showMenu(chatId, user.role, user.name, user.center?.name);
     return true;
   }
 

@@ -317,16 +317,42 @@ export class MockAttemptService {
     if (!group || group.section.skill !== 'listening' || !group.audioKey) {
       return { allowed: true, plays: 0, limited: false };
     }
-    const plays = ((attempt.audioPlays as Record<string, number> | null) ?? {}) as Record<string, number>;
-    const count = (plays[groupId] ?? 0) + 1;
-    if (count > group.audioPlayLimit) {
-      throw new AppException('AUDIO_REPLAY_BLOCKED', 'Audio bir marta eshitiladi (exam rejimi)', 403);
+    // CAS: audioPlays JSON read-modify-write poygasi — parallel so'rovlar
+    // bir-birining yozuvini ezib yuborardi. updateMany faqat biz o'qigan
+    // qiymat ustida ishlaydi; count=0 bo'lsa qayta o'qib birlashtiramiz.
+    const MAX_ATTEMPTS = 5;
+    let current: unknown = attempt.audioPlays;
+    for (let i = 0; i < MAX_ATTEMPTS; i++) {
+      const plays = ((current as Record<string, number> | null) ?? {}) as Record<string, number>;
+      const count = (plays[groupId] ?? 0) + 1;
+      if (count > group.audioPlayLimit) {
+        throw new AppException('AUDIO_REPLAY_BLOCKED', 'Audio bir marta eshitiladi (exam rejimi)', 403);
+      }
+      const next = { ...plays, [groupId]: count };
+      const res = await this.prisma.mockAttempt.updateMany({
+        where: {
+          id: attemptId,
+          audioPlays:
+            current == null
+              ? { equals: Prisma.JsonNull }
+              : { equals: current as Prisma.InputJsonValue },
+        },
+        data: { audioPlays: next as unknown as Prisma.InputJsonValue },
+      });
+      if (res.count > 0) {
+        return { allowed: true, plays: count, limited: true };
+      }
+      if (i === MAX_ATTEMPTS - 1) break;
+      const fresh = await this.prisma.mockAttempt.findUnique({
+        where: { id: attemptId },
+        select: { audioPlays: true },
+      });
+      if (!fresh) {
+        throw new AppException('AUDIO_PLAY_DENIED', 'Audio eshitish ruxsati topilmadi', 403);
+      }
+      current = fresh.audioPlays;
     }
-    await this.prisma.mockAttempt.update({
-      where: { id: attemptId },
-      data: { audioPlays: { ...plays, [groupId]: count } as unknown as Prisma.InputJsonValue },
-    });
-    return { allowed: true, plays: count, limited: true };
+    throw new AppException('AUDIO_PLAY_CONFLICT', 'Audio eshitish qayta tekshirilmoqda — qayta urinib ko‘ring', 409);
   }
 
   private resumeResponse(
@@ -431,7 +457,9 @@ export class MockAttemptService {
         400,
       );
     }
-    const key = `mock/${file.filename}`;
+    // Multer faylni tekis `mock/` ga yozadi — markaz prefiksiga ko'chiramiz.
+    const prefix = attempt.centerId ? `centers/${attempt.centerId}` : 'platform';
+    const key = this.storage.move(`mock/${file.filename}`, `${prefix}/mock/${file.filename}`);
     const existing = await this.prisma.mockAnswer.findUnique({
       where: { attemptId_questionId: { attemptId, questionId } },
     });

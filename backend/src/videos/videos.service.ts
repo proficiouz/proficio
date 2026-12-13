@@ -9,7 +9,7 @@ import { Paginated } from '../common/pagination';
 import { AuthUser } from '../common/types';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantService } from '../tenancy/tenant.service';
-import { requireCenterId } from '../tenancy/tenant-context';
+import { getTenantContext, requireCenterId } from '../tenancy/tenant-context';
 import { ConfirmPurchaseDto, CreateVideoDto, QueryPurchasesDto, UpdateVideoDto } from './dto/videos.dto';
 import { StorageService } from './storage.service';
 import { StreamTokenService } from './stream-token.service';
@@ -100,15 +100,22 @@ export class VideosService {
       throw new AppException('FILE_REQUIRED', 'Video fayl yuklanmadi (maydon nomi: "file")', 400);
     }
     const thumb = files.thumbnail?.[0];
+    // Multer tekis `videos|thumbnails/` ga yozadi — markaz/platforma prefiksiga ko'chiramiz.
+    const ctx = getTenantContext();
+    const prefix = ctx?.mode === 'center' ? `centers/${ctx.centerId}` : 'platform';
+    const fileKey = this.storage.move(`videos/${file.filename}`, `${prefix}/videos/${file.filename}`);
+    const thumbnailKey = thumb
+      ? this.storage.move(`thumbnails/${thumb.filename}`, `${prefix}/thumbnails/${thumb.filename}`)
+      : null;
     const video = await this.prisma.videoLesson.create({
       data: {
         title: dto.title,
         description: dto.description,
         price: dto.price,
         isFreeForApproved: dto.isFreeForApproved ?? true,
-        fileKey: `videos/${file.filename}`,
+        fileKey,
         mimeType: file.mimetype,
-        thumbnailKey: thumb ? `thumbnails/${thumb.filename}` : null,
+        thumbnailKey,
       },
     });
     await this.audit.log({
@@ -202,8 +209,9 @@ export class VideosService {
     const { videoId, userId } = this.tokens.verify(token);
     // H-5: token egasi hali mavjud va faol foydalanuvchi bo'lishi shart —
     // aks holda sizgan havola foydalanuvchi o'chirilgach/bloklangach ham
-    // muddati tugaguncha ishlardi. Xarid holati qayta tekshirilmaydi (Phase 0
-    // minimal doirasi: mavjudlik + isActive).
+    // muddati tugaguncha ishlardi. Xarid huquqi ham stream vaqtida qayta
+    // tekshiriladi (token mint qilingandagi accessFor predicati bilan) —
+    // xarid bekor qilingan bo'lsa sizgan havola ishlamaydi.
     // Phase 2: the endpoint is public (token-only), so the user lookup is
     // system-scoped (allowlisted) and streaming then runs in the token
     // owner's tenant context — otherwise center-owned videos would be
@@ -211,7 +219,13 @@ export class VideosService {
     const tokenUser = await this.tenant.runAsSystem('video-stream-user-check', async () =>
       this.prisma.user.findUnique({
         where: { id: userId },
-        select: { id: true, isActive: true, centerId: true },
+        select: {
+          id: true,
+          isActive: true,
+          centerId: true,
+          role: true,
+          studentProfile: { select: { isApproved: true } },
+        },
       }),
     );
     if (!tokenUser || !tokenUser.isActive) {
@@ -221,8 +235,41 @@ export class VideosService {
       tokenUser.centerId
         ? { mode: 'center', centerId: tokenUser.centerId, actorIsPlatform: false }
         : { mode: 'platform' },
-      () => this.streamInternal(videoId, req, res),
+      async () => {
+        await this.assertStreamAccess(videoId, tokenUser);
+        return this.streamInternal(videoId, req, res);
+      },
     );
+  }
+
+  /**
+   * Stream vaqtidagi qayta tekshiruv: mint bilan bir xil accessFor predicati
+   * (bepul / tasdiqlangan o'quvchi / purchased; xodimlarga bypass). Topilmagan
+   * video tekshiruvdan o'tadi — 404 ni streamInternal beradi.
+   */
+  private async assertStreamAccess(
+    videoId: string,
+    tokenUser: {
+      id: string;
+      role: AuthUser['role'];
+      studentProfile: { isApproved: boolean } | null;
+    },
+  ): Promise<void> {
+    const video = await this.prisma.videoLesson.findUnique({ where: { id: videoId } });
+    if (!video) return;
+    const purchase = await this.prisma.videoPurchase.findUnique({
+      where: { userId_videoId: { userId: tokenUser.id, videoId } },
+    });
+    const viewer = {
+      id: tokenUser.id,
+      role: tokenUser.role,
+      studentProfile: tokenUser.studentProfile
+        ? { userId: tokenUser.id, groupId: null, currentPoints: 0, isApproved: tokenUser.studentProfile.isApproved }
+        : null,
+    } as AuthUser;
+    if (this.accessFor(viewer, video, purchase?.status) !== 'granted') {
+      throw new AppException('STREAM_TOKEN_INVALID', 'Stream havolasi yaroqsiz', 403);
+    }
   }
 
   private async streamInternal(videoId: string, req: Request, res: Response): Promise<void> {

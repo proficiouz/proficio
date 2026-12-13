@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/feedback";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { PageHeader } from "@/components/app/page-header";
+import { CenterLogoUpload } from "@/components/settings/center-logo-upload";
 import { parseBulkCsv, parseNameLines } from "@/components/users/bulk-import-dialog";
 import { CredentialsSheet } from "@/components/users/credentials-sheet";
 import { useCreateGroup } from "@/hooks/use-groups";
@@ -181,7 +182,7 @@ function InfoStep({
   center,
   onNext,
 }: {
-  center: { name: string; phone: string | null; address: string | null; telegramUrl: string | null; instagramUrl: string | null } | null;
+  center: { name: string; phone: string | null; address: string | null; telegramUrl: string | null; instagramUrl: string | null; logoUrl: string | null } | null;
   onNext: () => void;
 }) {
   const t = useTranslations("setup");
@@ -232,6 +233,12 @@ function InfoStep({
           <Input id="setup-instagram" value={instagramUrl} onChange={(e) => setInstagramUrl(e.target.value)} />
         </Field>
       </div>
+      <CenterLogoUpload
+        className="mt-4"
+        logoUrl={center?.logoUrl ?? null}
+        centerName={center?.name ?? null}
+        idSuffix="setup"
+      />
       <StepNav onSkip={onNext} onPrimary={saveAndNext} primaryLabel={t("saveContinue")} primaryLoading={update.isPending} />
     </div>
   );

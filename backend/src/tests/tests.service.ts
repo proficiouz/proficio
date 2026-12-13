@@ -470,19 +470,19 @@ export class TestsService {
     };
   }
 
-  /** Xodimlar savollarni to'liq (javoblari bilan) ko'radi; o'quvchi faqat meta */
-  async getOne(viewer: AuthUser, id: string) {
+  /** Xodimlar savollarni to'liq (javoblari bilan) ko'radi; o'quvchi/mehmon faqat meta */
+  async getOne(viewer: AuthUser | undefined, id: string) {
     const test = await this.prisma.test.findUnique({
       where: { id },
       include: { questions: { orderBy: [{ section: 'asc' }, { createdAt: 'asc' }] } },
     });
     if (!test) throw new AppException('TEST_NOT_FOUND', 'Test topilmadi', 404);
 
-    // H-3: xodim emas foydalanuvchi nofaol testni ko'rmaydi (404, mavjudlik
-    // sizmaydigan umumiy xato). Mehmonlar bu endpointga guard orqali umuman
-    // kira olmaydi (`@OptionalAuth` emas) — demo uchun alohida yo'l bor.
+    // H-3: xodim emas foydalanuvchi (mehmon ham) nofaol testni ko'rmaydi
+    // (404, mavjudlik sizmaydigan umumiy xato) va savollarni olmaydi —
+    // faqat meta. Mehmon endi @OptionalAuth orqali shu yerga kela oladi.
     const staffViewer =
-      viewer.role === 'admin' || viewer.role === 'super_admin' || viewer.role === 'teacher';
+      !!viewer && (viewer.role === 'admin' || viewer.role === 'super_admin' || viewer.role === 'teacher');
     if (!staffViewer && !test.isActive) {
       throw new AppException('TEST_NOT_FOUND', 'Test topilmadi', 404);
     }

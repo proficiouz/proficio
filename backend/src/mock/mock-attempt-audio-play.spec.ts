@@ -7,6 +7,7 @@ function setup(attempt: Record<string, unknown> | null) {
     mockAttempt: {
       findUnique: vi.fn().mockResolvedValue(attempt),
       update: vi.fn().mockImplementation(async ({ data }: any) => ({ id: 'a1', ...data })),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     mockQuestionGroup: {
       findUnique: vi.fn().mockResolvedValue({
@@ -63,6 +64,7 @@ describe('MockAttemptService.recordAudioPlay ownership (H-7)', () => {
       limited: false,
     });
     expect(prisma.mockAttempt.update).not.toHaveBeenCalled();
+    expect(prisma.mockAttempt.updateMany).not.toHaveBeenCalled();
   });
 
   it('owner in practice mode is allowed without counting', async () => {
@@ -86,5 +88,57 @@ describe('MockAttemptService.recordAudioPlay ownership (H-7)', () => {
       code: 'AUDIO_REPLAY_BLOCKED',
       status: 403,
     });
+  });
+
+  it('CAS: concurrent write (count=0) re-reads and merges instead of overwriting', async () => {
+    const { service, prisma } = setup({ id: 'a1', studentId: 'student-1', mode: 'timed', audioPlays: {} });
+    // Birinchi yuklash {} ko'rdi; poyga oralig'ida boshqa so'rov g2=2 yozdi.
+    prisma.mockAttempt.findUnique
+      .mockResolvedValueOnce({ id: 'a1', studentId: 'student-1', mode: 'timed', audioPlays: {} })
+      .mockResolvedValueOnce({ id: 'a1', studentId: 'student-1', mode: 'timed', audioPlays: { g2: 2 } });
+    prisma.mockAttempt.updateMany
+      .mockResolvedValueOnce({ count: 0 })
+      .mockResolvedValueOnce({ count: 1 });
+
+    await expect(service.recordAudioPlay(student, 'a1', 'g1')).resolves.toMatchObject({
+      allowed: true,
+      plays: 1,
+      limited: true,
+    });
+    expect(prisma.mockAttempt.updateMany).toHaveBeenCalledTimes(2);
+    expect(prisma.mockAttempt.updateMany.mock.calls[0][0]).toMatchObject({
+      where: { id: 'a1', audioPlays: { equals: {} } },
+      data: { audioPlays: { g1: 1 } },
+    });
+    // Ikkinchi urinish yangilangan qiymat bilan CAS qiladi — g2 saqlanib qoladi.
+    expect(prisma.mockAttempt.updateMany.mock.calls[1][0]).toMatchObject({
+      where: { id: 'a1', audioPlays: { equals: { g2: 2 } } },
+      data: { audioPlays: { g2: 2, g1: 1 } },
+    });
+  });
+
+  it('CAS: replay limit re-checked after re-read (concurrent play consumed the limit)', async () => {
+    const { service, prisma } = setup({ id: 'a1', studentId: 'student-1', mode: 'timed', audioPlays: {} });
+    prisma.mockAttempt.findUnique
+      .mockResolvedValueOnce({ id: 'a1', studentId: 'student-1', mode: 'timed', audioPlays: {} })
+      .mockResolvedValueOnce({ id: 'a1', studentId: 'student-1', mode: 'timed', audioPlays: { g1: 1 } });
+    prisma.mockAttempt.updateMany.mockResolvedValueOnce({ count: 0 });
+
+    await expect(service.recordAudioPlay(student, 'a1', 'g1')).rejects.toMatchObject({
+      code: 'AUDIO_REPLAY_BLOCKED',
+      status: 403,
+    });
+    expect(prisma.mockAttempt.updateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('CAS: bounded retries then 409 AUDIO_PLAY_CONFLICT', async () => {
+    const { service, prisma } = setup({ id: 'a1', studentId: 'student-1', mode: 'timed', audioPlays: {} });
+    prisma.mockAttempt.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(service.recordAudioPlay(student, 'a1', 'g1')).rejects.toMatchObject({
+      code: 'AUDIO_PLAY_CONFLICT',
+      status: 409,
+    });
+    expect(prisma.mockAttempt.updateMany).toHaveBeenCalledTimes(5);
   });
 });

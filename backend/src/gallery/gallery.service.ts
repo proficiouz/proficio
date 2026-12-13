@@ -7,6 +7,7 @@ import { AuditService } from '../audit/audit.service';
 import { AppException } from '../common/app.exception';
 import { AuthUser } from '../common/types';
 import { PrismaService } from '../prisma/prisma.service';
+import { getTenantContext } from '../tenancy/tenant-context';
 import { StorageService } from '../videos/storage.service';
 import { CreateGalleryDto, UpdateGalleryDto } from './dto/gallery.dto';
 
@@ -18,6 +19,13 @@ export class GalleryService {
     private readonly audit: AuditService,
     private readonly config: ConfigService,
   ) {}
+
+  // GalleryImage PLATFORM_ONLY (centerId yo'q): markaz kontekstida markaz
+  // papkasi, platform rejimdagi super_admin yuklamasi uchun platform/ prefiks.
+  private mediaPrefix(): string {
+    const ctx = getTenantContext();
+    return ctx?.mode === 'center' ? `centers/${ctx.centerId}` : 'platform';
+  }
 
   private publicUrl(): string {
     const url =
@@ -76,9 +84,14 @@ export class GalleryService {
 
   async create(actor: AuthUser, dto: CreateGalleryDto, file?: Express.Multer.File) {
     if (!file) throw new AppException('FILE_REQUIRED', 'Rasm yuklash majburiy', 400);
+    // Yangi rasm markaz papkasiga ko'chiriladi; DB'da yakuniy kalit saqlanadi
+    const imageKey = this.storage.move(
+      `gallery/${file.filename}`,
+      `${this.mediaPrefix()}/gallery/${file.filename}`,
+    );
     const item = await this.prisma.galleryImage.create({
       data: {
-        imageKey: `gallery/${file.filename}`,
+        imageKey,
         label: dto.label?.trim() || null,
         link: dto.link?.trim() || null,
         alt: dto.alt?.trim() || null,
@@ -104,7 +117,12 @@ export class GalleryService {
     if (dto.alt !== undefined) data.alt = dto.alt.trim() || null;
     if (dto.sortOrder !== undefined) data.sortOrder = dto.sortOrder;
     if (dto.isActive !== undefined) data.isActive = dto.isActive;
-    if (file) data.imageKey = `gallery/${file.filename}`;
+    if (file) {
+      data.imageKey = this.storage.move(
+        `gallery/${file.filename}`,
+        `${this.mediaPrefix()}/gallery/${file.filename}`,
+      );
+    }
 
     const updated = await this.prisma.galleryImage.update({ where: { id }, data });
 

@@ -113,8 +113,9 @@ export class MockAuthoringService {
 
   async updateExam(actor: AuthUser, id: string, dto: UpdateMockExamDto) {
     this.assertDemoAllowed(dto.isDemo);
-    await this.examOrThrow(id);
+    const exam = await this.examOrThrow(id);
     await this.assertCanAuthor(actor, id);
+    await this.assertLibraryExamUnlocked(exam);
     if (dto.isPublished === true) {
       const ready = await this.readiness(actor, id);
       if (!ready.ready) {
@@ -154,6 +155,7 @@ export class MockAuthoringService {
       include: { sections: { include: { groups: true } } },
     });
     if (!exam) throw new AppException('MOCK_EXAM_NOT_FOUND', 'Mock imtihon topilmadi', 404);
+    await this.assertLibraryExamUnlocked(exam);
     // Media fayllarni tozalash
     for (const s of exam.sections) {
       for (const g of s.groups) {
@@ -449,13 +451,17 @@ export class MockAuthoringService {
     if (!audio && !image) {
       throw new AppException('NO_FILE', 'Fayl yuklanmadi (audio yoki image)', 400);
     }
+    // Multer tekis `mock/` ga yozadi — markaz/platforma prefiksiga ko'chiramiz.
+    const prefix = await this.mediaPrefix(group.sectionId);
     if (audio) {
-      if (group.audioKey) this.storage.delete(group.audioKey);
-      data.audioKey = `mock/${audio.filename}`;
+      const key = this.storage.move(`mock/${audio.filename}`, `${prefix}/${audio.filename}`);
+      if (group.audioKey && group.audioKey !== key) this.storage.delete(group.audioKey);
+      data.audioKey = key;
     }
     if (image) {
-      if (group.imageKey) this.storage.delete(group.imageKey);
-      data.imageKey = `mock/${image.filename}`;
+      const key = this.storage.move(`mock/${image.filename}`, `${prefix}/${image.filename}`);
+      if (group.imageKey && group.imageKey !== key) this.storage.delete(group.imageKey);
+      data.imageKey = key;
     }
     const updated = await this.prisma.mockQuestionGroup.update({ where: { id: groupId }, data });
     await this.audit.log({
@@ -987,9 +993,9 @@ export class MockAuthoringService {
 
   /** Publish-readiness checklist — nashr oldidan kamchiliklarni ko'rsatadi (bloklamaydi). */
   async readiness(actor: AuthUser, id: string) {
-    // NOTE: no assertCanAuthor here — readiness is a read-only QA check and
-    // updateExam already asserts authorship before calling it for publish.
-    // Visibility (own-center/library) is enforced by the extension on load.
+    // Marshrut faqat xodimlar uchun (teacher/admin/super) — muallif tekshiruvi
+    // cloneExam bilan bir xil. updateExam ham chaqiradi (u yerda ham tekshirilgan).
+    await this.assertCanAuthor(actor, id);
     const exam = await this.prisma.mockExam.findUnique({
       where: { id },
       include: {
@@ -1001,7 +1007,6 @@ export class MockAuthoringService {
       },
     });
     if (!exam) throw new AppException('MOCK_EXAM_NOT_FOUND', 'Mock imtihon topilmadi', 404);
-    void actor;
 
     // Profile-aware publish gate: practice validates only existing content,
     // full_mock additionally enforces the strict IELTS blueprint.
@@ -1145,6 +1150,9 @@ export class MockAuthoringService {
    * (javob kalitlarisiz, kirish eshigi bilan).
    */
   async preview(actor: AuthUser, id: string) {
+    // Marshrut faqat xodimlar uchun — boshqa o'qituvchining imtihonini
+    // preview qilish ham muallif tekshiruvidan o'tadi (cloneExam kabi).
+    await this.assertCanAuthor(actor, id);
     const exam = await this.prisma.mockExam.findUnique({
       where: { id },
       include: EXAM_INCLUDE,
@@ -1206,6 +1214,37 @@ export class MockAuthoringService {
 
   private defaultSectionOrder(skill: string): number {
     return ['listening', 'reading', 'writing', 'speaking'].indexOf(skill);
+  }
+
+  /**
+   * Platforma kutubxonasi (centerId=null) imtihonlari: o'quvchi urinishlari
+   * bo'lsa metadata ham o'chirish ham bloklanadi (kontent qulfi bilan bir xil
+   * sabab — tarixiy urinishlar buzilmasin). Markaz imtihonlari o'zgarmaydi.
+   */
+  private async assertLibraryExamUnlocked(exam: { id: string; centerId?: string | null }): Promise<void> {
+    if (exam.centerId != null) return;
+    const attempts = await this.prisma.mockAttempt.count({ where: { examId: exam.id } });
+    if (attempts > 0) {
+      throw new AppException(
+        'MOCK_CONTENT_LOCKED',
+        'O‘quvchilar ishlatgan kontentni o‘zgartirib bo‘lmaydi. Imtihondan nusxa oling',
+        409,
+      );
+    }
+  }
+
+  /** Yuklangan media uchun saqlash prefiksi: imtihon markazi, aks holda platforma. */
+  private async mediaPrefix(sectionId: string): Promise<string> {
+    const section = await this.prisma.mockSection.findUnique({
+      where: { id: sectionId },
+      select: { examId: true },
+    });
+    const exam = section
+      ? await this.prisma.mockExam.findUnique({ where: { id: section.examId }, select: { centerId: true } })
+      : null;
+    const ctx = getTenantContext();
+    const centerId = exam?.centerId ?? (ctx?.mode === 'center' ? ctx.centerId : null);
+    return centerId ? `centers/${centerId}/mock` : 'platform/mock';
   }
 
   private async examOrThrow(id: string) {

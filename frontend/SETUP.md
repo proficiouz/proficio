@@ -78,7 +78,7 @@ Brauzerda oching: **<http://localhost:3000>**
 | Manzil | Nima |
 |---|---|
 | `/` | Ommaviy sayt (hero, kurslar, yangiliklar) — login shart emas |
-| `/login`, `/register` | Kirish / ro'yxatdan o'tish (register faqat o'quvchi/ota-ona uchun) |
+| `/login` | Kirish (identifier = username yoki email; akkauntlarni markaz beradi — ommaviy ro'yxatdan o'tish yo'q) |
 | `/dashboard` | Kirgandan keyin — rolga qarab turlicha ko'rinadi |
 
 ### Sinov akkauntlari (backend `npm run seed` bilan seed qilingan bo'lsa)

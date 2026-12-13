@@ -250,6 +250,144 @@ describe('DERIVED relation-path filtering', () => {
   });
 });
 
+describe('bulk ops matrix (§11.4): updateMany/deleteMany per class', () => {
+  it('DIRECT_REQUIRED: center scopes bulk writes; platform 409; anonymous throws', async () => {
+    const upd: any = await runOp(center, 'Attendance', 'updateMany', {
+      where: { groupId: 'g1' },
+      data: {},
+    });
+    expect(upd.where).toEqual({ groupId: 'g1', centerId: C1 });
+    const del: any = await runOp(center, 'Attendance', 'deleteMany', { where: {} });
+    expect(del.where).toEqual({ centerId: C1 });
+    // Conflicting explicit centerId falls back to AND (never widened).
+    const conflict: any = await runOp(center, 'Attendance', 'deleteMany', {
+      where: { centerId: 'other-center' },
+    });
+    expect(conflict.where).toEqual({ AND: [{ centerId: 'other-center' }, { centerId: C1 }] });
+    for (const op of ['updateMany', 'deleteMany']) {
+      await expect(runOp(platform, 'Attendance', op, { where: {} })).rejects.toMatchObject({
+        code: 'CENTER_CONTEXT_REQUIRED',
+        status: 409,
+      });
+      await expect(runOp(anonymous, 'Attendance', op, { where: {} })).rejects.toMatchObject({
+        code: 'TENANT_CONTEXT_MISSING',
+      });
+    }
+  });
+
+  it('USER: center scopes bulk writes; platform 409; anonymous throws', async () => {
+    const upd: any = await runOp(center, 'User', 'updateMany', {
+      where: { isActive: true },
+      data: {},
+    });
+    expect(upd.where).toEqual({ isActive: true, centerId: C1 });
+    const del: any = await runOp(center, 'User', 'deleteMany', { where: {} });
+    expect(del.where).toEqual({ centerId: C1 });
+    for (const op of ['updateMany', 'deleteMany']) {
+      await expect(runOp(platform, 'User', op, { where: {} })).rejects.toMatchObject({
+        code: 'CENTER_CONTEXT_REQUIRED',
+      });
+      await expect(runOp(anonymous, 'User', op, { where: {} })).rejects.toMatchObject({
+        code: 'TENANT_CONTEXT_MISSING',
+      });
+    }
+  });
+
+  it('LIBRARY_NULLABLE: center bulk writes are own-rows-only; platform NULL-only; anonymous throws', async () => {
+    const upd: any = await runOp(center, 'Test', 'updateMany', {
+      where: { id: 't1' },
+      data: {},
+    });
+    expect(upd.where).toEqual({ id: 't1', centerId: C1 }); // never {centerId: null} rows
+    const del: any = await runOp(center, 'Test', 'deleteMany', { where: {} });
+    expect(del.where).toEqual({ centerId: C1 });
+    for (const op of ['updateMany', 'deleteMany']) {
+      const p: any = await runOp(platform, 'VideoLesson', op, { where: {} });
+      expect(p.where).toEqual({ centerId: null });
+      await expect(runOp(anonymous, 'Test', op, { where: {} })).rejects.toMatchObject({
+        code: 'TENANT_CONTEXT_MISSING',
+      });
+    }
+  });
+
+  it('LOG_NULLABLE: center bulk writes scoped; platform NULL-only; anonymous throws', async () => {
+    for (const op of ['updateMany', 'deleteMany']) {
+      const c: any = await runOp(center, 'AuditLog', op, { where: {} });
+      expect(c.where).toEqual({ centerId: C1 });
+      const p: any = await runOp(platform, 'AuditLog', op, { where: {} });
+      expect(p.where).toEqual({ centerId: null });
+      await expect(runOp(anonymous, 'AuditLog', op, { where: {} })).rejects.toMatchObject({
+        code: 'TENANT_CONTEXT_MISSING',
+      });
+    }
+  });
+
+  it('PLATFORM_ONLY: bulk writes pass only in platform mode, untouched args', async () => {
+    for (const op of ['updateMany', 'deleteMany']) {
+      const args = { where: {}, data: {} };
+      await expect(runOp(platform, 'Teacher', op, args)).resolves.toBe(args);
+      await expect(runOp(center, 'GalleryImage', op, { where: {} })).rejects.toMatchObject({
+        code: 'PLATFORM_ONLY_WRITE_FORBIDDEN',
+        status: 403,
+      });
+      await expect(runOp(anonymous, 'Teacher', op, { where: {} })).rejects.toMatchObject({
+        code: 'PLATFORM_ONLY_WRITE_FORBIDDEN',
+      });
+    }
+  });
+
+  it('DERIVED: center bulk writes filter through the relation path to own rows', async () => {
+    const q: any = await runOp(center, 'Question', 'updateMany', { where: {}, data: {} });
+    expect(q.where).toEqual({ test: { centerId: C1 } }); // LIBRARY terminal: own only on write
+    const qd: any = await runOp(center, 'Question', 'deleteMany', { where: {} });
+    expect(qd.where).toEqual({ test: { centerId: C1 } });
+    const a: any = await runOp(center, 'Answer', 'updateMany', { where: {}, data: {} });
+    expect(a.where).toEqual({ attempt: { centerId: C1 } }); // DIRECT terminal
+    const rt: any = await runOp(center, 'RefreshToken', 'deleteMany', { where: {} });
+    expect(rt.where).toEqual({ user: { centerId: C1 } }); // USER terminal
+    const mq: any = await runOp(center, 'MockQuestion', 'updateMany', { where: {}, data: {} });
+    expect(mq.where).toEqual({ group: { section: { exam: { centerId: C1 } } } });
+  });
+
+  it('DERIVED platform/anonymous: LIBRARY+USER terminals NULL-scoped, DIRECT-terminal throws 409', async () => {
+    for (const op of ['updateMany', 'deleteMany']) {
+      const q: any = await runOp(platform, 'Question', op, { where: {} });
+      expect(q.where).toEqual({ test: { centerId: null } });
+      const rt: any = await runOp(platform, 'RefreshToken', op, { where: {} });
+      expect(rt.where).toEqual({ user: { centerId: null } });
+      await expect(runOp(platform, 'Answer', op, { where: {} })).rejects.toMatchObject({
+        code: 'CENTER_CONTEXT_REQUIRED',
+      });
+      await expect(runOp(anonymous, 'Question', op, { where: {} })).rejects.toMatchObject({
+        code: 'TENANT_CONTEXT_MISSING',
+      });
+    }
+    await expect(runOp(anonymous, 'Answer', 'deleteMany', { where: {} })).rejects.toMatchObject({
+      code: 'TENANT_CONTEXT_MISSING',
+    });
+  });
+
+  it('GLOBAL (Center): center bulk writes touch own row only; platform passes; anonymous throws', async () => {
+    for (const op of ['updateMany', 'deleteMany']) {
+      const c: any = await runOp(center, 'Center', op, { where: {} });
+      expect(c.where).toEqual({ id: C1 });
+      const args = { where: {} };
+      await expect(runOp(platform, 'Center', op, args)).resolves.toBe(args);
+      await expect(runOp(anonymous, 'Center', op, { where: {} })).rejects.toMatchObject({
+        code: 'TENANT_CONTEXT_MISSING',
+      });
+    }
+  });
+
+  it('system mode passes bulk ops untouched for every class', async () => {
+    for (const model of ['Attendance', 'User', 'Test', 'AuditLog', 'Teacher', 'Question', 'Center']) {
+      const args = { where: { anything: true } };
+      await expect(runOp(system, model, 'updateMany', args)).resolves.toBe(args);
+      await expect(runOp(system, model, 'deleteMany', args)).resolves.toBe(args);
+    }
+  });
+});
+
 describe('RLS wrapping (§9.3)', () => {
   const saved = process.env.RLS_MODE;
   afterEach(() => {

@@ -4,10 +4,8 @@ import { Role } from '@prisma/client';
 export interface AuthUser {
   id: string;
   name: string;
-  // Phase 2: still string ('' when the account has no email yet — creation
-  // flows always set one until Phase 3 makes email optional at the DTO level).
-  // The DB column is nullable since Phase 1; Phase 3 widens this type.
-  email: string;
+  // Phase 3: email is optional at the DTO level, so accounts may have none.
+  email: string | null;
   role: Role;
   /** Phase 2 (§6.4): tenant fields from the DB-loaded user row. */
   username: string;
