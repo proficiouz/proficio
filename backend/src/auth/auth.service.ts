@@ -112,6 +112,18 @@ export class AuthService {
     return fn();
   }
 
+  /**
+   * Run own-account writes for a DB-loaded user (token flows): center users
+   * in their center context; the platform owner (centerId NULL) in system
+   * scope — USER writes throw CENTER_CONTEXT_REQUIRED in platform mode,
+   * which broke password reset / email verify for super_admin.
+   */
+  private runForUser<T>(user: { centerId: string | null }, fn: () => Promise<T>): Promise<T> {
+    return user.centerId
+      ? this.tenant.runWithContext(this.contextForUser(user), fn)
+      : this.tenant.runAsSystem('auth-me-platform', fn);
+  }
+
   private async loadUserSystem(userId: string): Promise<User | null> {
     // NOTE: callback must be an async function — a bare PrismaPromise return
     // defers execution until awaited outside als.run and loses the context.
@@ -801,7 +813,7 @@ export class AuthService {
     if (!user || !user.isActive) {
       throw new AppException('INVALID_EMAIL_TOKEN', "Havola noto'g'ri yoki eskirgan", 400);
     }
-    return this.tenant.runWithContext(this.contextForUser(user), async () => {
+    return this.runForUser(user, async () => {
       await this.identity.assertEmailAvailable(target, user.id);
 
       const oldEmail = user.emailVerifiedAt ? user.email : null;
@@ -891,7 +903,7 @@ export class AuthService {
       throw new AppException('INVALID_EMAIL_TOKEN', "Havola noto'g'ri yoki eskirgan", 400);
     }
     const passwordHash = await bcrypt.hash(dto.password, 12);
-    return this.tenant.runWithContext(this.contextForUser(user), async () => {
+    return this.runForUser(user, async () => {
       await this.prisma.$transaction([
         this.prisma.user.update({
           where: { id: user.id },
