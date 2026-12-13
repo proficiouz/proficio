@@ -16,7 +16,6 @@ import {
 } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { Reveal } from "@/components/marketing/reveal";
-import { CountUp } from "@/components/marketing/count-up";
 import { HeroPicker } from "@/components/marketing/hero-picker";
 import { TeachersCarousel } from "@/components/marketing/teachers-carousel";
 import type { TeacherProfile } from "@/components/marketing/teacher-card";
@@ -96,13 +95,13 @@ export default async function HomePage({
       <section className="stats-strip border-y-2 border-fg">
         <div className="site-container grid grid-cols-3 divide-x divide-fg/20 py-8 sm:py-10">
           {[
-            { value: 500, suffix: "+", key: "statsStudents" },
-            { value: 20, suffix: "+", key: "statsTeachers" },
-            { value: 4, suffix: "", key: "statsCourses" },
+            { display: "∞", key: "statsEcosystemCenters" },
+            { display: "24/7", key: "statsAlwaysOn" },
+            { display: "1", key: "statsOnePlatform" },
           ].map((stat) => (
             <div key={stat.key} className="px-2 text-center">
               <p className="text-4xl font-extrabold tracking-tighter sm:text-6xl">
-                <CountUp end={stat.value} suffix={stat.suffix} />
+                <span className="tabular-nums">{stat.display}</span>
               </p>
               <p className="mt-2 text-xs font-medium sm:text-base">
                 {t(stat.key)}

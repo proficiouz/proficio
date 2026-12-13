@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils";
 
 const SECTIONS = [
   { hash: "courses", key: "navCourses" },
-  { hash: "teachers", key: "navTeachers" },
   { hash: "why", key: "navWhy" },
   { hash: "news", key: "navNews" },
 ] as const;
