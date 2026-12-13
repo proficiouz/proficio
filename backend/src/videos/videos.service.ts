@@ -332,6 +332,11 @@ export class VideosService {
     await this.getVideo(videoId);
     const user = await this.prisma.user.findUnique({ where: { id: dto.userId } });
     if (!user) throw new AppException('USER_NOT_FOUND', 'Foydalanuvchi topilmadi', 404);
+    // A5: xaridor faqat o'quvchi bo'lishi mumkin (confirm upsert ixtiyoriy
+    // userId bilan har qanday rolga xarid yozib qo'yishi mumkin edi).
+    if (user.role !== 'student') {
+      throw new AppException('NOT_A_STUDENT', "Xaridor faqat o'quvchi bo'lishi mumkin", 403);
+    }
 
     const purchase = await this.prisma.videoPurchase.upsert({
       where: { userId_videoId: { userId: dto.userId, videoId } },
