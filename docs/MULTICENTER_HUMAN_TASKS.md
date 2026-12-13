@@ -19,6 +19,12 @@
   New migrations in this branch: `20261214000004` (Notification trigger strict),
   `20261214000005` (AuditLog.viaPlatform) — forward-only, applied by
   `prisma migrate deploy` at deploy.
+- **Phase 5 is implemented on branch `feat/multicenter-phase-5-hardening`**
+  (stacked on Phase 4): RLS policies + extension wrapping (default off,
+  H8 to enable), `/api/revalidate` backend verification, attempt-audio and
+  staged-media cleanups, final architecture docs. New migration:
+  `20261214000006` (RLS policies, permissive by default). pf-tauri work is
+  on its own branch `feat/multicenter-phase-5-identity` (H10).
 - Interim domains: web `https://proficio.trqsh.uz`, API
   `https://apiproficio.trqsh.uz` remain LIVE. `proficio.uz` / `api.proficio.uz`
   are the CUTOVER target (runbook: `docs/DOMAIN_CUTOVER.md`).
@@ -30,6 +36,6 @@
 - **H5** Recommended (not a merge blocker): before deploying migrations, run `backup-full.sh`, restore it to a copy, run the new migrations there, inspect row counts and duplicates, measure duration.
 - **H6** Merge timing for the Phase 4 branch (merge to `main` auto-deploys via `.github/workflows/deploy.yml`, which also runs `prisma migrate deploy`). Decide the maintenance window; verify after deploy: existing email + username login, Center #1 data intact, platform library visible, super_admin can open `/platform/centers` and act on Center #1.
 - **H7** Confirm assumptions A1–A9 still hold (A3 username format, A5 temp passwords, A6 verified-email default are implemented as written; A8 center logo upload remains an unimplemented stretch goal).
-- **H8** Phase 5 (future round): create the `proficio_app` / `proficio_migrator` DB roles and update the production connection strings; decide when to switch `RLS_MODE` to `enforce`. RLS is **not** implemented yet — do not flip anything.
+- **H8** RLS is implemented (Phase 5 branch) but ships **off** (`pf_rls_config.mode='off'`, `RLS_MODE=off`): no behavior change on deploy. To enable: (1) create `proficio_app` (LOGIN, no BYPASSRLS, not table owner) and `proficio_migrator` (owner, BYPASSRLS for migrations/dumps); (2) point the app's `DATABASE_URL` at `proficio_app`; (3) run the app with `RLS_MODE=shadow` and `UPDATE pf_rls_config SET mode='shadow'`, watch logs for `pf_rls shadow violation` warnings; (4) when clean, set both to enforce. Integration-tested locally as `proficio_app` — see `rls.integration.spec.ts`.
 - **H9** After deploying Phase 4: open `/platform/centers`, verify Center #1 (`proficio`) exists with at least one `admin` (existing admins were moved there by the Phase 1 backfill; if none exists, create one in the console and note it). Rename Center #1 if desired (name only — slug is immutable).
-- **H10 (pf-tauri round, separate repo)** Identifier login in the desktop app, `emailVerificationRequired` gate fix, inline must-change-password form, `browser.rs` allowlist accepting **both** host sets during transition, and the `VITE_WEB_URL` fail-loud release check. Ship after the Phase 4 backend is deployed; old builds keep working via the deprecated `{email,password}` alias until retired.
+- **H10 (pf-tauri round, separate repo)** Done on branch `feat/multicenter-phase-5-identity` in `pf-tauri/` (identifier login, email-gate fix, inline must-change-password, dual-host allowlists in Rust/capabilities/CSP, origin-pinned session calls, `VITE_WEB_URL` fail-loud check). Remaining human steps: merge that branch, set repo variables for the release — during transition point them at the **interim** hosts (`VITE_API_URL=https://apiproficio.trqsh.uz/v1`, `VITE_WEB_URL=https://proficio.trqsh.uz`), at CUTOVER switch to `proficio.uz` values (see `DOMAIN_CUTOVER.md`); keep the legacy API host alive until shipped builds retire. Note: Rust unit tests could not run on the agent machine (no MSVC linker) — CI/release must run `cargo test`.

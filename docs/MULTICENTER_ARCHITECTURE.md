@@ -1,8 +1,9 @@
 # Proficio Multi-Center Architecture
 
-> Stub created in Phase 0 (`feat/multicenter-phase-0-hotfixes-domain`), filled
-> progressively per phase; final form in Phase 5 (§9.4).
-> Companion: `MULTICENTER_REPORT.md` (fact-finding), `MULTICENTER_HUMAN_TASKS.md`.
+> Living document, filled per phase; final form in Phase 5 (§9.4) except
+> human-gated items (RLS enforce flip H8, pf-tauri release H10).
+> Companion: `MULTICENTER_REPORT.md` (fact-finding), `MULTICENTER_HUMAN_TASKS.md`,
+> `DOMAIN_CUTOVER.md`, `MULTICENTER_GAP_REPORT.md`, phase reports 0–5.
 
 ## Target (locked decisions D1–D6, defaults A1–A9)
 
@@ -186,6 +187,68 @@ Deliberately not in this round: Postgres RLS (§9.3, human task H8),
 `/api/revalidate` backend-verification hardening and the two orphan-file
 cleanups (§9.4), per-center storage accounting, center logo upload (A8
 stretch), and all pf-tauri changes (§10).
+
+## Developer tenancy rules (final, §9.4)
+
+- **New model?** Classify it in `backend/src/tenancy/tenancy.config.ts`
+  (DIRECT_REQUIRED / USER / LIBRARY_NULLABLE / LOG_NULLABLE / PLATFORM_ONLY /
+  DERIVED with its relation path). The schema-coverage test fails on any
+  unclassified model. Tenant columns follow the class (required vs nullable
+  `centerId`); same-center relations in App. A.2 need a trigger (add to the
+  newest migration + the coverage test's expected list).
+- **New route?** Add it to `route-tenancy.manifest.ts` in the same change.
+  The route-coverage test enumerates every controller route and fails on
+  unclassified or stale entries.
+- **`runAsSystem` is the only unscoped escape hatch.** Every call site must
+  be allowlisted in `system-scope.allowlist.ts` (file + literal reason);
+  the static-guard test enforces both directions. Prefer `runInCenter`.
+  Callbacks passed to `runInCenter`/`runAsSystem` MUST be `async`
+  functions — a bare PrismaPromise loses the ALS context.
+- **Raw SQL is forbidden** outside `tenancy/`, `prisma/**` (seeds/migrations)
+  and `scripts/**` (static guard). RLS `set_config` lives only in
+  `prisma-extension.ts`.
+- **Per-center setting**: add the key to `SETTING_KEYS` + `SETTING_DEFAULTS`
+  in `settings.service.ts`. New centers are seeded with defaults by
+  `CentersModule`; reads fall back to code defaults per center. Cache keys
+  are `${centerId}:${key}` automatically. Settings access without a center
+  context throws — background jobs must use `runInCenter`.
+- **Library content** (`centerId = NULL`): readable by every authenticated
+  center user and anonymously (existing demo/active rules), writable only
+  in platform mode. `isDemo` is allowed only on NULL rows (DB CHECK).
+- **Acting mode**: `super_admin` + validated `X-Acting-Center` → center
+  context with `actorIsPlatform=true`. Platform-only endpoints additionally
+  assert platform mode in-service (acting gets 409). Acting on a suspended
+  center is allowed support access (logged; banner badged). Audit rows
+  written while acting carry `viaPlatform=true`.
+- **RLS**: DB policies exist but default to permissive (`pf_rls_config.mode
+  = 'off'`). `RLS_MODE=shadow|enforce` makes the extension set
+  transaction-local `app.center_id/app.mode/app.shadow_mode`. The DB mode
+  and env must agree, and **enforce requires human task H8** (separate
+  `proficio_app` role without BYPASSRLS; `proficio_migrator` with
+  BYPASSRLS for migrations/dumps). Never set `app.*` session vars manually
+  outside the extension.
+- **Migrations are forward-only**: never edit an applied migration; add a
+  new one. Triggers/policies not modeled in Prisma live in migration SQL
+  (Prisma does not diff them).
+
+## Known limitations
+
+- **Telegram two-account limit**: `telegramChatId` is globally unique and
+  `attach()` clears the chat from its previous owner, so a person with
+  accounts in two centers can link Telegram to only one of them (§9.2).
+- **RLS is off by default**: isolation currently relies on the Prisma
+  extension + DB triggers/CHECKs. RLS shadow/enforce is implemented and
+  integration-tested, but flipping `pf_rls_config` to enforce is a human
+  decision after H8 (DB roles + app connection string).
+- **Storage accounting deferred**: legacy files live in flat
+  `videos/thumbnails/teachers/gallery/mock` dirs without per-center
+  prefixes or recorded sizes, so exact per-center byte accounting needs a
+  media-inventory pass first. Optional `centers/<centerId>/` prefix for new
+  uploads is likewise not yet implemented (not needed for isolation).
+- **pf-tauri**: identifier login + must-change flow are implemented on
+  branch `feat/multicenter-phase-5-identity` (sibling repo); installed
+  builds keep working via the backend `{email,password}` alias until
+  they are retired (H10).
 
 ## Open items carried forward
 
