@@ -142,11 +142,56 @@ Known limits: the login limiter is in-memory (single-process backend;
 shared store needed when scaling out); the deprecated `email` login alias
 retires with old pf-tauri builds (§10, separate repo/PR after this merges).
 
+## Phase 4 — platform console, acting mode, onboarding, branding
+
+Branch `feat/multicenter-phase-4-console`. Domain mode is **interim**
+(production on `*.trqsh.uz` until the human says CUTOVER; see
+`DOMAIN_CUTOVER.md`) — every public host comes from env, and printed
+credentials use the configured `NEXT_PUBLIC_WEB_URL`.
+
+- **CentersModule** (`backend/src/centers/`): platform-only list (search,
+  status, per-role counts via the allowlisted `centers-aggregate-stats`
+  aggregate), create (slugify/reserved-slug rules, default settings rows,
+  first admin `<slug>.admin` with a one-time temporary password, atomic
+  rollback on failure), get/patch (slug immutable), suspend/resume, admin
+  create/list/reset, slug-preview, plus own-center `me` endpoints.
+  Platform routes assert **platform mode** in-service (an acting
+  super_admin gets 409, never manages centers from inside acting mode).
+- **Acting mode**: `POST/DELETE /api/platform/act-as` verify the caller via
+  the backend (`/auth/me` + `/centers/:id`), then set/clear httpOnly
+  `pf_ac`; the `/api/backend` proxy forwards it as `X-Acting-Center`
+  (client-supplied header is stripped) and the guard validates
+  super_admin-only per request. Banner shows the acting center (suspended
+  badge included — acting on a suspended center is allowed support
+  access, logged by the guard); enter/exit clear the TanStack cache and
+  hard-navigate. `AuditLog.viaPlatform` marks rows written while acting.
+- **Console pages**: `/platform/centers` + `/[id]` (edit, lifecycle,
+  admins), super_admin dashboard shows the centers overview in platform
+  mode and the tenant dashboard when acting; tenant nav is hidden for
+  platform-idle super_admin (desktop + mobile).
+- **Onboarding**: `/setup` wizard (info → defaults → teachers → first
+  group → students), every step skippable, gated for center admins by
+  `SetupGate` while `setupCompletedAt` is null.
+- **Credentials sheet**: create/bulk/reset results render once
+  (print cards via `@media print`, CSV download, login URL from env) —
+  passwords are server-generated and never persisted. `UserFormDialog`
+  no longer generates passwords client-side. Bulk import dialog does
+  CSV paste/file → local parse → dry-run per-row errors → commit.
+- **Branding**: sidebar/topbar/post-login title use the acting/own center
+  name; certificates print the attempt center's name; the Telegram link
+  message and transactional mail bodies show the center name (platform
+  brand header/footer unchanged).
+
+Deliberately not in this round: Postgres RLS (§9.3, human task H8),
+`/api/revalidate` backend-verification hardening and the two orphan-file
+cleanups (§9.4), per-center storage accounting, center logo upload (A8
+stretch), and all pf-tauri changes (§10).
+
 ## Open items carried forward
 
-- `recordAudioPlay`: omitting `?attemptId=` at the controller still bypasses
-  play counting for entitled timed students; play-count increment is
-  read-modify-write (race). Phase 2/5 hardening candidates.
+- `recordAudioPlay` play counting is resolved for the omitted-`attemptId`
+  bypass (Phase 4 round A4); the increment itself remains read-modify-write
+  (race) — a later hardening candidate.
 - Video stream tokens re-check user existence/`isActive` only (Phase 0 scope);
   purchase/access re-validation at stream time is a later candidate.
 - Editing a platform-library exam while students are mid-attempt: known risk,
