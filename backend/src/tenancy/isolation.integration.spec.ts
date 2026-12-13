@@ -7,7 +7,9 @@ import { PrismaClient } from '@prisma/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../app.module';
 import { AppException } from '../common/app.exception';
+import { GameService } from '../game/game.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { BTN, TelegramMenuService } from '../telegram/telegram-menu.service';
 import { TenantService } from './tenant.service';
 
 /**
@@ -167,7 +169,8 @@ describe.skipIf(!INTEGRATION_URL)('tenant isolation (integration, §11.5)', () =
     expect(names).toContain('Group A');
     expect(names).not.toContain('Group B');
     const foreign = await api('GET', `/groups/${G.B}`, { token: tokens.studentA.accessToken });
-    expect([403, 404]).toContain(foreign.status);
+    // C: cross-center IDs are a strict 404 (I4) — never 403/existence leaks.
+    expect(foreign.status).toBe(404);
     expect(foreign.text).not.toContain('Group B');
   });
 
@@ -369,6 +372,249 @@ describe.skipIf(!INTEGRATION_URL)('tenant isolation (integration, §11.5)', () =
         } as any,
       }),
     ).rejects.toThrow(/centerId|23502|P2012|P2010/i);
+  });
+
+  it('CSV exports are center-scoped (students / payments / attendance)', async () => {
+    const students = await api('GET', '/stats/export/students', { token: tokens.adminA.accessToken });
+    expect(students.status).toBe(200);
+    expect(students.text).toContain('student@a.test');
+    expect(students.text).not.toContain('student@b.test');
+    expect(students.text).not.toContain('Student B');
+
+    const payments = await api('GET', '/stats/export/payments?year=2026&month=12', {
+      token: tokens.adminA.accessToken,
+    });
+    expect(payments.status).toBe(200);
+    expect(payments.text).toContain('111000');
+    expect(payments.text).not.toContain('777000');
+
+    const attendance = await api('GET', `/stats/export/attendance?groupId=${G.A}`, {
+      token: tokens.adminA.accessToken,
+    });
+    expect(attendance.status).toBe(200);
+    expect(attendance.text).toContain('Student A');
+    expect(attendance.text).not.toContain('Student B');
+  });
+
+  it('game roster + CSV are center-scoped', async () => {
+    const period = `${NOW.getFullYear()}-${String(NOW.getMonth() + 1).padStart(2, '0')}`;
+    await raw.studentProfile.updateMany({
+      where: { userId: { in: [U.studentA, U.studentB] } },
+      data: { gameQualified: true, pointsPeriod: period, qualifiedAt: NOW },
+    } as any);
+
+    const roster = await api('GET', '/game/roster', { token: tokens.adminA.accessToken });
+    expect(roster.status).toBe(200);
+    const names = (roster.json.data.students ?? []).map((s: any) => s.name);
+    expect(names).toContain('Student A');
+    expect(names).not.toContain('Student B');
+
+    const csv = await api('GET', '/game/roster/export', { token: tokens.adminA.accessToken });
+    expect(csv.status).toBe(200);
+    expect(csv.text).toContain('Student A');
+    expect(csv.text).not.toContain('Student B');
+  });
+
+  it('per-center rollover uses each center settings and skips suspended centers', async () => {
+    const game = app.get(GameService);
+    const period = `${NOW.getFullYear()}-${String(NOW.getMonth() + 1).padStart(2, '0')}`;
+    // Via API (not raw): the app settings cache must see the new value.
+    const patchB = await api('PATCH', '/settings', {
+      token: tokens.adminB.accessToken,
+      body: { initialPoints: 777 },
+    });
+    expect(patchB.status).toBe(200);
+    await raw.studentProfile.update({
+      where: { userId: U.studentA },
+      data: { pointsPeriod: '2020-05', currentPoints: 150, gameQualified: false },
+    });
+    await raw.studentProfile.update({
+      where: { userId: U.studentB },
+      data: { pointsPeriod: '2020-05', currentPoints: 500, gameQualified: false },
+    });
+
+    const rolled = await game.rolloverStale();
+    expect(rolled).toBe(2);
+
+    const a = await raw.studentProfile.findUnique({ where: { userId: U.studentA } });
+    const b = await raw.studentProfile.findUnique({ where: { userId: U.studentB } });
+    expect(a?.currentPoints).toBe(100); // Center A initialPoints
+    expect(b?.currentPoints).toBe(777); // Center B initialPoints
+    expect(a?.pointsPeriod).toBe(period);
+    expect(b?.pointsPeriod).toBe(period);
+
+    const archA = await raw.monthlyPointsArchive.findUnique({
+      where: { studentId_year_month: { studentId: U.studentA, year: 2020, month: 5 } },
+    });
+    const archB = await raw.monthlyPointsArchive.findUnique({
+      where: { studentId_year_month: { studentId: U.studentB, year: 2020, month: 5 } },
+    });
+    expect(archA?.points).toBe(150);
+    expect(archB?.points).toBe(500);
+
+    // Suspended center is skipped entirely.
+    await raw.studentProfile.update({
+      where: { userId: U.studentA },
+      data: { pointsPeriod: '2020-06', currentPoints: 10 },
+    });
+    await raw.studentProfile.update({
+      where: { userId: U.studentB },
+      data: { pointsPeriod: '2020-06', currentPoints: 20 },
+    });
+    await raw.center.update({ where: { id: B }, data: { status: 'suspended' } });
+    try {
+      const rolled2 = await game.rolloverStale();
+      expect(rolled2).toBe(1);
+      const b2 = await raw.studentProfile.findUnique({ where: { userId: U.studentB } });
+      expect(b2?.pointsPeriod).toBe('2020-06');
+    } finally {
+      await raw.center.update({ where: { id: B }, data: { status: 'active' } });
+    }
+  });
+
+  it('mail audience counts only the caller center; foreign article audience 404', async () => {
+    await raw.user.updateMany({
+      where: { id: { in: [U.studentA, U.studentA2, U.studentB] } },
+      data: { emailNewsOptIn: true } as any,
+    });
+    const aud = await api('GET', `/articles/${ART.A}/email/audience`, {
+      token: tokens.adminA.accessToken,
+    });
+    expect(aud.status).toBe(200);
+    expect(aud.json.data.totalRecipients).toBe(2);
+
+    const foreign = await api('GET', `/articles/${ART.B}/email/audience`, {
+      token: tokens.adminA.accessToken,
+    });
+    expect(foreign.status).toBe(404);
+  });
+
+  it('broadcast "all" creates notifications only in the caller center', async () => {
+    const r = await api('POST', '/notifications/broadcast', {
+      token: tokens.adminA.accessToken,
+      body: { audience: 'all', text: 'hello A center' },
+    });
+    expect(r.status).toBe(200);
+    const created = await raw.notification.findMany({ where: { text: 'hello A center' } });
+    expect(created.length).toBeGreaterThan(0);
+    expect(created.every((n) => n.centerId === A)).toBe(true);
+  });
+
+  it('telegram today/debtors buttons are center-scoped', async () => {
+    await raw.user.update({ where: { id: U.adminA }, data: { telegramChatId: '111000111' } });
+    await raw.user.update({ where: { id: U.adminB }, data: { telegramChatId: '222000222' } });
+    await raw.user.update({ where: { id: U.studentA }, data: { telegramChatId: '333000333' } });
+
+    const menu = app.get(TelegramMenuService);
+    const tenant = app.get(TenantService);
+
+    // B's admin chat is invisible inside A's context.
+    const inA = await tenant.runInCenter(A, async () => menu.handleButton(222000222, BTN.today));
+    expect(inA).toBe(false);
+    // Same chat in its own center works (admin aggregates).
+    const inB = await tenant.runInCenter(B, async () => menu.handleButton(222000222, BTN.debtors));
+    expect(inB).toBe(true);
+    // Student still cannot trigger admin aggregates (H-1, in-context).
+    const studentToday = await tenant.runInCenter(A, async () =>
+      menu.handleButton(333000333, BTN.today),
+    );
+    expect(studentToday).toBe(false);
+  });
+
+  it('$transaction client is tenant-scoped (counts and foreign create rejected)', async () => {
+    const tenant = app.get(TenantService);
+    const prisma = app.get(PrismaService);
+
+    await tenant.runInCenter(A, async () => {
+      const counts = await prisma.$transaction(async (tx) => ({
+        students: await tx.studentProfile.count(),
+        users: await tx.user.count(),
+      }));
+      expect(counts.students).toBe(2); // Center A profiles only (B has 1)
+
+      // Foreign centerId inside a transaction is rejected by the extension.
+      await expect(
+        prisma.$transaction(async (tx) =>
+          tx.user.create({
+            data: {
+              centerId: B,
+              username: 'testa.txcopy',
+              name: 'Tx Copy',
+              passwordHash: 'x',
+              role: 'student',
+              updatedAt: NOW,
+            } as any,
+          }),
+        ),
+      ).rejects.toThrow();
+
+      // Missing centerId inside a transaction is stamped with the context center.
+      const created = await prisma.$transaction(async (tx) =>
+        tx.user.create({
+          data: {
+            username: 'testa.txcreated',
+            name: 'Tx Created',
+            passwordHash: 'x',
+            role: 'student',
+            updatedAt: NOW,
+          } as any,
+        }),
+      );
+      expect(created.centerId).toBe(A);
+      await raw.user.delete({ where: { id: created.id } });
+    });
+  });
+
+  it('platform console: list/create centers, acting into the new center, suspend blocks login (support acting allowed)', async () => {
+    const list = await api('GET', '/centers?limit=100', { token: tokens.super.accessToken });
+    expect(list.status).toBe(200);
+    const bySlug = new Map(list.json.data.map((c: any) => [c.slug, c]));
+    expect(bySlug.get('testa')?.counts?.student).toBe(2);
+    expect(bySlug.get('testb')?.counts?.student).toBe(1);
+
+    const create = await api('POST', '/centers', {
+      token: tokens.super.accessToken,
+      body: { name: 'Gamma Center', adminName: 'Gamma Admin', adminEmail: 'gamma@center.test' },
+    });
+    expect(create.status).toBe(201);
+    const gamma = create.json.data.center;
+    expect(gamma.slug).toBe('gammacenter');
+    const creds = create.json.data.admin.credentials;
+    expect(creds.username).toBe('gammacenter.admin');
+    expect(creds.temporaryPassword).toHaveLength(10);
+
+    const login = await api('POST', '/auth/login', {
+      body: { identifier: creds.username, password: creds.temporaryPassword },
+    });
+    expect(login.status).toBe(200);
+
+    const acting = await api('GET', '/users?limit=100', {
+      token: tokens.super.accessToken,
+      headers: { 'x-acting-center': gamma.id },
+    });
+    const emails = acting.json.data.map((u: any) => u.email);
+    expect(emails).toContain('gamma@center.test');
+    expect(emails).not.toContain('student@a.test');
+
+    const suspend = await api('POST', `/centers/${gamma.id}/suspend`, {
+      token: tokens.super.accessToken,
+      body: { reason: 'isolation test' },
+    });
+    expect(suspend.status).toBe(201);
+    expect(suspend.json.data.status).toBe('suspended');
+
+    const blocked = await api('POST', '/auth/login', {
+      body: { identifier: creds.username, password: creds.temporaryPassword },
+    });
+    expect(blocked.status).toBe(403);
+    expect(blocked.json.error.code).toBe('CENTER_SUSPENDED');
+
+    // A7: super_admin acting on the suspended center is allowed (support).
+    const support = await api('GET', '/users?limit=100', {
+      token: tokens.super.accessToken,
+      headers: { 'x-acting-center': gamma.id },
+    });
+    expect(support.status).toBe(200);
   });
 
   it('suspended center blocks login, existing tokens and refresh immediately', async () => {
