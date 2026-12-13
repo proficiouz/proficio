@@ -8,20 +8,18 @@ import { Button } from "@/components/ui/button";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { Avatar } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/feedback";
-import { CountUp } from "@/components/marketing/count-up";
 import { useMe } from "@/hooks/use-me";
 
 const SECTIONS = [
   { hash: "courses", key: "navCourses" },
-  { hash: "teachers", key: "navTeachers" },
   { hash: "why", key: "navWhy" },
   { hash: "news", key: "navNews" },
 ] as const;
 
 /**
  * Reference header: bold ink "Proficio" wordmark left; right cluster —
- * "500+ students, 20+ teachers", EN language, Sign in. Section navigation
- * lives in the floating bottom pill (FloatingNav). Mobile gets a menu panel.
+ * language switcher and Sign in. Section navigation lives in the floating
+ * bottom pill (FloatingNav, below lg). Mobile gets a menu panel.
  */
 export function SiteHeader() {
   const t = useTranslations("marketing");
@@ -59,12 +57,6 @@ export function SiteHeader() {
         </Link>
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-6">
-          <p className="hidden text-base font-medium text-fg md:block lg:text-lg">
-            <CountUp end={500} suffix="+ " duration={1200} />
-            {t("statsStudents")},{" "}
-            <CountUp end={20} suffix="+ " duration={1200} />
-            {t("statsTeachers")}
-          </p>
           <div className="hidden sm:block">
             <LanguageSwitcher />
           </div>
@@ -108,12 +100,6 @@ export function SiteHeader() {
           data-state="open"
         >
           <nav className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-3 text-fg sm:px-6">
-            <p className="px-3 pt-1 pb-2 text-sm font-medium text-fg-muted md:hidden">
-              <CountUp end={500} suffix="+ " duration={1200} />
-              {t("statsStudents")},{" "}
-              <CountUp end={20} suffix="+ " duration={1200} />
-              {t("statsTeachers")}
-            </p>
             {SECTIONS.map((s) => (
               <Link
                 key={s.hash}

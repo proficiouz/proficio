@@ -31,6 +31,7 @@ export function LoginForm() {
   const params = useSearchParams();
   const [showPass, setShowPass] = React.useState(false);
   const [serverError, setServerError] = React.useState<string | null>(null);
+  const [agreed, setAgreed] = React.useState(false);
 
   const schema = React.useMemo(() => makeSchema((k) => t(`errors.${k}`)), [t]);
   const {
@@ -40,6 +41,12 @@ export function LoginForm() {
   } = useForm<Values>({ resolver: zodResolver(schema) });
 
   async function onSubmit(values: Values) {
+    // Legal consent gate (best practice: explicit unticked checkbox).
+    // The submit button is also disabled until agreed; this guards Enter-key submits.
+    if (!agreed) {
+      setServerError(t("agreeRequired"));
+      return;
+    }
     setServerError(null);
     try {
       const user = await authApi.login(values.identifier.trim(), values.password);
@@ -129,10 +136,45 @@ export function LoginForm() {
         </Link>
       </div>
 
+      <label className="flex cursor-pointer items-start gap-2.5 text-sm leading-relaxed text-fg-muted select-none">
+        <input
+          type="checkbox"
+          checked={agreed}
+          onChange={(e) => setAgreed(e.target.checked)}
+          aria-label={t("agreeAria")}
+          className="mt-0.5 size-4 shrink-0 cursor-pointer"
+          style={{ accentColor: "var(--color-brand, #175cd3)" }}
+        />
+        <span>
+          {t.rich("agreeToTerms", {
+            terms: (ch) => (
+              <Link
+                href="/terms"
+                target="_blank"
+                onClick={(e) => e.stopPropagation()}
+                className="font-semibold text-brand hover:underline"
+              >
+                {ch}
+              </Link>
+            ),
+            privacy: (ch) => (
+              <Link
+                href="/privacy"
+                target="_blank"
+                onClick={(e) => e.stopPropagation()}
+                className="font-semibold text-brand hover:underline"
+              >
+                {ch}
+              </Link>
+            ),
+          })}
+        </span>
+      </label>
+
       <Button
         type="submit"
         size="lg"
-        disabled={isSubmitting}
+        disabled={isSubmitting || !agreed}
         className="w-full"
       >
         {isSubmitting ? (

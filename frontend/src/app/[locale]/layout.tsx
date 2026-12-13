@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
 import { Providers } from "@/components/providers";
+import { CookieConsent } from "@/components/legal/cookie-consent";
 import { CENTER } from "@/lib/config";
 import { routing } from "@/i18n/routing";
 import "../globals.css";
@@ -66,7 +67,10 @@ export default async function LocaleLayout({
       <head />
       <body className="flex min-h-full flex-col antialiased">
         <NextIntlClientProvider messages={messages}>
-          <Providers>{children}</Providers>
+          <Providers>
+            {children}
+            <CookieConsent />
+          </Providers>
         </NextIntlClientProvider>
       </body>
     </html>

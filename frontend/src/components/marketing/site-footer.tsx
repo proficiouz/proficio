@@ -2,6 +2,7 @@ import { ArrowUpRight, MapPin, Send } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { CENTER } from "@/lib/config";
+import { CookieSettingsLink } from "@/components/legal/cookie-settings-link";
 import { Reveal } from "./reveal";
 
 export function SiteFooter() {
@@ -28,7 +29,6 @@ export function SiteFooter() {
               <ul className="mt-5 space-y-3">
                 {[
                   { href: "/#courses", key: "navCourses" },
-                  { href: "/#teachers", key: "navTeachers" },
                   { href: "/demo", key: "demoTitle" },
                   { href: "/news", key: "navNews" },
                   { href: "/desktop", key: "desktopApp" },
@@ -98,6 +98,7 @@ export function SiteFooter() {
             © {new Date().getFullYear()} Proficio. {t("footerRights")}
           </p>
           <div className="flex flex-wrap gap-6">
+            <CookieSettingsLink label={tl("cookieSettings")} />
             <Link href="/login" className="footer-link">
               {t("login")}
             </Link>
