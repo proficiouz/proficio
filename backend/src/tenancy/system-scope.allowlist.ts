@@ -62,7 +62,7 @@ export const SYSTEM_SCOPE_ALLOWLIST: SystemScopeAllowlistEntry[] = [
   {
     file: 'telegram/telegram-bot.service.ts',
     reason: 'telegram-chat-resolution',
-    note: 'Resolve chat -> user for bot updates (Phase 5 scopes handling per center).',
+    note: 'Bot updates (§9.2): system scope resolves chat/token -> user only; handling then runs in runInCenter(user.centerId). Unknown chats and super_admin (centerId NULL) stay system-scoped resolution.',
   },
   {
     file: 'mail/mail-outbox.service.ts',

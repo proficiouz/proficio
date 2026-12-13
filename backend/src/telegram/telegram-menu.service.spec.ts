@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
 import { BTN, TelegramMenuService } from './telegram-menu.service';
 
-function setup(role: string | null) {
+function setup(role: string | null, mode: string = 'center') {
   const prisma = {
     user: {
       findFirst: vi.fn().mockResolvedValue(role ? { id: 'u1', name: 'Test', role } : null),
@@ -25,7 +25,11 @@ function setup(role: string | null) {
     parentStudent: { findMany: vi.fn().mockResolvedValue([]) },
   };
   const telegram = { send: vi.fn().mockResolvedValue(undefined), sendMenu: vi.fn() };
-  const service = new TelegramMenuService(prisma as never, telegram as never);
+  const tenant = {
+    current: () =>
+      mode === 'center' ? { mode: 'center' as const, centerId: 'c1' } : { mode: 'system' as const, reason: 'test' },
+  };
+  const service = new TelegramMenuService(prisma as never, telegram as never, tenant as never);
   return { service, prisma, telegram };
 }
 
@@ -65,6 +69,15 @@ describe('TelegramMenuService.handleButton role enforcement (H-1)', () => {
     expect(await service.handleButton(999, BTN.today)).toBe(false);
     expect(await service.handleButton(999, BTN.help)).toBe(false);
     expect(telegram.send).not.toHaveBeenCalled();
+  });
+
+  it('today/debtors are refused without a center context (§9.2 scoping)', async () => {
+    const { service, telegram, prisma } = setup('admin', 'system');
+    expect(await service.handleButton(123, BTN.today)).toBe(false);
+    expect(await service.handleButton(123, BTN.debtors)).toBe(false);
+    expect(telegram.send).not.toHaveBeenCalled();
+    expect(prisma.studentProfile.count).not.toHaveBeenCalled();
+    expect(prisma.studentProfile.findMany).not.toHaveBeenCalled();
   });
 
   it('help remains available to all linked roles', async () => {

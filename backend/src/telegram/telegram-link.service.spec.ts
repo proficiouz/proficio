@@ -13,7 +13,13 @@ describe('TelegramLinkService.createLinkToken (H-8)', () => {
     };
     const telegram = { enabled: true, getBotUsername: vi.fn().mockResolvedValue('test_bot') };
     const config = { get: (_k: string) => '10' };
-    const service = new TelegramLinkService(prisma as never, telegram as never, config as never, {} as never);
+    const service = new TelegramLinkService(
+      prisma as never,
+      telegram as never,
+      config as never,
+      {} as never,
+      { runInCenter: (_id: string, fn: () => Promise<unknown>) => fn() } as never,
+    );
 
     const user = { id: 'user-1' } as never;
     await service.createLinkToken(user);

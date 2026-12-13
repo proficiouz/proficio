@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { monthRangeUtc, todayDateOnly } from '../common/date.util';
 import { PrismaService } from '../prisma/prisma.service';
+import { TenantService } from '../tenancy/tenant.service';
 import { escapeTelegramHtml, TelegramService } from './telegram.service';
 
 const UZ_MONTHS = [
@@ -94,6 +95,7 @@ export class TelegramMenuService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly telegram: TelegramService,
+    private readonly tenant: TenantService,
   ) {}
 
   /** Menyuni ko'rsatish (bog'langandan keyin va /menu da) */
@@ -119,6 +121,15 @@ export class TelegramMenuService {
     });
     if (!user) return false;
     if (!buttonAllowedFor(user.role, text)) return false;
+    // §9.2: cross-center aggregates (today/debtors) run ONLY inside a center
+    // context. A platform super_admin handled in system scope has no center
+    // to scope to — refuse instead of leaking every center's totals.
+    if (
+      (text === BTN.today || text === BTN.debtors) &&
+      this.tenant.current()?.mode !== 'center'
+    ) {
+      return false;
+    }
 
     switch (text) {
       case BTN.points:
