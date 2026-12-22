@@ -145,6 +145,22 @@ export default function proxy(req: NextRequest) {
     }
   }
 
+  // Acting on a center = inside that center only: the platform console is
+  // unreachable while pf_ac is set (the backend rejects it with 409 in
+  // center mode) — go to the acting center's dashboard instead of a dead
+  // Error page. Exiting acting mode (banner) clears pf_ac first, then
+  // navigates to /platform/centers, so this never loops.
+  if (
+    role === "super_admin" &&
+    req.cookies.get(COOKIE.acting)?.value &&
+    matches(path, ["/platform"])
+  ) {
+    const url = req.nextUrl.clone();
+    url.pathname = withLocale(locale, "/dashboard");
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
+
   return intlProxy(req);
 }
 

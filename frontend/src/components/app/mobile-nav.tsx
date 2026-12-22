@@ -4,7 +4,7 @@ import * as React from "react";
 import { MoreHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
-import { isActive, mobileNavForRole, navForRole } from "@/lib/nav";
+import { isActive, mobileNavForRole, visibleNavForRole } from "@/lib/nav";
 import { usePlatformBranding } from "@/hooks/use-acting-center";
 import type { Role } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -26,11 +26,10 @@ export function MobileNav({ role }: { role: Role }) {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = React.useState(false);
 
-  // §8.3: platform-idle super_admin gets platform nav only (also on mobile).
+  // §8.3: platform-idle super_admin gets platform nav only (also on mobile);
+  // while acting, platform items are hidden.
   const { idle } = usePlatformBranding(role);
-  const allNav = navForRole(role).filter(
-    (item) => !idle || item.href === "/dashboard" || item.href === "/platform/centers",
-  );
+  const allNav = visibleNavForRole(role, idle);
   const primary = mobileNavForRole(role).filter((item) => allNav.includes(item));
   const primaryHrefs = primary.map((item) => item.href);
   const overflow = allNav.filter((item) => !primaryHrefs.includes(item.href));

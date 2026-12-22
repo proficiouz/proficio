@@ -10,8 +10,8 @@ import type {
   PlatformCenter,
 } from "@/lib/types";
 
-/** GET /centers — platform console list (paginated, search + status). */
-export function useCenters(search = "", status?: string, page = 1, limit = 20) {
+/** GET /centers — platform console list (paginated, search + status). Platform-mode only. */
+export function useCenters(search = "", status?: string, page = 1, limit = 20, enabled = true) {
   return useQuery({
     queryKey: ["centers", search, status ?? "all", page, limit],
     queryFn: () =>
@@ -21,6 +21,7 @@ export function useCenters(search = "", status?: string, page = 1, limit = 20) {
         page,
         limit,
       }),
+    enabled,
     placeholderData: (prev) => prev,
   });
 }

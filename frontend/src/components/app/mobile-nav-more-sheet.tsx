@@ -4,7 +4,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useTranslations } from "next-intl";
 import { ChevronRight, X } from "lucide-react";
 import { Link, usePathname } from "@/i18n/navigation";
-import { isActive, navForRole } from "@/lib/nav";
+import { isActive, visibleNavForRole } from "@/lib/nav";
 import type { Role } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -24,16 +24,14 @@ export function MobileNavMoreSheet({
   primaryHrefs: string[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** §8.3: platform-idle super_admin — tenant nav hidden (mirrors the primary bar). */
+  /** §8.3: platform-idle super_admin — tenant nav hidden, platform nav only; while acting, platform nav hidden. */
   idle?: boolean;
 }) {
   const t = useTranslations("nav");
   const pathname = usePathname();
-  const overflow = navForRole(role)
-    .filter((item) => !primaryHrefs.includes(item.href))
-    .filter(
-      (item) => !idle || item.href === "/dashboard" || item.href === "/platform/centers",
-    );
+  const overflow = visibleNavForRole(role, idle).filter(
+    (item) => !primaryHrefs.includes(item.href),
+  );
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>

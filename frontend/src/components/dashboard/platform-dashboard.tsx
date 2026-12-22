@@ -24,7 +24,8 @@ export function PlatformDashboard() {
   const me = useMe();
   const isPlatform = me.data?.user.role === "super_admin";
   const acting = useActingCenter(isPlatform);
-  const centersQ = useCenters("", undefined, 1, 100);
+  // Platform list only in platform mode — while acting it would 409 (center mode).
+  const centersQ = useCenters("", undefined, 1, 100, acting.isSuccess && !acting.data);
 
   if (me.isLoading || acting.isLoading) {
     return <Skeleton className="h-64" />;
