@@ -75,7 +75,7 @@ async function enumerateRoutesUncached(): Promise<EnumeratedRoute[]> {
 describe('route tenancy coverage (§11.3)', () => {
   it('every route is classified and the manifest has no stale entries', { timeout: 60_000 }, async () => {
     const routes = await enumerateRoutes();
-    expect(routes.length).toBe(192); // 176 + 13 centers routes (Phase 4 §8.1) + 3 logo/storage routes
+    expect(routes.length).toBe(194); // 192 existing routes + Google configuration and login
     const enumeratedKeys = routes.map((r) => r.key);
     expect(new Set(enumeratedKeys).size).toBe(enumeratedKeys.length);
     expect(enumeratedKeys).toEqual(Object.keys(ROUTE_TENANCY_MANIFEST).sort());

@@ -172,6 +172,8 @@ model User {
   username       String   @unique
   /// Optional since Phase 1 expansion (was NOT NULL); unique system-wide when present.
   email          String?  @unique
+  /// Stable Google account identifier, linked after verified-email sign-in.
+  googleSubject  String?  @unique
   /// Phase 3 forces a change at first login with a temporary password.
   mustChangePassword Boolean @default(false)
   /// Email tasdiqlangan vaqt. `null` bo'lsa manzil ishonchsiz.

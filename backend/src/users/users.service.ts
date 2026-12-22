@@ -862,7 +862,7 @@ export class UsersService {
       ...(newEmail && emailChanged
         ? emailPending
           ? { pendingEmail: newEmail }
-          : { email: newEmail, emailVerifiedAt: null, pendingEmail: null }
+          : { email: newEmail, emailVerifiedAt: null, pendingEmail: null, googleSubject: null }
         : {}),
     };
     try {
@@ -977,7 +977,12 @@ export class UsersService {
     }
     await this.prisma.user.update({
       where: { id },
-      data: { email: target, emailVerifiedAt: new Date(), pendingEmail: null },
+      data: {
+        email: target,
+        emailVerifiedAt: new Date(),
+        pendingEmail: null,
+        ...(this.normalizeEmail(user.email ?? '') !== target ? { googleSubject: null } : {}),
+      },
     });
     await this.audit.log({
       userId: actor.id,

@@ -45,6 +45,7 @@ const UZ: Record<LegalDocId, LegalDoc> = {
         ],
         list: [
           "Hisob ma'lumotlari: ism, login (username), ixtiyoriy email manzili;",
+          "Google orqali kirish tanlanganda: Google akkauntining noyob identifikatori va tasdiqlangan email manzili;",
           "O'quv ma'lumotlari: guruh, davomat, to'lovlar tarixi, ballar va mukofotlar tarixi;",
           "Test natijalari: javoblar, baholar va speaking bo'limlarida yozib olingan ovozli javoblar;",
           "Ota-ona va farzand bog'liqliklari (ota-ona farzandining yutuqlarini kuzatishi uchun);",
@@ -76,6 +77,7 @@ const UZ: Record<LegalDocId, LegalDoc> = {
         list: [
           "Foydalanuvchining o'z markazi doirasida (markaz admini va tegishli o'qituvchilar) — bu odatiy ishlash tartibi;",
           "Xizmat ko'rsatuvchilar: tranzaksion xatlar uchun AWS SES, sayt joylashtirish va himoya uchun Cloudflare;",
+          "Google — faqat Google orqali kirish usulini tanlaganingizda shaxsingizni tasdiqlash uchun;",
           "Telegram bildirishnomalari — faqat foydalanuvchi o'zi Telegramni bog'lagan bo'lsa;",
           "Qonun talab qilsa yoki foydalanuvchi xavfsizligi uchun zarur bo'lganda.",
         ],
@@ -235,6 +237,7 @@ const UZ: Record<LegalDocId, LegalDoc> = {
           "`pf_rt` — yangilash tokeni, muddati 30 kun. Sessiyani avtomatik yangilaydi;",
           "`pf_role` — interfeys uchun rol belgisi, muddati 30 kun. Faqat ko'rinishni moslash uchun ishlatiladi; haqiqiy ruxsatlar har doim serverda tekshiriladi;",
           "`pf_ac` — faqat platforma egasi uchun: faoliyat yuritayotgan markaz identifikatori, muddati 30 kun;",
+          "`pf_google_oauth` (HTTPS da `__Host-pf_google_oauth`) — Google orqali kirish so'rovini tekshirish uchun vaqtinchalik cookie, muddati 10 daqiqa;",
           "`NEXT_LOCALE` — til tanlovi (o'zbek yoki ingliz tili).",
         ],
       },
@@ -284,6 +287,7 @@ const EN: Record<LegalDocId, LegalDoc> = {
         paragraphs: ["We collect only the data needed to provide the service:"],
         list: [
           "Account data: name, username, and an optional email address;",
+          "If you choose Google sign-in: your unique Google account identifier and verified email address;",
           "Learning data: group, attendance, payment history, points and rewards history;",
           "Test results: answers, grades, and audio recordings from speaking sections;",
           "Parent–child links (so parents can follow their child's progress);",
@@ -313,6 +317,7 @@ const EN: Record<LegalDocId, LegalDoc> = {
         list: [
           "Within your own center (center administrators and relevant teachers) — this is the normal way the service works;",
           "Service providers: AWS SES for transactional email, Cloudflare for hosting and security;",
+          "Google — to authenticate you when you choose Google sign-in;",
           "Telegram notifications — only if you voluntarily link Telegram;",
           "When required by law or necessary for user safety.",
         ],
@@ -472,6 +477,7 @@ const EN: Record<LegalDocId, LegalDoc> = {
           "`pf_rt` — refresh token, 30-day lifetime. Keeps your session renewed automatically;",
           "`pf_role` — role hint for the interface, 30-day lifetime. Used only to adapt the UI; real permissions are always checked on the server;",
           "`pf_ac` — acting-center identifier for the platform owner only, 30-day lifetime;",
+          "`pf_google_oauth` (`__Host-pf_google_oauth` over HTTPS) — temporary cookie for verifying the Google sign-in request, 10-minute lifetime;",
           "`NEXT_LOCALE` — language preference (Uzbek or English).",
         ],
       },

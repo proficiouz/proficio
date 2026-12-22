@@ -60,6 +60,8 @@ export const ROUTE_TENANCY_MANIFEST: Record<string, RouteTenancyEntry> = {
   'POST /v1/auth/email/resend': { class: 'AUTH_CENTER' },
   'POST /v1/auth/email/verify': { class: 'NEUTRAL', reason: 'credential flow: email-token consume is system-scoped (allowlisted), then binds user context' },
   'POST /v1/auth/forgot-password': { class: 'NEUTRAL', reason: 'credential flow: system-scoped verified-email lookup (allowlisted), always {sent:true}' },
+  'GET /v1/auth/google/config': { class: 'NEUTRAL', reason: 'public Google OAuth configuration; no user data' },
+  'POST /v1/auth/google': { class: 'NEUTRAL', reason: 'verified Google credential flow; system-scoped account lookup then binds user context' },
   'POST /v1/auth/link-child': { class: 'AUTH_CENTER' },
   'GET /v1/auth/login-events': { class: 'AUTH_CENTER' },
   'POST /v1/auth/login': { class: 'NEUTRAL', reason: 'credential flow: system-scoped account lookup (allowlisted), then binds user context' },
