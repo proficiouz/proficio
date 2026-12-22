@@ -162,26 +162,6 @@
       "failed": "Failed"
     }
   },
-  "gallery": {
-    "title": "Gallery",
-    "create": "Add image",
-    "edit": "Edit image",
-    "deleteConfirm": "Delete this image?",
-    "deleted": "Image deleted",
-    "created": "Image added",
-    "updated": "Image updated",
-    "empty": "No images yet",
-    "image": "Image",
-    "imageHint": "Image file, up to 10 MB (jpg, png, webp)",
-    "imageRequired": "Image is required",
-    "label": "Label",
-    "labelPlaceholder": "e.g. Sardor Karimov — IELTS 8.5",
-    "link": "Link",
-    "alt": "Alt text",
-    "altPlaceholder": "Image description for accessibility",
-    "sortOrder": "Sort order",
-    "isActive": "Active (visible on site)"
-  },
   "profile": {
     "title": "Profile",
     "account": "Account",
@@ -514,7 +494,6 @@
     "myPayments": "My payments",
     "myPoints": "My points",
     "children": "My children",
-    "gallery": "Gallery",
     "examBuilder": "Exam Builder",
     "collapseSidebar": "Collapse sidebar",
     "expandSidebar": "Expand sidebar",

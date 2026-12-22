@@ -162,26 +162,6 @@
       "failed": "Xato"
     }
   },
-  "gallery": {
-    "title": "Galereya",
-    "create": "Rasm qo‘shish",
-    "edit": "Tahrirlash",
-    "deleteConfirm": "Bu rasmni o‘chirish kerakmi?",
-    "deleted": "Rasm o‘chirildi",
-    "created": "Rasm qo‘shildi",
-    "updated": "Rasm yangilandi",
-    "empty": "Hali rasm yo‘q",
-    "image": "Rasm",
-    "imageHint": "Rasm fayli, 10 MB gacha (jpg, png, webp)",
-    "imageRequired": "Rasm majburiy",
-    "label": "Yorliq",
-    "labelPlaceholder": "Masalan: Sardor Karimov — IELTS 8.5",
-    "link": "Havola",
-    "alt": "Alt matn",
-    "altPlaceholder": "Rasm tavsifi",
-    "sortOrder": "Tartib",
-    "isActive": "Faol (saytda ko‘rinadi)"
-  },
   "profile": {
     "title": "Profil",
     "account": "Akkaunt",
@@ -514,7 +494,6 @@
     "myPayments": "To‘lovlarim",
     "myPoints": "Ballarim",
     "children": "Farzandlarim",
-    "gallery": "Galereya",
     "examBuilder": "Imtihon konstruktori",
     "collapseSidebar": "Yon panelni yig‘ish",
     "expandSidebar": "Yon panelni ochish",

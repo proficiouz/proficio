@@ -30,7 +30,7 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "api.proficio.uz" },
       // Legacy API host kept during the domain transition (D1, human H4)
       { protocol: "https", hostname: "apiproficio.trqsh.uz" },
-      // picsum.photos fallback for teachers/gallery (kept intentionally)
+      // picsum.photos fallback for teachers (kept intentionally)
       { protocol: "https", hostname: "picsum.photos" },
       ...(process.env.NEXT_PUBLIC_MEDIA_HOST
         ? [{ protocol: "https" as const, hostname: process.env.NEXT_PUBLIC_MEDIA_HOST }]

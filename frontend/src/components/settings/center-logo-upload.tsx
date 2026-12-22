@@ -116,7 +116,7 @@ export function CenterLogoUpload({
         <div className="flex flex-wrap items-center gap-3">
           {preview ? (
             <span className="inline-flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-bg-subtle">
-              {/* eslint-disable-next-line @next/next/no-img-element -- dynamic center logo / local file preview URL; next/image optimizer cannot handle, plain img is intentional (matches gallery previews) */}
+              {/* eslint-disable-next-line @next/next/no-img-element -- dynamic center logo / local file preview URL; next/image optimizer cannot handle, plain img is intentional */}
               <img
                 src={preview}
                 alt={centerName ?? t("logo")}
