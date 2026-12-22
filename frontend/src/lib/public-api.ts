@@ -30,7 +30,6 @@ async function publicGet<T>(
 
 /** Ochiq maqola so'rovlarining kesh tegi — admin o'zgartirsa shu teg tozalanadi */
 export const ARTICLES_TAG = "articles";
-export const GALLERY_TAG = "gallery";
 export const TEACHERS_TAG = "teachers";
 export const TESTS_TAG = "tests";
 export const MOCK_EXAMS_TAG = "mock-exams";
@@ -52,13 +51,7 @@ export async function getArticle(id: string): Promise<Article | null> {
   return publicGet<Article>(`/articles/${encodeURIComponent(id)}`, { tags: [ARTICLES_TAG] });
 }
 
-/** Galereya rasmlari (AccordionGallery uchun — ochiq) */
-export async function getGalleryImages(): Promise<import("./types").GalleryImage[]> {
-  const data = await publicGet<import("./types").GalleryImage[]>("/gallery", { tags: [GALLERY_TAG] });
-  return data ?? [];
-}
-
-/** O'qituvchilar (fallback: agar galereya bo'sh bo'lsa) */
+/** O'qituvchilar (bosh sahifa Teachers bo'limi uchun) */
 export async function getTeachersPublic(): Promise<
   { id: string; name: string; specialty: string; achievement?: string | null; photoUrl: string | null; socialUrl?: string | null }[]
 > {

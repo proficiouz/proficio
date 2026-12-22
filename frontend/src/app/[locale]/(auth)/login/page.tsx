@@ -4,6 +4,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/feedback";
 import { LoginForm } from "@/components/auth/login-form";
+import { getGoogleWebConfig } from "@/lib/google-oauth";
 
 export async function generateMetadata({
   params,
@@ -19,6 +20,7 @@ export default async function LoginPage({ params }: { params: Promise<{ locale: 
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations("auth");
+  const googleEnabled = Boolean(await getGoogleWebConfig());
 
   return (
     <Card className="auth-card border-fg bg-surface p-7 sm:p-10">
@@ -27,7 +29,7 @@ export default async function LoginPage({ params }: { params: Promise<{ locale: 
         <p className="mt-1.5 text-sm text-fg-muted">{t("loginSubtitle")}</p>
       </div>
       <Suspense fallback={<Skeleton className="h-64" />}>
-        <LoginForm />
+        <LoginForm googleEnabled={googleEnabled} />
       </Suspense>
     </Card>
   );

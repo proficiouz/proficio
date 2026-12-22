@@ -173,6 +173,16 @@ Uchta seed skripti bor — vazifasi turlicha:
 
 **JWT oqimi:** `POST /v1/auth/login` → `{ accessToken, refreshToken, user }`. Har so'rovda `Authorization: Bearer <accessToken>`. Access eskirsa `POST /v1/auth/refresh` bilan yangilanadi (faqat yangi access qaytadi). `logout` refresh tokenni bekor qiladi.
 
+### Webda Google orqali kirish
+
+1. [Google Auth Platform](https://console.cloud.google.com/auth/clients) da **Web application** turidagi OAuth client yarating va Branding / Audience sozlamalarini to'ldiring. Testing rejimida foydalaniladigan Google akkauntlarni test users ro'yxatiga kiriting.
+2. Authorized redirect URIs bo'limiga web manzilingizga mos callback qo'shing: local uchun `http://localhost:3000/api/auth/google/callback`, amaldagi production uchun `https://proficio.trqsh.uz/api/auth/google/callback` (domen ko'chirilganda `https://proficio.uz/api/auth/google/callback`).
+3. `backend/.env` da `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` va mos `GOOGLE_REDIRECT_URI` ni to'ldiring. Frontend ushbu konfiguratsiyani backenddan oladi; client secret faqat backendda saqlanadi.
+4. `npm run prisma:deploy` orqali migratsiyani qo'llang va backendni qayta ishga tushiring. Docker production ishga tushganda migratsiya avtomatik qo'llanadi.
+5. `/login` da shartlarni qabul qiling va **Google bilan kirish** tugmasini bosing. Gmail yoki Google Workspace manzili Proficio profilidagi tasdiqlangan emailga mos kelishi kerak. Birinchi muvaffaqiyatli kirishda Google identifikatori akkauntga bog'lanadi. Yangi akkauntni markaz yaratadi.
+
+Google konfiguratsiyasi bo'sh bo'lsa, web login sahifasida oddiy login/parol formasi ishlaydi. Google kirishi ham platformaning JWT sessiyasi, bloklangan akkaunt va markaz tekshiruvlari, parolni almashtirish talabi hamda kirish tarixidan foydalanadi. Google access va refresh tokenlari saqlanmaydi.
+
 **Rollar:** `super_admin` · `admin` · `teacher` · `student` · `parent` (+ ro'yxatdan o'tmagan **mehmon**).
 
 | Rol | Huquqlar |

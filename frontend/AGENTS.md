@@ -7,3 +7,9 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## GitHub account — `hamroqulovv` only
+
+Agents must use the GitHub account **`hamroqulovv` only** for all GitHub
+operations in this repo (git commit/push/pull, `gh` CLI, PRs). Do **not** use
+`otassh` or any other account. Commit author: `hamroqulovv <otashdev1@gmail.com>`.

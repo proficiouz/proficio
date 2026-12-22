@@ -25,11 +25,13 @@ import { MailService } from '../mail/mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { IdentityService } from './identity.service';
+import { exchangeGoogleIdentity, getGoogleOAuthConfig } from './google-oauth';
 import {
   ChangePasswordDto,
   DesktopAuthorizeDto,
   DesktopExchangeDto,
   ForgotPasswordDto,
+  GoogleLoginDto,
   LinkChildDto,
   LoginDto,
   NotificationPrefsDto,
@@ -269,18 +271,13 @@ export class AuthService {
     return this.identity.normalizeIdentifier(identifier || email);
   }
 
-  async login(dto: LoginDto, meta?: RequestMeta) {
-    // Phase 3 (§7.2): identifier is username or email (case-insensitive);
-    // `email` remains as a deprecated alias for installed pf-tauri builds.
-    const identifier = this.resolveIdentifier(dto);
-    const failureKey = this.loginFailureKey(identifier, meta?.ip ?? 'unknown');
-    this.assertLoginNotLimited(failureKey);
+  private findLoginUser(identifier: string) {
     // Email — asosiy identifikator. Saqlangan manzillar normalizeEmail bilan
     // kichik harflarda yoziladi; eski aralash-harfli yozuvlar uchun ham
     // insensitiv qidiruv ishlatamiz (unique maydon shu sababli findFirst).
     // System-scoped credential lookup (allowlisted): the account (and its
     // center) is resolved before any tenant context exists.
-    const user = await this.tenant.runAsSystem('auth-login-lookup', async () =>
+    return this.tenant.runAsSystem('auth-login-lookup', async () =>
       this.prisma.user.findFirst({
         where: identifier.includes('@')
           ? { email: { equals: identifier, mode: 'insensitive' } }
@@ -296,6 +293,15 @@ export class AuthService {
         },
       }),
     );
+  }
+
+  async login(dto: LoginDto, meta?: RequestMeta) {
+    // Phase 3 (§7.2): identifier is username or email (case-insensitive);
+    // `email` remains as a deprecated alias for installed pf-tauri builds.
+    const identifier = this.resolveIdentifier(dto);
+    const failureKey = this.loginFailureKey(identifier, meta?.ip ?? 'unknown');
+    this.assertLoginNotLimited(failureKey);
+    const user = await this.findLoginUser(identifier);
     if (!user) {
       await bcrypt.compare(dto.password, DUMMY_PASSWORD_HASH);
       this.recordLoginFailure(failureKey);
@@ -317,6 +323,56 @@ export class AuthService {
     // Authenticated: run scoped follow-ups inside the DB-derived context
     // via an explicit als.run boundary (see loadUserSystem note).
     return this.tenant.runWithContext(this.contextForUser(user), async () => {
+      void this.recordLogin(user, meta);
+      const tokens = await this.issueTokens(user);
+      return { user: this.toPublicUser(user), ...tokens };
+    });
+  }
+
+  googleConfig() {
+    const config = getGoogleOAuthConfig(this.config);
+    return config ? { clientId: config.clientId, redirectUri: config.redirectUri } : null;
+  }
+
+  async googleLogin(dto: GoogleLoginDto, meta?: RequestMeta) {
+    const { email, subject } = await exchangeGoogleIdentity(this.config, dto);
+    const user = await this.findLoginUser(email);
+    const accountError = () => new AppException(
+      'GOOGLE_ACCOUNT_UNAVAILABLE',
+      'Google emailingizni tasdiqlangan Proficio hisobingizga ulang',
+      403,
+    );
+    // Accounts are provisioned by centers. Link only the existing, verified
+    // local email, and require the same immutable Google subject thereafter.
+    if (!user?.emailVerifiedAt || (user.googleSubject && user.googleSubject !== subject)) {
+      throw accountError();
+    }
+    if (!user.isActive) {
+      throw new AppException('USER_DEACTIVATED', 'Akkaunt bloklangan. Administratsiyaga murojaat qiling', 403);
+    }
+    if (user.center?.status === 'suspended') {
+      throw new AppException('CENTER_SUSPENDED', 'Bu markaz to\'xtatilgan', 403);
+    }
+
+    return this.runForUser(user, async () => {
+      // Atomically guard the email and subject against concurrent sign-ins or
+      // email changes. A unique subject can belong to only one Proficio user.
+      try {
+        const claim = await this.prisma.user.updateMany({
+          where: {
+            id: user.id,
+            email: user.email,
+            emailVerifiedAt: { not: null },
+            isActive: true,
+            OR: [{ googleSubject: null }, { googleSubject: subject }],
+          },
+          data: { googleSubject: subject },
+        });
+        if (claim.count !== 1) throw accountError();
+      } catch (error) {
+        if (this.isUniqueError(error)) throw accountError();
+        throw error;
+      }
       void this.recordLogin(user, meta);
       const tokens = await this.issueTokens(user);
       return { user: this.toPublicUser(user), ...tokens };
@@ -789,7 +845,7 @@ export class AuthService {
 
       await this.prisma.user.update({
         where: { id: user.id },
-        data: { email, emailVerifiedAt: null, pendingEmail: null },
+        data: { email, emailVerifiedAt: null, pendingEmail: null, googleSubject: null },
       });
       await this.sendVerificationEmail({
         ...user,
@@ -841,7 +897,12 @@ export class AuthService {
         await this.prisma.$transaction(async (tx) => {
           await tx.user.update({
             where: { id: user.id },
-            data: { email: target, emailVerifiedAt: new Date(), pendingEmail: null },
+            data: {
+              email: target,
+              emailVerifiedAt: new Date(),
+              pendingEmail: null,
+              ...(this.normalizeEmail(user.email ?? '') !== target ? { googleSubject: null } : {}),
+            },
           });
           await tx.emailToken.updateMany({
             where: { userId: user.id, usedAt: null },

@@ -19,12 +19,19 @@ import { CreateGalleryDto, UpdateGalleryDto } from './dto/gallery.dto';
 import { galleryMulterOptions } from './gallery.multer';
 import { GalleryService } from './gallery.service';
 
+/**
+ * NOTE (2026-12-22): Gallery is DISABLED in the frontend — the /gallery page,
+ * sidebar nav item, hooks and UI components were removed from `frontend/`
+ * entirely. This API is intentionally kept (backend routes/logic untouched)
+ * but is no longer called by the web UI. Do not re-add a frontend gallery
+ * without a new product decision.
+ */
 @ApiTags('gallery')
 @Controller('gallery')
 export class GalleryController {
   constructor(private readonly gallery: GalleryService) {}
 
-  /** Galereya — ochiq, faqat faol rasmlar (marketing AccordionGallery) */
+  /** Galereya — ochiq, faqat faol rasmlar (API qoldirilgan, frontendda disabled) */
   @Public()
   @Get()
   list() {

@@ -6,7 +6,7 @@ import { Brand } from "@/components/brand";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { NotificationsBell } from "./notifications-bell";
 import { UserMenu } from "./user-menu";
-import { navForRole, isActive } from "@/lib/nav";
+import { visibleNavForRole, isActive } from "@/lib/nav";
 import { usePlatformBranding } from "@/hooks/use-acting-center";
 import { CENTER } from "@/lib/config";
 import type { Role } from "@/lib/types";
@@ -14,8 +14,8 @@ import type { Role } from "@/lib/types";
 export function AppTopbar({ role }: { role: Role }) {
   const t = useTranslations("nav");
   const pathname = usePathname();
-  const { displayName, logoUrl } = usePlatformBranding(role);
-  const current = navForRole(role).find((i) => isActive(pathname, i.href));
+  const { idle, displayName, logoUrl } = usePlatformBranding(role);
+  const current = visibleNavForRole(role, idle).find((i) => isActive(pathname, i.href));
 
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b-2 border-fg/15 bg-bg/95 px-4 backdrop-blur sm:px-6">

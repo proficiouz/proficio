@@ -1,10 +1,11 @@
 import { createHash } from 'crypto';
 import * as bcrypt from 'bcryptjs';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppException } from '../common/app.exception';
 import { TenantService } from '../tenancy/tenant.service';
 import { AuthService } from './auth.service';
 import { IdentityService } from './identity.service';
+import * as googleOAuth from './google-oauth';
 
 const PASSWORD = 'Test123!';
 let passwordHash: string;
@@ -15,6 +16,7 @@ function makeUser(overrides: Record<string, unknown> = {}) {
     name: 'Ali',
     email: 'ali@example.com',
     emailVerifiedAt: new Date(),
+    googleSubject: null,
     pendingEmail: null,
     passwordHash,
     role: 'student',
@@ -67,6 +69,7 @@ function basePrisma() {
       findUnique: vi.fn(),
       create: vi.fn(),
       update: vi.fn().mockResolvedValue({}),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     refreshToken: {
       create: vi.fn().mockResolvedValue({}),
@@ -140,6 +143,59 @@ describe('AuthService.login (email identity)', () => {
     prisma.user.findFirst.mockResolvedValue(makeUser({ isActive: false }));
     const { service } = makeService(prisma);
     await expectCode(service.login({ email: 'ali@example.com', password: PASSWORD }), 'USER_DEACTIVATED', 403);
+  });
+});
+
+describe('AuthService.googleLogin', () => {
+  const dto = { code: 'code', codeVerifier: 'verifier', nonce: 'nonce' };
+
+  function setup(user: ReturnType<typeof makeUser> | null) {
+    const prisma = basePrisma();
+    prisma.user.findFirst.mockResolvedValue(user);
+    vi.spyOn(googleOAuth, 'exchangeGoogleIdentity').mockResolvedValue({
+      subject: 'google-subject', email: 'ali@gmail.com',
+    });
+    return { prisma, ...makeService(prisma) };
+  }
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('claims the Google subject only for an existing verified account and issues normal tokens', async () => {
+    const { prisma, service } = setup(makeUser({ email: 'ali@gmail.com', mustChangePassword: true }));
+    const result = await service.googleLogin(dto);
+    expect(prisma.user.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: { email: { equals: 'ali@gmail.com', mode: 'insensitive' } },
+    }));
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'u1', email: 'ali@gmail.com', emailVerifiedAt: { not: null }, isActive: true,
+        OR: [{ googleSubject: null }, { googleSubject: 'google-subject' }],
+      },
+      data: { googleSubject: 'google-subject' },
+    });
+    expect(result).toMatchObject({ accessToken: 'access-token', user: { id: 'u1', mustChangePassword: true } });
+    expect(result.user).not.toHaveProperty('googleSubject');
+    expect(prisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [null, 'GOOGLE_ACCOUNT_UNAVAILABLE'],
+    [makeUser({ emailVerifiedAt: null }), 'GOOGLE_ACCOUNT_UNAVAILABLE'],
+    [makeUser({ googleSubject: 'another-subject' }), 'GOOGLE_ACCOUNT_UNAVAILABLE'],
+    [makeUser({ isActive: false }), 'USER_DEACTIVATED'],
+    [makeUser({ center: { status: 'suspended' } }), 'CENTER_SUSPENDED'],
+  ] as const)('rejects an unavailable account (%s)', async (user, error) => {
+    const { prisma, service } = setup(user);
+    await expectCode(service.googleLogin(dto), error, 403);
+    expect(prisma.user.updateMany).not.toHaveBeenCalled();
+    expect(prisma.refreshToken.create).not.toHaveBeenCalled();
+  });
+
+  it('denies token issuance if the account changed before the subject was claimed', async () => {
+    const { prisma, service } = setup(makeUser({ email: 'ali@gmail.com' }));
+    prisma.user.updateMany.mockResolvedValue({ count: 0 });
+    await expectCode(service.googleLogin(dto), 'GOOGLE_ACCOUNT_UNAVAILABLE', 403);
+    expect(prisma.refreshToken.create).not.toHaveBeenCalled();
   });
 });
 

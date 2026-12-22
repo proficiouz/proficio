@@ -20,7 +20,6 @@ import { HeroPicker } from "@/components/marketing/hero-picker";
 import { TeachersCarousel } from "@/components/marketing/teachers-carousel";
 import type { TeacherProfile } from "@/components/marketing/teacher-card";
 import {
-  getGalleryImages,
   getLatestArticles,
   getTeachersPublic,
 } from "@/lib/public-api";
@@ -46,34 +45,22 @@ export default async function HomePage({
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const [t, format, articles, galleryImages] = await Promise.all([
+  const [t, format, articles] = await Promise.all([
     getTranslations("marketing"),
     getFormatter(),
     getLatestArticles(3),
-    getGalleryImages(),
   ]);
-  const teachersFallback =
-    galleryImages.length === 0 ? await getTeachersPublic() : [];
-  const teachers: TeacherProfile[] =
-    galleryImages.length > 0
-      ? galleryImages.map((g) => {
-          const [name, ...rest] = (g.label || "").split(/\s+[—–-]\s+/);
-          return {
-            id: g.id,
-            name: name || t("teachersDefaultName"),
-            achievement: rest.join(" · "),
-            photoUrl: g.image,
-            profileUrl: g.link,
-          };
-        })
-      : teachersFallback.map((teacher) => ({
-          id: teacher.id,
-          name: teacher.name,
-          title: teacher.specialty,
-          achievement: teacher.achievement,
-          photoUrl: teacher.photoUrl,
-          profileUrl: teacher.socialUrl,
-        }));
+  // NOTE: Gallery frontend'dan olib tashlandi (2026-12-22) — backend /gallery API
+  // qoldirilgan, lekin UI'da ishlatilmaydi/disabled. Teachers endi /teachers dan olinadi.
+  const teachersData = await getTeachersPublic();
+  const teachers: TeacherProfile[] = teachersData.map((teacher) => ({
+    id: teacher.id,
+    name: teacher.name,
+    title: teacher.specialty,
+    achievement: teacher.achievement,
+    photoUrl: teacher.photoUrl,
+    profileUrl: teacher.socialUrl,
+  }));
 
   return (
     <>

@@ -131,7 +131,7 @@ export function Brand({
   if (trimmedCenterName) {
     const centerMark = logoUrl ? (
       <span className="inline-flex shrink-0" role="img" aria-label={trimmedCenterName}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- dynamic center logo URL; next/image optimizer cannot handle, plain img is intentional (matches gallery previews) */}
+        {/* eslint-disable-next-line @next/next/no-img-element -- dynamic center logo URL; next/image optimizer cannot handle, plain img is intentional */}
         <img src={logoUrl} alt="" className={cn(s.mark, "rounded-md object-contain")} />
       </span>
     ) : (

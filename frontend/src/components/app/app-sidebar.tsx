@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 import { Brand } from "@/components/brand";
 import { usePlatformBranding } from "@/hooks/use-acting-center";
-import { navForRole, isActive } from "@/lib/nav";
+import { visibleNavForRole, isActive } from "@/lib/nav";
 import { CENTER } from "@/lib/config";
 import type { Role } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -47,13 +47,12 @@ function writeCollapsedSetting(next: boolean) {
 export function AppSidebar({ role }: { role: Role }) {
   const t = useTranslations("nav");
   const pathname = usePathname();
-  // §8.3/§8.6: platform-idle super_admin sees platform nav only; branding
-  // name comes from the acting/own center, platform brand otherwise.
+  // §8.3/§8.6: platform-idle super_admin sees platform nav only; while
+  // acting on a center, platform nav is hidden (that center's panel only).
+  // Branding name comes from the acting/own center, platform brand otherwise.
   const { idle, displayName, logoUrl } = usePlatformBranding(role);
   const brandName = displayName ?? CENTER.name;
-  const items = navForRole(role).filter(
-    (item) => !idle || item.href === "/dashboard" || item.href === "/platform/centers",
-  );
+  const items = visibleNavForRole(role, idle);
   // Browser-only state via external store: SSR always renders expanded
   // (matches server HTML), client restores the saved state after hydration.
   const collapsed = React.useSyncExternalStore(

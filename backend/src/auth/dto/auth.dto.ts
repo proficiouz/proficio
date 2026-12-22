@@ -38,6 +38,21 @@ export class RefreshDto {
   refreshToken: string;
 }
 
+export class GoogleLoginDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(2048)
+  code: string;
+
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{43}$/)
+  codeVerifier: string;
+
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{43}$/)
+  nonce: string;
+}
+
 export class LinkChildDto {
   /** O'quvchi profilidagi 8 belgili bog'lash kodi */
   @IsString()

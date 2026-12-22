@@ -2,7 +2,7 @@ import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { getAccessToken } from "@/lib/auth";
 import { API_URL } from "@/lib/config";
-import { ARTICLES_TAG, GALLERY_TAG, TEACHERS_TAG } from "@/lib/public-api";
+import { ARTICLES_TAG, TEACHERS_TAG } from "@/lib/public-api";
 
 /**
  * On-demand kesh tozalash.
@@ -14,7 +14,7 @@ import { ARTICLES_TAG, GALLERY_TAG, TEACHERS_TAG } from "@/lib/public-api";
  * §9.4: rol imzolanmagan pf_role cookie'dan emas, BACKEND orqali tekshiriladi
  * (GET /auth/me Bearer bilan). Faqat oldindan ruxsat berilgan teglar qabul qilinadi.
  */
-const ALLOWED_TAGS = new Set<string>([ARTICLES_TAG, GALLERY_TAG, TEACHERS_TAG]);
+const ALLOWED_TAGS = new Set<string>([ARTICLES_TAG, TEACHERS_TAG]);
 
 async function verifiedBackendRole(): Promise<string | undefined> {
   const token = await getAccessToken();

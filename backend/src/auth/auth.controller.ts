@@ -17,6 +17,7 @@ import {
   DesktopAuthorizeDto,
   DesktopExchangeDto,
   ForgotPasswordDto,
+  GoogleLoginDto,
   LinkChildDto,
   LoginDto,
   LogoutDto,
@@ -44,6 +45,20 @@ export class AuthController {
   @HttpCode(200)
   login(@Body() dto: LoginDto, @Req() req: Request) {
     return this.auth.login(dto, getRequestMeta(req));
+  }
+
+  @Public()
+  @Get('google/config')
+  googleConfig() {
+    return this.auth.googleConfig();
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Post('google')
+  @HttpCode(200)
+  googleLogin(@Body() dto: GoogleLoginDto, @Req() req: Request) {
+    return this.auth.googleLogin(dto, getRequestMeta(req));
   }
 
   /** Access tokenni yangilash */

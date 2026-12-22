@@ -5,7 +5,6 @@ import {
   CalendarCheck,
   ClipboardCheck,
   GraduationCap,
-  Images,
   LayoutDashboard,
   Newspaper,
   PlaySquare,
@@ -28,6 +27,8 @@ export interface NavItem {
   roles: Role[];
   /** Mobil pastki menyuda ko'rinadimi */
   mobile?: boolean;
+  /** Platform-console item: only in platform mode (super_admin NOT acting on a center) */
+  platform?: boolean;
 }
 
 const STAFF: Role[] = ["teacher", "admin", "super_admin"];
@@ -47,8 +48,7 @@ const NAV: NavItem[] = [
   { href: "/exam-builder", key: "examBuilder", icon: SquarePen, roles: STAFF },
   { href: "/videos", key: "videos", icon: PlaySquare, roles: ALL },
   { href: "/articles", key: "articles", icon: Newspaper, roles: OFFICE },
-  { href: "/gallery", key: "gallery", icon: Images, roles: SUPER },
-  { href: "/platform/centers", key: "platformCenters", icon: Building2, roles: SUPER },
+  { href: "/platform/centers", key: "platformCenters", icon: Building2, roles: SUPER, platform: true },
   { href: "/leaderboard", key: "leaderboard", icon: Trophy, roles: ["student", "teacher"], mobile: true },
   { href: "/children", key: "children", icon: GraduationCap, roles: ["parent"], mobile: true },
   // Eslatma: notifications ataylab primary emas — AppTopbar'dagi qo'ng'iroqcha
@@ -69,6 +69,22 @@ export function navForRole(role: Role): NavItem[] {
  */
 export function mobileNavForRole(role: Role): NavItem[] {
   return NAV.filter((item) => item.mobile && item.roles.includes(role)).slice(0, 4);
+}
+
+/**
+ * Mode-aware nav (§8.3). `idle` = platform-idle super_admin (not acting on
+ * any center):
+ * - idle: /dashboard (platform overview) + platform items only.
+ * - acting / any other role: tenant items + /dashboard, NEVER platform
+ *   items — while acting on a center the panel must look exactly like that
+ *   center's own panel.
+ */
+export function visibleNavForRole(role: Role, idle: boolean): NavItem[] {
+  return navForRole(role).filter((item) => {
+    if (item.platform) return idle;
+    if (item.href === "/dashboard") return true;
+    return !idle;
+  });
 }
 
 /** Faol yo'nalishni aniqlash — /dashboard aniq, qolganlari prefiks bo'yicha */
